@@ -201,7 +201,7 @@
   // ---------- First run: three steps, each waits until you have done it ----------
   var coach = null;
   var COACH = {
-    aim: 'Drag anywhere to turn the arrow.',
+    aim: 'Touch the probe, pull back and let go.',
     power: 'Now slide the power bar: how hard to launch.',
     launch: 'Press Launch. Gravity does the rest.'
   };
@@ -212,7 +212,7 @@
   function coachStart() {
     coach = null;
     if (!store.coached && !store.stats.played && game.stage === 1 && !game.shots.length && !game.rec.done) {
-      coach = { step: 'aim', turned: 0, an: Math.atan2(game.aim.vy, game.aim.vx), sp0: speedOf(game.aim), powered: false, at: coachSpot() };
+      coach = { step: 'aim', turned: 0, an: Math.atan2(game.aim.vy, game.aim.vx), sp0: speedOf(game.aim), powered: false };
     }
     coachPaint();
   }
@@ -232,28 +232,22 @@
     if (!store.coached) store.coached = true;
     if (coach) { coach = null; coachPaint(); }
   }
-  // A patch of empty sky for the gesture hint: clear of worlds, beacons and the arrow.
-  function coachSpot() {
-    var L = game.level, ys = [L.pad.y - 120, L.pad.y - 170, L.pad.y - 240, L.pad.y - 320, L.pad.y - 400, 110], xs = [W / 2, W * 0.3, W * 0.7];
-    for (var j = 0; j < ys.length; j++) for (var i = 0; i < xs.length; i++) {
-      var x = xs[i], y = ys[j], ok = Math.abs(x - L.pad.x) > 95 || y < L.pad.y - 150, k, dx, dy;
-      for (k = 0; ok && k < L.bodies.length; k++) { dx = Math.max(0, Math.abs(L.bodies[k].x - x) - 40); dy = L.bodies[k].y - y; ok = dx * dx + dy * dy > Math.pow(L.bodies[k].r + 30, 2); }
-      for (k = 0; ok && k < L.beacons.length; k++) { dx = Math.max(0, Math.abs(L.beacons[k].x - x) - 40); dy = L.beacons[k].y - y; ok = dx * dx + dy * dy > Math.pow(L.beaconR + 26, 2); }
-      if (ok) return { x: x, y: y };
-    }
-    return { x: W / 2, y: 110 };
-  }
-  // The first step shows the gesture: a fingertip sliding across the empty sky.
+  // The first step shows the gesture: a fingertip takes the probe, pulls it back and lets go.
   function drawCoach(g, e, now) {
-    var cx = coach.at.x, cy = coach.at.y, reach = 40;
-    var x = cx + (now ? Math.sin(now * 0.0017) * reach : 0);
-    g.strokeStyle = rgba(e.fg, 0.3); g.lineWidth = 1.2; g.setLineDash([2, 5]);
-    g.beginPath(); g.moveTo(cx - reach, cy); g.lineTo(cx + reach, cy); g.stroke();
+    var pad = game.level.pad, sp = speedOf(game.aim), ux = game.aim.vx / sp, uy = game.aim.vy / sp;
+    var t = now ? (now % 2600) / 2600 : 0.5, pull, alpha;
+    if (t < 0.15) { pull = 0; alpha = t / 0.15; }
+    else if (t < 0.7) { pull = 1 - Math.pow(1 - (t - 0.15) / 0.55, 3); alpha = 1; }
+    else if (t < 0.85) { pull = 1; alpha = 1 - (t - 0.7) / 0.15; }
+    else return;
+    var x = pad.x - ux * pull * 64, y = pad.y - uy * pull * 64;
+    g.strokeStyle = rgba(e.fg, 0.45 * alpha); g.lineWidth = 1.4; g.setLineDash([2, 5]);
+    g.beginPath(); g.moveTo(pad.x, pad.y); g.lineTo(x, y); g.stroke();
     g.setLineDash([]);
-    g.fillStyle = rgba(e.fg, 0.2);
-    g.beginPath(); g.arc(x, cy, 12, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = rgba(e.fg, 0.9); g.lineWidth = 2;
-    g.beginPath(); g.arc(x, cy, 12, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = rgba(e.fg, 0.22 * alpha);
+    g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = rgba(e.fg, 0.9 * alpha); g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.stroke();
   }
 
   // Put the board, the labels and the launch key in step with the game.
@@ -667,12 +661,28 @@
       drawBeacon(g, level.beacons[i], e, lit, now, game.pop[i]);
     }
 
-    // The launch pad.
-    var pad = level.pad;
-    g.strokeStyle = e.fg; g.lineWidth = 2.2 * k;
-    g.beginPath(); g.arc(pad.x, pad.y, 7.5, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = e.fg;
-    g.beginPath(); g.arc(pad.x, pad.y, 2.6, 0, Math.PI * 2); g.fill();
+    // The pad, and the probe standing on it with its boosters, nose the way it will fly.
+    var pad = level.pad, sl = opts.aim ? opts.sling : null;
+    var asp = speedOf(game.aim), aux = game.aim.vx / asp, auy = game.aim.vy / asp;
+    g.strokeStyle = rgba(e.fg, 0.55); g.lineWidth = 1.6 * k;
+    g.beginPath(); g.arc(pad.x, pad.y, 12.5, 0, Math.PI * 2); g.stroke();
+    if (sl) {
+      // Let go inside this ring and nothing is spent.
+      g.strokeStyle = rgba(e.fg, sl.armed ? 0.4 : 0.9); g.lineWidth = 1.3 * k; g.setLineDash([2.5, 4.5]);
+      g.beginPath(); g.arc(pad.x, pad.y, SLING_MIN, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      // The throttle: a line from the engine out to the fingertip.
+      g.strokeStyle = rgba(e.fg, 0.5); g.lineWidth = 1.2 * k; g.setLineDash([1, 5]);
+      g.beginPath(); g.moveTo(pad.x, pad.y); g.lineTo(sl.px, sl.py); g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = rgba(e.fg, 0.85); g.lineWidth = 1.6 * k;
+      g.beginPath(); g.arc(sl.px, sl.py, 6, 0, Math.PI * 2); g.stroke();
+    }
+    if (opts.aim) {
+      // Pulling back opens the throttle: the further the pull, the longer the flame.
+      var burn = sl && sl.armed ? 4 + 18 * (sl.len - SLING_MIN) / (SLING_MAX - SLING_MIN) : (now ? 1.8 : 0);
+      drawProbe(g, e, pad.x, pad.y, aux, auy, burn, true, now);
+    }
 
     // Aim arrow and the dotted forecast.
     if (opts.aim) {
@@ -691,17 +701,19 @@
           g.beginPath(); g.arc(fx, fy, 1.6 * k, 0, Math.PI * 2); g.fill();
         }
       }
-      var tx = pad.x + game.aim.vx * AIM_K, ty = pad.y + game.aim.vy * AIM_K;
-      var len = Math.sqrt(game.aim.vx * game.aim.vx + game.aim.vy * game.aim.vy) * AIM_K;
-      var ux = (tx - pad.x) / len, uy = (ty - pad.y) / len;
-      g.strokeStyle = e.fg; g.lineWidth = 2.8 * k;
-      g.beginPath(); g.moveTo(pad.x + ux * 11, pad.y + uy * 11); g.lineTo(tx - ux * 4, ty - uy * 4); g.stroke();
-      g.fillStyle = e.fg;
-      g.beginPath();
-      g.moveTo(tx + ux * 3, ty + uy * 3);
-      g.lineTo(tx - ux * 8 - uy * 6, ty - uy * 8 + ux * 6);
-      g.lineTo(tx - ux * 8 + uy * 6, ty - uy * 8 - ux * 6);
-      g.closePath(); g.fill();
+      if (!sl || !sl.armed) {               // while the band is pulled, the band is the arrow
+        var tx = pad.x + game.aim.vx * AIM_K, ty = pad.y + game.aim.vy * AIM_K;
+        var len = Math.sqrt(game.aim.vx * game.aim.vx + game.aim.vy * game.aim.vy) * AIM_K;
+        var ux = (tx - pad.x) / len, uy = (ty - pad.y) / len;
+        g.strokeStyle = e.fg; g.lineWidth = 2.8 * k;
+        g.beginPath(); g.moveTo(pad.x + ux * 16, pad.y + uy * 16); g.lineTo(tx - ux * 4, ty - uy * 4); g.stroke();
+        g.fillStyle = e.fg;
+        g.beginPath();
+        g.moveTo(tx + ux * 3, ty + uy * 3);
+        g.lineTo(tx - ux * 8 - uy * 6, ty - uy * 8 + ux * 6);
+        g.lineTo(tx - ux * 8 + uy * 6, ty - uy * 8 - ux * 6);
+        g.closePath(); g.fill();
+      }
     }
 
     // The flight in progress, or the winning one.
@@ -725,12 +737,57 @@
       }
       var px = live.sim.path[live.step * 2], py = live.sim.path[live.step * 2 + 1];
       if (!(live.sim.end === 'crash' && live.step >= live.sim.endStep)) {
-        g.fillStyle = e.fg;
-        g.beginPath(); g.arc(px, py, 4.4, 0, Math.PI * 2); g.fill();
-        g.fillStyle = e.a;
-        g.beginPath(); g.arc(px, py, 1.9, 0, Math.PI * 2); g.fill();
+        var s0 = Math.max(0, live.step - 2), hx = px - live.sim.path[s0 * 2], hy = py - live.sim.path[s0 * 2 + 1];
+        var hl = Math.sqrt(hx * hx + hy * hy);
+        if (hl < 0.001) { hx = aux; hy = auy; hl = 1; }
+        // A short hard burn off the pad, then it coasts: the rest is momentum and gravity.
+        drawProbe(g, e, px, py, hx / hl, hy / hl, fl ? (6 + 18 * powerShare(speedOf(fl))) * Math.max(0, 1 - live.step / 84) / 1.45 : 0, false, now);
       }
     }
+  }
+
+  // The probe: a small rocket with one window, nose first. flame is the length of
+  // its exhaust in chart units; boosters are the two it sheds when it leaves the pad.
+  function probeShape(g) {
+    g.beginPath();
+    g.moveTo(7.2, 0);
+    g.quadraticCurveTo(5.6, -3.2, 2, -3.2); g.lineTo(-5, -3.2); g.lineTo(-5, 3.2); g.lineTo(2, 3.2);
+    g.quadraticCurveTo(5.6, 3.2, 7.2, 0);
+    g.moveTo(-1.2, -3.2); g.lineTo(-7.6, -6.2); g.lineTo(-5, -3.2);
+    g.moveTo(-1.2, 3.2); g.lineTo(-7.6, 6.2); g.lineTo(-5, 3.2);
+    g.fill();
+  }
+  function boosterShape(g, x, y) {
+    g.beginPath();
+    g.moveTo(x + 2.6, y); g.quadraticCurveTo(x + 2.2, y - 1.5, x + 0.8, y - 1.5); g.lineTo(x - 3, y - 1.5);
+    g.lineTo(x - 3, y + 1.5); g.lineTo(x + 0.8, y + 1.5); g.quadraticCurveTo(x + 2.2, y + 1.5, x + 2.6, y);
+    g.fill();
+  }
+  function drawProbe(g, e, x, y, ux, uy, flame, boosters, now) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(Math.atan2(uy, ux));
+    g.scale(1.45, 1.45);
+    if (flame > 0.2) {
+      var fl = flame * (now ? 0.86 + 0.14 * Math.sin(now * 0.06) : 1);
+      g.fillStyle = e.b;
+      g.beginPath();
+      g.moveTo(-5, -2.5); g.quadraticCurveTo(-5 - fl * 0.55, -3.1, -5 - fl, 0); g.quadraticCurveTo(-5 - fl * 0.55, 3.1, -5, 2.5);
+      g.fill();
+      g.fillStyle = e.fg;
+      g.beginPath();
+      g.moveTo(-5, -1.3); g.quadraticCurveTo(-5 - fl * 0.3, -1.6, -5 - fl * 0.52, 0); g.quadraticCurveTo(-5 - fl * 0.3, 1.6, -5, 1.3);
+      g.fill();
+    }
+    if (boosters) {
+      g.fillStyle = e.a;
+      boosterShape(g, -2, -5.3); boosterShape(g, -2, 5.3);
+    }
+    g.fillStyle = e.fg;
+    probeShape(g);
+    g.fillStyle = e.ink;
+    g.beginPath(); g.arc(2, 0, 1.75, 0, Math.PI * 2); g.fill();
+    g.restore();
   }
 
   function drawFx(g, e, now) {
@@ -747,6 +804,19 @@
         g.strokeStyle = rgba(e.fg, (1 - t) * 0.9);
         g.lineWidth = 2.4 * (1 - t) + 0.5;
         g.beginPath(); g.arc(f.x, f.y, f.from + k * 24, 0, Math.PI * 2); g.stroke();
+      } else if (f.type === 'boost') {
+        // Shed just after lift-off: they carry on a little, tumble and fade.
+        for (var side = -1; side <= 1; side += 2) {
+          var along = 12 + 18 * k, out = 7.7 + 16 * k;
+          g.save();
+          g.translate(f.x + f.ux * along - f.uy * out * side, f.y + f.uy * along + f.ux * out * side);
+          g.rotate(Math.atan2(f.uy, f.ux) + side * t * 2.6);
+          g.globalAlpha = 1 - t * t;
+          g.scale(1.45, 1.45);
+          g.fillStyle = e.a;
+          boosterShape(g, 0, 0);
+          g.restore();
+        }
       } else if (f.type === 'burst') {
         g.strokeStyle = rgba(e.fg, 1 - t);
         g.lineWidth = 2;
@@ -794,7 +864,7 @@
     }
     ctx.drawImage(backdrop, sx, sy);
     ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
-    drawPlay(ctx, game.ed, { aim: game.state === 'aim', flight: game.flight, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
+    drawPlay(ctx, game.ed, { aim: game.state === 'aim', flight: game.flight, sling: drag && drag.sling ? drag : null, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
     if (coach && coach.step === 'aim' && game.state === 'aim' && !drag && !openSheet) drawCoach(ctx, game.ed, reduceMotion ? 0 : now);
     drawFx(ctx, game.ed, now);
     if (iris) {
@@ -837,7 +907,12 @@
     setPips(0);
     syncPower();
     game.pop = {};
-    if (!reduceMotion) game.fx.push({ type: 'puff', x: game.level.pad.x, y: game.level.pad.y, from: 9, t0: performance.now(), dur: 520 });
+    if (!reduceMotion) {
+      game.fx.push({ type: 'puff', x: game.level.pad.x, y: game.level.pad.y, from: 9, t0: performance.now(), dur: 520 });
+      // The two boosters fall away behind it.
+      var bs = speedOf(v);
+      game.fx.push({ type: 'boost', x: game.level.pad.x, y: game.level.pad.y, ux: v.vx / bs, uy: v.vy / bs, t0: performance.now() + 150, dur: 1100 });
+    }
     sound('launch');
     buzz(12);
     coachEnd();
@@ -979,10 +1054,13 @@
   // ---------- Input ----------
 
   var drag = null, hold = 0;
+  // The slingshot, in chart units: how near the probe a touch has to land,
+  // the ring inside which letting go cancels, and a full pull.
+  var SLING_GRAB = 30, SLING_MIN = 18, SLING_MAX = 96;
 
   function setAim(vx, vy) {
     game.aim = C.clampSpeed(vx, vy);
-    coachSee();
+    if (!(drag && drag.sling)) coachSee();
     syncPower();
     updatePreview();
     requestFrame();
@@ -1032,6 +1110,25 @@
     ev.preventDefault(); ev.stopPropagation();
   });
 
+  // The probe follows the finger; the flight goes the opposite way, harder the further it is pulled.
+  function slingPull(ev) {
+    var box = canvas.getBoundingClientRect(), pad = game.level.pad;
+    var dx = (ev.clientX - box.left - view.ox) / view.s - pad.x, dy = (ev.clientY - box.top - view.oy) / view.s - pad.y;
+    var len = Math.sqrt(dx * dx + dy * dy), shown = Math.min(len, SLING_MAX), was = drag.armed;
+    drag.px = pad.x + (len > 0.01 ? dx / len * shown : 0);
+    drag.py = pad.y + (len > 0.01 ? dy / len * shown : 0);
+    drag.len = shown;
+    drag.armed = len >= SLING_MIN;
+    if (drag.armed) {
+      var sp = C.VMIN + (shown - SLING_MIN) / (SLING_MAX - SLING_MIN) * (C.VMAX - C.VMIN);
+      setAim(-dx / len * sp, -dy / len * sp);
+    } else setAim(drag.keep.vx, drag.keep.vy);
+    if (drag.armed !== was) {
+      setMsg(drag.armed ? 'Let go to fire. Back to the ring to cancel.' : 'Let go here and nothing is spent.');
+      if (drag.armed) buzz(6);
+    }
+  }
+
   canvas.addEventListener('pointerdown', function (ev) {
     if (openSheet) return;
     audioInit();
@@ -1043,6 +1140,13 @@
     }
     if (game.state !== 'aim' || drag) return;
     canvas.setPointerCapture(ev.pointerId);
+    var box = canvas.getBoundingClientRect(), pd = game.level.pad;
+    var gx = (ev.clientX - box.left - view.ox) / view.s - pd.x, gy = (ev.clientY - box.top - view.oy) / view.s - pd.y;
+    if (gx * gx + gy * gy <= SLING_GRAB * SLING_GRAB) {      // took hold of the probe
+      drag = { id: ev.pointerId, sling: true, keep: { vx: game.aim.vx, vy: game.aim.vy }, armed: null, px: pd.x, py: pd.y, len: 0 };
+      slingPull(ev);
+      return;
+    }
     drag = {
       id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp,
       tx: game.aim.vx * AIM_K, ty: game.aim.vy * AIM_K
@@ -1051,6 +1155,7 @@
 
   canvas.addEventListener('pointermove', function (ev) {
     if (!drag || ev.pointerId !== drag.id || game.state !== 'aim') return;
+    if (drag.sling) { slingPull(ev); return; }
     var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
     var dt = Math.max(ev.timeStamp - drag.t, 1);
     // Slow drags are fine adjustments, quick ones are sweeps.
@@ -1068,7 +1173,16 @@
   });
 
   function endPointer(ev) {
-    if (drag && ev.pointerId === drag.id) drag = null;
+    if (drag && ev.pointerId === drag.id) {
+      var was = drag;
+      drag = null;
+      if (was.sling && game.state === 'aim') {
+        if (was.armed && ev.type === 'pointerup') {
+          launch();
+        } else { setAim(was.keep.vx, was.keep.vy); settle(); }
+      }
+      return;
+    }
     if (hold > 0) {
       hold--;
       if (!hold && game.flight) game.flight.rate = 1;
