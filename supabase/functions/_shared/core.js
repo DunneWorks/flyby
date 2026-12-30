@@ -25,7 +25,7 @@
   var PAD_Y = 545;
   var STAGES = 8;                  // systems in a daily run
   var PROBES = 32;                 // probes for the whole run: four a system
-  var GEN = 7;                     // bump when generation changes, so saved systems are rebuilt
+  var GEN = 8;                     // bump when generation changes, so saved systems are rebuilt
 
   // One degree of rotation, as literals (see the note at the top).
   var COS1 = 0.9998476951563913, SIN1 = 0.01745240643728351;
@@ -154,13 +154,13 @@
   function tierForStage(n, day) {
     var t;
     if (n <= 1) t = { beacons: 1, r: 28, turn: 1.1, minBodies: 1, maxBodies: 1, minT: 1.6, show: 1.0, more: 0.3 };
-    else if (n === 2) t = { beacons: 2, r: 25, turn: 1.7, minBodies: 2, maxBodies: 2, minT: 2.1, show: 0.92, showMin: 0.4, more: 0.22, aim: 1.7 };
-    else if (n === 3) t = { beacons: 3, r: 23, turn: 2.0, minBodies: 2, maxBodies: 2, minT: 2.4, show: 0.88, showMin: 0.32, more: 0.2, aim: 1.95 };
-    else if (n === 4) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 1, maxBodies: 2, minT: 2.4, show: 0.84, showMin: 0.32, more: 0.18, aim: 2.2 };
-    else if (n === 5) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.4, show: 0.84, showMin: 0.32, more: 0.16, aim: 2.45 };
-    else if (n === 6) t = { beacons: 3, r: 21, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.32, more: 0.14, aim: 2.7 };
-    else if (n === 7) t = { beacons: 3, r: 21, turn: 1.5, minBodies: 1, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.32, more: 0.14, aim: 2.95 };
-    else t = { beacons: 3, r: 20, turn: 1.5, minBodies: 2, maxBodies: 2, minT: 2.6, show: 0.8, showMin: 0.32, more: 0.14, aim: 3.2 };
+    else if (n === 2) t = { beacons: 2, r: 25, turn: 1.7, minBodies: 2, maxBodies: 2, minT: 2.1, show: 0.92, showMin: 0.3, more: 0.2, aim: 2.4 };
+    else if (n === 3) t = { beacons: 3, r: 23, turn: 2.0, minBodies: 2, maxBodies: 2, minT: 2.4, show: 0.88, showMin: 0.3, more: 0.18, aim: 2.55 };
+    else if (n === 4) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 1, maxBodies: 2, minT: 2.4, show: 0.84, showMin: 0.3, more: 0.16, aim: 2.7 };
+    else if (n === 5) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.4, show: 0.84, showMin: 0.3, more: 0.15, aim: 2.85 };
+    else if (n === 6) t = { beacons: 3, r: 21, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.3, more: 0.14, aim: 3.0 };
+    else if (n === 7) t = { beacons: 3, r: 21, turn: 1.5, minBodies: 1, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.3, more: 0.14, aim: 3.15 };
+    else t = { beacons: 3, r: 20, turn: 1.5, minBodies: 2, maxBodies: 2, minT: 2.6, show: 0.8, showMin: 0.3, more: 0.14, aim: 3.3 };
     t.deg = 2; t.pct = 0.04;
     t.features = n >= 4 ? planDay(day || '')[n > 8 ? 8 : n] : [];
     if (t.features.indexOf('gates') >= 0) t.turn = 1.2;   // a warp does the turning
@@ -377,7 +377,7 @@
    * Each miss lengthens the forecast; after three the gold mark gives the
    * power away. Returns the expected number of launches. No trigonometry, so
    * every device gets the same number. */
-  var TOL = 0.11;                            // how far from its target a system's cost may sit
+  var TOL = 0.07;                            // how far from its target a system's cost may sit
   var EST_A = 81, EST_S = 19;                // aims every two degrees, nineteen powers
   function survey(level) {
     var nq = level.beacons.length, n = EST_A * EST_S;
