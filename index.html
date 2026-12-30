@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flyby</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="A daily gravity puzzle. Eight star systems a day, the same for everyone, and one pool of probes: bend each flight through every beacon.">
+<meta name="theme-color" content="#2340C4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flyby">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="field" aria-label="Star chart. Drag to aim the probe."></canvas>
+
+<header class="top">
+  <div class="mast">
+    <h1>Flyby</h1>
+    <p id="edition"></p>
+  </div>
+  <nav class="tools" aria-label="Game">
+    <button type="button" class="icon" id="btn-help" aria-label="How to fly">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2"/><path d="M12 17v.2"/></svg>
+    </button>
+    <button type="button" class="icon" id="btn-stats" aria-label="Flight log">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6"/><path d="M12 20V5"/><path d="M19 20v-9"/></svg>
+    </button>
+    <button type="button" class="icon" id="btn-sound" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path class="waves" d="M18.2 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l4.5 5"/><path class="mute" d="M20.5 9.5l-4.5 5"/></svg>
+    </button>
+  </nav>
+</header>
+
+<footer class="bottom">
+  <div class="status">
+    <p id="msg" aria-live="polite"></p>
+    <ul class="pips" id="pips" aria-label="Beacons collected this flight"></ul>
+  </div>
+  <div class="power" id="power">
+    <span id="power-label">Power</span>
+    <div class="track" id="power-track" role="slider" tabindex="0" aria-labelledby="power-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44">
+      <i class="fill"></i><i class="mark" id="power-mark" hidden></i><i class="knob"></i>
+    </div>
+  </div>
+  <button type="button" id="launch" class="launch">Launch</button>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<section class="sheet" id="sheet-result" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="result-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="result-title"></h2>
+  <p class="sub" id="result-sub"></p>
+  <div class="bars" id="result-bars" role="img"></div>
+  <dl class="figures" id="result-figures"></dl>
+  <div class="actions">
+    <button type="button" class="btn primary" id="btn-share">Share result</button>
+    <button type="button" class="btn" id="btn-poster" hidden>Share the chart</button>
+  </div>
+  <p class="next" id="result-next"></p>
+</section>
+
+<section class="sheet" id="sheet-stats" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="stats-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="stats-title">Flight log</h2>
+  <dl class="figures" id="stats-figures"></dl>
+  <p class="note" id="stats-today"></p>
+  <div class="actions" id="stats-actions" hidden>
+    <button type="button" class="btn primary" id="btn-install">Install the app</button>
+  </div>
+</section>
+
+<section class="sheet" id="sheet-help" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="help-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="help-title">How to fly</h2>
+  <ol class="steps">
+    <li><strong>Aim.</strong> Drag anywhere on the chart to turn the arrow, slowly for fine adjustments. Slide the power bar to set how hard you launch.</li>
+    <li><strong>Launch.</strong> Gravity does the steering from here. Where the contour lines crowd, the pull is strongest.</li>
+    <li><strong>Collect.</strong> A single flight has to pass through every beacon. Touch a world and the probe is gone.</li>
+    <li><strong>Learn.</strong> Every miss stays on the chart as a dashed line and makes the dotted forecast longer. After three misses at one system, a gold mark shows a power that works.</li>
+  </ol>
+  <p class="note">Each day brings eight systems, the same for everyone, each harder than the last. You have 32 probes for all eight: a launch costs one. Clear the run and your score is the probes you used. Run out and it ends there, until midnight.</p>
+  <p class="note">From system 5 the day adds stranger things, in a different order every day: black holes that pull far harder than they look, pulsars that push probes away, warp gates that throw you out of the other gate the way its arrow points, dust clouds that slow a probe, and solar winds that blow it along their streaks.</p>
+  <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
+  <p class="note" id="help-ios" hidden>To keep Flyby on your home screen: tap Share, then Add to Home Screen.</p>
+  <div class="actions">
+    <button type="button" class="btn primary" data-close>Got it</button>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

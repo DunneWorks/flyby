@@ -1,0 +1,1318 @@
+/* Flyby app: drawing, input, the daily run. Physics lives in core.js.
+ *
+ * The game: each day brings a run of eight star systems, the same for
+ * everyone, each harder than the last. One pool of probes has to last the
+ * whole run. Clear all eight and your score is the launches you used.
+ */
+(function () {
+  'use strict';
+
+  var C = window.FlybyCore;
+  var W = C.W, DT = C.DT, STAGES = C.STAGES;
+
+  // The six two-ink editions a chart can be printed in.
+  // bg ground, fg paper (type, trails), a and b spot colours, ink type on paper.
+  var EDITIONS = [
+    { name: 'Cobalt',    bg: '#2340C4', fg: '#F5F0E1', a: '#FF5B38', b: '#FFC83A', ink: '#0B1445' },
+    { name: 'Pine',      bg: '#0F6B5E', fg: '#F4EBD2', a: '#FF7B3A', b: '#F7C948', ink: '#062B26' },
+    { name: 'Vermilion', bg: '#C23A22', fg: '#FBF1DE', a: '#17225C', b: '#FFD45E', ink: '#3A0E06' },
+    { name: 'Plum',      bg: '#5A2A82', fg: '#F6EEDD', a: '#FF8C5A', b: '#F8D75E', ink: '#230C38' },
+    { name: 'Rose',      bg: '#B0256E', fg: '#FBEFE3', a: '#1C1F6B', b: '#FFD152', ink: '#3B0A24' },
+    { name: 'Azure',     bg: '#17699C', fg: '#F4F0E2', a: '#FF6B3D', b: '#FFD152', ink: '#06283E' }
+  ];
+
+  var AIM_K = 0.9;                 // world units of arrow per unit of launch speed
+  var START_SPEED = 64;            // where the arrow starts: the middle of the power range
+  var PROBES = 32;                 // probes for the whole daily run: four a system
+  var HINT_AFTER = 3;              // misses at one system before a working power is marked
+  var FIRST_DAY = Date.UTC(2026, 11, 30);
+  var STORE_KEY = 'flyby.v3';
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('field'), ctx = canvas.getContext('2d');
+  var elMsg = $('msg'), elLaunch = $('launch'), elEdition = $('edition');
+  var elPipList = $('pips'), elPips = elPipList.children;
+  var elPower = $('power'), elTrack = $('power-track'), elMark = $('power-mark');
+  var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Saved state ----------
+
+  var store = loadStore();
+
+  function blankStats() {
+    return { played: 0, cleared: 0, streak: 0, best: 0, last: null, bestRun: 0 };
+  }
+  function loadStore() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { s = null; }
+    if (!s || s.v !== 3) s = { v: 3, sound: true, days: {}, stats: blankStats() };
+    if (!s.days) s.days = {};
+    if (!s.stats) s.stats = blankStats();
+    return s;
+  }
+  function saveStore() {
+    // Keep the last 45 days; older runs are only history.
+    var keys = Object.keys(store.days).sort();
+    while (keys.length > 45) delete store.days[keys.shift()];
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* private mode: play on */ }
+  }
+
+  // ---------- Dates ----------
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function dayNumber(d) {
+    return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - FIRST_DAY) / 86400000) + 1;
+  }
+  function dayLabel(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function yesterdayKey(d) { var y = new Date(d); y.setDate(y.getDate() - 1); return dayKey(y); }
+
+  // ---------- Game state ----------
+
+  var game = {
+    key: '',              // today's day key
+    date: null,
+    rec: null,            // today's saved run: {gen, stage, used[], shots[], done}
+    stage: 1,             // which of today's eight systems is on the chart
+    level: null,
+    nq: 0,                // beacons in this system
+    ed: EDITIONS[0],
+    shots: [],            // flights at this system: {vx, vy, got, end, endStep, path, warps}
+    solved: false,        // this system is cleared
+    failed: false,        // the run is over: out of probes
+    aim: { vx: 0, vy: -START_SPEED },
+    state: 'aim',         // 'aim' | 'fly' | 'cleared' | 'over'
+    flight: null,         // the flight being played back
+    preview: null,
+    reveal: null,         // a flight that works, shown after a loss
+    revealAt: 0,
+    fx: [],               // short-lived effects
+    pop: {},              // beacon index -> when it was reached, for the pop
+    winAt: 0,             // when the winning flight landed, for the gold sweep
+    shake: null,
+    iris: null            // the chart opening out from the pad
+  };
+  window.__flyby = game;  // read by the playtest script
+
+  var view = { s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+  var backdrop = document.createElement('canvas');
+  var prevChart = document.createElement('canvas');
+  var rafId = 0;
+
+  function usedSoFar() {
+    var n = 0, u = game.rec ? game.rec.used : [];
+    for (var i = 0; i < u.length; i++) n += u[i];
+    return n;
+  }
+  // Probes left in today's pool, counting the flights at the current system.
+  function probesLeft() {
+    if (!game.rec) return PROBES;
+    var here = game.rec.done === 'won' ? 0 : game.rec.shots.length;
+    return PROBES - usedSoFar() - here;
+  }
+
+  function startDaily() {
+    var now = new Date();
+    game.date = now;
+    game.key = dayKey(now);
+    var rec = store.days[game.key];
+    // A run saved against an older build's systems means nothing on this one.
+    if (rec && rec.gen !== C.GEN) rec = null;
+    if (!rec) rec = { gen: C.GEN, stage: 0, used: [], shots: [], done: null };
+    store.days[game.key] = rec;
+    game.rec = rec;
+    game.stage = rec.stage + 1;
+    loadSystem(game.key + '/' + game.stage, C.tierForStage(game.stage, game.key));
+    for (var i = 0; i < rec.shots.length; i++) {
+      var sim = C.simulate(game.level, rec.shots[i][0], rec.shots[i][1], true);
+      game.shots.push(shotFrom(rec.shots[i][0], rec.shots[i][1], sim));
+      if (sim.end === 'win') game.solved = true;
+    }
+    if (game.shots.length) {
+      var lastShot = game.shots[game.shots.length - 1];
+      game.aim = { vx: lastShot.vx, vy: lastShot.vy };
+    }
+    if (rec.done === 'lost') showLoss(0);
+    settle();
+  }
+
+  function nextSystem() {
+    game.stage = game.rec.stage + 1;
+    loadSystem(game.key + '/' + game.stage, C.tierForStage(game.stage, game.key));
+    settle();
+  }
+
+  function loadSystem(seed, tier) {
+    // Building a system takes a moment on a phone, so keep the last one.
+    var kept = store.cache && store.cache.seed === seed && store.cache.gen === C.GEN ? store.cache.level : null;
+    game.level = kept || C.generate(seed, tier);
+    if (!kept) { store.cache = { seed: seed, gen: C.GEN, level: game.level }; saveStore(); }
+    game.nq = game.level.beacons.length;
+    elPipList.textContent = '';
+    for (var i = 0; i < game.nq; i++) elPipList.appendChild(document.createElement('li'));
+    game.ed = EDITIONS[game.level.edition % EDITIONS.length];
+    game.aim = { vx: 0, vy: -START_SPEED };
+    game.shots = [];
+    game.solved = false;
+    game.failed = false;
+    game.reveal = null;
+    game.revealAt = 0;
+    game.flight = null;
+    game.fx = [];
+    game.pop = {};
+    game.winAt = 0;
+    game.shake = null;
+    // Keep the outgoing chart so the new one can open over it.
+    var hadChart = backdrop.width > 0 && view.w > 0;
+    if (hadChart) {
+      prevChart.width = backdrop.width; prevChart.height = backdrop.height;
+      prevChart.getContext('2d').drawImage(backdrop, 0, 0);
+    }
+    game.iris = reduceMotion ? null : { t0: 0, dur: 1000, fresh: !hadChart };
+    applyEdition();
+    paintBackdrop();
+  }
+
+  var NAMES = { hole: 'a black hole', gates: 'warp gates', pulsar: 'a pulsar', dust: 'a dust cloud', wind: 'a solar wind' };
+  var INTRO = {
+    hole: 'A black hole. It pulls far harder than it looks.',
+    gates: 'Warp gates: fly into one and the other throws you out the way it points.',
+    pulsar: 'A pulsar. It pushes probes away.',
+    dust: 'A dust cloud. Probes slow down inside it.',
+    wind: 'A solar wind. It blows probes the way the streaks run.'
+  };
+  // What is new on this chart, in a line.
+  function introText() {
+    var f = game.level.features || [];
+    if (!f.length) return goalText();
+    if (f.length === 1) return INTRO[f[0]];
+    var both = NAMES[f[0]] + ' and ' + NAMES[f[1]] + '.';
+    return both.charAt(0).toUpperCase() + both.slice(1) + (game.stage === STAGES ? ' The last system of the day.' : '');
+  }
+  function hinted() { return !game.solved && !game.failed && game.shots.length >= HINT_AFTER; }
+
+  // Put the board, the labels and the launch key in step with the game.
+  function settle() {
+    var n = game.shots.length;
+    elLaunch.disabled = false;
+    if (game.failed) {
+      game.state = 'over';
+      elLaunch.textContent = 'See result';
+      setMsg('Out of probes. The dotted gold line is a flight that works.');
+      setPips(0);
+    } else if (game.solved) {
+      var lastOne = game.rec.done === 'won';
+      game.state = lastOne ? 'over' : 'cleared';
+      elLaunch.textContent = lastOne ? 'See result' : 'Next system';
+      setMsg(lastOne ? 'All eight systems cleared with ' + probesText(usedSoFar()) + '.'
+        : 'System ' + game.stage + ' cleared with ' + probesText(n) + '.');
+      setPips(game.nq);
+    } else {
+      game.state = 'aim';
+      elLaunch.textContent = 'Launch';
+      setPips(0);
+      if (hinted()) setMsg('The gold mark on the power bar shows a power that works. Now find the aim.');
+      else if (n) setMsg('Adjust aim or power and go again.');
+      else if (game.stage === 1 && !store.stats.played) setMsg('Drag to aim. Slide for power. ' + goalText());
+      else setMsg(introText());
+    }
+    updateHeader();
+    syncPower();
+    updatePreview();
+    requestFrame();
+  }
+
+  function updateHeader() {
+    var left = probesLeft();
+    elEdition.textContent = 'System ' + game.stage + ' of ' + STAGES + ' \u00B7 ' + left + (left === 1 ? ' probe' : ' probes');
+  }
+
+  function shotFrom(vx, vy, sim) {
+    return { vx: vx, vy: vy, got: sim.got, end: sim.end, endStep: sim.endStep, path: sim.path, crashBody: sim.crashBody, warps: sim.warps };
+  }
+  function probesText(n) { return n === 1 ? '1 probe' : n + ' probes'; }
+  function speedOf(v) { return Math.sqrt(v.vx * v.vx + v.vy * v.vy); }
+  function misses() { return game.solved ? game.shots.length - 1 : game.shots.length; }
+  function forecastSeconds() {
+    return Math.min(game.level.fore0 + game.level.fore1 * misses(), C.MAX_T);
+  }
+  function goalText() {
+    return game.nq === 1 ? 'Bend the flight round to the beacon.'
+      : (game.nq === 2 ? 'One flight has to pass both beacons.' : 'One flight has to pass all three beacons.');
+  }
+  function beaconTally(got) { return game.nq === 1 ? 'no beacon' : got + ' of ' + game.nq + ' beacons'; }
+
+  function setMsg(t) { elMsg.textContent = t; }
+  function setPips(n) {
+    for (var i = 0; i < elPips.length; i++) elPips[i].classList.toggle('on', i < n);
+  }
+
+  function applyEdition() {
+    var e = game.ed, st = document.documentElement.style;
+    st.setProperty('--bg', e.bg); st.setProperty('--fg', e.fg);
+    st.setProperty('--a', e.a); st.setProperty('--b', e.b); st.setProperty('--ink', e.ink);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', e.bg);
+  }
+
+  // ---------- Layout ----------
+
+  function layout() {
+    var cw = window.innerWidth, ch = window.innerHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    var top = document.querySelector('.top').getBoundingClientRect().bottom + 6;
+    var bottom = document.querySelector('.bottom').getBoundingClientRect().top - 6;
+    if (bottom - top < 120) { top = 0; bottom = ch; }
+    var s = Math.min(cw / W, (bottom - top) / C.H);
+    view.s = s; view.dpr = dpr; view.w = cw; view.h = ch;
+    view.ox = (cw - W * s) / 2;
+    view.oy = top + ((bottom - top) - C.H * s) / 2;
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    paintBackdrop();
+    requestFrame();
+  }
+
+  // ---------- Drawing ----------
+
+  function rgba(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  var grainTile = null;
+  function grain() {
+    if (grainTile) return grainTile;
+    var t = document.createElement('canvas');
+    t.width = t.height = 128;
+    var g = t.getContext('2d'), img = g.createImageData(128, 128), rnd = C.mulberry32(7);
+    for (var i = 0; i < img.data.length; i += 4) {
+      var c = rnd() < 0.5 ? 0 : 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = c;
+      img.data[i + 3] = Math.floor(rnd() * 26);
+    }
+    g.putImageData(img, 0, 0);
+    grainTile = t;
+    return t;
+  }
+
+  /* Equipotential lines of the whole system, by marching squares. They are the
+   * chart's texture and its one honest hint: where lines crowd, gravity is steep. */
+  function contourPaths(bodies, x0, y0, x1, y1, cell) {
+    var nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1;
+    var grid = new Float32Array(nx * ny), i, j;
+    for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+      grid[j * nx + i] = C.potential(bodies, x0 + i * cell, y0 + j * cell);
+    }
+    var levels = [], lv = 2400;
+    for (var k = 0; k < 10; k++) { levels.push(lv); lv *= 1.4; }
+    var out = [];
+    for (k = 0; k < levels.length; k++) {
+      var L = levels[k], segs = [];
+      for (j = 0; j < ny - 1; j++) for (i = 0; i < nx - 1; i++) {
+        var a = grid[j * nx + i], b = grid[j * nx + i + 1];
+        var c = grid[(j + 1) * nx + i + 1], d = grid[(j + 1) * nx + i];
+        var idx = (a > L ? 1 : 0) | (b > L ? 2 : 0) | (c > L ? 4 : 0) | (d > L ? 8 : 0);
+        if (idx === 0 || idx === 15) continue;
+        var X = x0 + i * cell, Y = y0 + j * cell;
+        var tx = X + cell * (L - a) / (b - a), ty = Y;              // top edge
+        var rx = X + cell, ry = Y + cell * (L - b) / (c - b);        // right edge
+        var bx = X + cell * (L - d) / (c - d), by = Y + cell;        // bottom edge
+        var lx = X, ly = Y + cell * (L - a) / (d - a);               // left edge
+        switch (idx) {
+          case 1: case 14: segs.push(lx, ly, tx, ty); break;
+          case 2: case 13: segs.push(tx, ty, rx, ry); break;
+          case 3: case 12: segs.push(lx, ly, rx, ry); break;
+          case 4: case 11: segs.push(rx, ry, bx, by); break;
+          case 6: case 9: segs.push(tx, ty, bx, by); break;
+          case 7: case 8: segs.push(lx, ly, bx, by); break;
+          case 5: segs.push(lx, ly, tx, ty, rx, ry, bx, by); break;
+          case 10: segs.push(tx, ty, rx, ry, lx, ly, bx, by); break;
+        }
+      }
+      out.push(segs);
+    }
+    return out;
+  }
+
+  // A black hole: an ink disc inside tightening rings. No world shares the form.
+  function drawHole(g, b, e) {
+    var r = b.r, rings = [[5, 0.6], [9, 0.4], [13, 0.25]];
+    g.fillStyle = e.ink;
+    g.beginPath(); g.arc(b.x, b.y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = e.fg; g.lineWidth = 2.4;
+    g.beginPath(); g.arc(b.x, b.y, r + 1.2, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 1.3;
+    for (var i = 0; i < rings.length; i++) {
+      g.strokeStyle = rgba(e.fg, rings[i][1]);
+      g.beginPath(); g.arc(b.x, b.y, r + 1.2 + rings[i][0], 0, Math.PI * 2); g.stroke();
+    }
+  }
+
+  // A pulsar: a small paper disc throwing rays outward, the way it pushes.
+  function drawPulsar(g, b, e) {
+    var r = b.r - 2;
+    g.fillStyle = e.fg;
+    g.beginPath(); g.arc(b.x, b.y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = e.fg; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath();
+    for (var i = 0; i < 12; i++) {
+      var an = i * Math.PI / 6, c = Math.cos(an), s = Math.sin(an), far = i % 2 ? 9 : 13;
+      g.moveTo(b.x + c * (r + 4), b.y + s * (r + 4));
+      g.lineTo(b.x + c * (r + far), b.y + s * (r + far));
+    }
+    g.stroke();
+  }
+
+  // A dust cloud: halftone stipple, heaviest in the middle.
+  function drawDust(g, z, e) {
+    var rnd = C.mulberry32(C.hashString('dust' + Math.round(z.x) + ':' + Math.round(z.y)));
+    var step = 6.4, row = 0;
+    g.fillStyle = rgba(e.fg, 0.6);
+    for (var y = -z.r; y <= z.r; y += step * 0.866, row++) {
+      for (var x = -z.r + (row % 2 ? step / 2 : 0); x <= z.r; x += step) {
+        var jx = x + (rnd() - 0.5) * 2.2, jy = y + (rnd() - 0.5) * 2.2;
+        var q = (jx * jx + jy * jy) / (z.r * z.r);
+        if (q >= 1) continue;
+        g.beginPath(); g.arc(z.x + jx, z.y + jy, 0.55 + 1.5 * (1 - q), 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+
+  // A solar wind: streaks across a disc, running the way it blows.
+  function drawWind(g, z, e, now, k) {
+    var px = -z.ny, py = z.nx, n = 0;
+    g.strokeStyle = rgba(e.fg, 0.62); g.lineWidth = 1.5 * k; g.lineCap = 'round';
+    for (var o = -z.r + 7; o < z.r - 3; o += 10.5, n++) {
+      var half = Math.sqrt(z.r * z.r - o * o) - 2;
+      if (half < 8) continue;
+      var cx = z.x + px * o, cy = z.y + py * o;
+      var hx = cx + z.nx * half, hy = cy + z.ny * half;
+      g.setLineDash([9, 7]);
+      g.lineDashOffset = now ? -(now * 0.028 + n * 5) : n * 5;
+      g.beginPath(); g.moveTo(cx - z.nx * half, cy - z.ny * half); g.lineTo(hx - z.nx * 4, hy - z.ny * 4); g.stroke();
+      g.setLineDash([]);
+      g.beginPath();
+      g.moveTo(hx - z.nx * 6 + px * 3.6, hy - z.ny * 6 + py * 3.6);
+      g.lineTo(hx, hy);
+      g.lineTo(hx - z.nx * 6 - px * 3.6, hy - z.ny * 6 - py * 3.6);
+      g.stroke();
+    }
+    g.lineDashOffset = 0;
+  }
+
+  function drawBody(g, b, e) {
+    if (b.hole) { drawHole(g, b, e); return; }
+    if (b.pulsar) { drawPulsar(g, b, e); return; }
+    var col = [e.fg, e.a, e.b][b.tint % 3];
+    var r = b.r;
+    g.save();
+    g.translate(b.x, b.y);
+    if (b.kind === 1) {                      // ringed: the far half of the ring first
+      g.strokeStyle = e.fg; g.lineWidth = Math.max(1.6, r * 0.13);
+      g.beginPath(); g.ellipse(0, 0, r * 1.75, r * 0.5, -0.4, Math.PI, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = col;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.save();
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.clip();
+    g.fillStyle = rgba(e.ink, 0.2);
+    if (b.kind === 2) {                      // banded
+      g.fillRect(-r, -r * 0.42, r * 2, r * 0.22);
+      g.fillRect(-r, r * 0.08, r * 2, r * 0.34);
+    } else if (b.kind === 3) {               // cratered
+      g.beginPath(); g.arc(-r * 0.3, -r * 0.25, r * 0.22, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(r * 0.35, r * 0.05, r * 0.14, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(-r * 0.05, r * 0.5, r * 0.17, 0, Math.PI * 2); g.fill();
+    }
+    // The second ink, printed slightly off register: one crescent stays bright.
+    g.fillStyle = rgba(e.ink, 0.17);
+    g.beginPath(); g.arc(r * 0.34, r * 0.3, r, 0, Math.PI * 2); g.fill();
+    g.restore();
+    if (b.tint % 3 !== 0) {                  // spot-colour worlds get a paper keyline, so none hides in the ground
+      g.strokeStyle = e.fg; g.lineWidth = 1.3;
+      g.beginPath(); g.arc(0, 0, r - 0.65, 0, Math.PI * 2); g.stroke();
+    }
+    if (b.kind === 1) {
+      g.strokeStyle = e.fg; g.lineWidth = Math.max(1.6, r * 0.13);
+      g.beginPath(); g.ellipse(0, 0, r * 1.75, r * 0.5, -0.4, 0, Math.PI); g.stroke();
+    }
+    g.restore();
+  }
+
+  // Ground, contours, grain and worlds: everything that holds still.
+  function drawBackdrop(g, v, level, e, x0, y0, x1, y1) {
+    g.save();
+    g.fillStyle = e.bg;
+    g.fillRect(0, 0, v.w, v.h);
+    g.translate(v.ox, v.oy);
+    g.scale(v.s, v.s);
+    var paths = contourPaths(level.bodies, x0, y0, x1, y1, 4);
+    g.lineCap = 'round';
+    for (var k = 0; k < paths.length; k++) {
+      var segs = paths[k];
+      var strong = k % 3 === 2;
+      g.strokeStyle = rgba(e.fg, strong ? 0.3 : 0.17);
+      g.lineWidth = (strong ? 1.25 : 0.9) / Math.max(1, v.s * 0.9);
+      g.beginPath();
+      for (var i = 0; i < segs.length; i += 4) {
+        g.moveTo(segs[i], segs[i + 1]); g.lineTo(segs[i + 2], segs[i + 3]);
+      }
+      g.stroke();
+    }
+    var zones = level.zones || [];
+    for (var z = 0; z < zones.length; z++) if (zones[z].type === 'dust') drawDust(g, zones[z], e);
+    for (var j = 0; j < level.bodies.length; j++) drawBody(g, level.bodies[j], e);
+    g.restore();
+    g.save();
+    g.globalAlpha = 0.5;
+    g.fillStyle = g.createPattern(grain(), 'repeat');
+    g.fillRect(0, 0, v.w, v.h);
+    g.restore();
+  }
+
+  function paintBackdrop() {
+    if (!game.level || !view.w) return;
+    backdrop.width = canvas.width; backdrop.height = canvas.height;
+    var g = backdrop.getContext('2d');
+    g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    var x0 = -view.ox / view.s - 4, y0 = -view.oy / view.s - 4;
+    var x1 = (view.w - view.ox) / view.s + 4, y1 = (view.h - view.oy) / view.s + 4;
+    drawBackdrop(g, view, game.level, game.ed, x0, y0, x1, y1);
+  }
+
+  // A flight as a path. A warp is a jump: the line lifts there, it is not drawn across.
+  function tracePath(g, path, from, to, stride, warps) {
+    g.beginPath();
+    g.moveTo(path[from * 2], path[from * 2 + 1]);
+    var w = 0, nw = warps ? warps.length : 0, prev = from;
+    while (w < nw && warps[w] <= from) w++;
+    for (var i = from + stride; ; i += stride) {
+      if (i > to) i = to;
+      while (w < nw && warps[w] <= i) {
+        var k = warps[w]; w++;
+        if (k - 1 > prev) g.lineTo(path[(k - 1) * 2], path[(k - 1) * 2 + 1]);
+        g.moveTo(path[k * 2], path[k * 2 + 1]);
+      }
+      g.lineTo(path[i * 2], path[i * 2 + 1]);
+      prev = i;
+      if (i >= to) break;
+    }
+  }
+
+  function drawBeacon(g, q, e, lit, now, popAt) {
+    var R = game.level.beaconR;
+    if (lit) {
+      var pt = now && popAt ? (now - popAt) / 380 : 1;
+      var sc = pt < 1 && pt >= 0 ? 1 + 0.32 * Math.pow(1 - pt, 3) : 1;
+      g.fillStyle = e.b;
+      g.beginPath(); g.arc(q.x, q.y, R * sc, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = e.bg; g.lineWidth = 2.2;
+      g.beginPath(); g.arc(q.x, q.y, (R - 5.5) * sc, 0, Math.PI * 2); g.stroke();
+    } else {
+      var breath = now ? Math.sin(now * 0.0026 + q.x) * 0.9 : 0;
+      g.strokeStyle = e.b; g.lineWidth = 2.8;
+      g.beginPath(); g.arc(q.x, q.y, R - 1.4 + breath, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = e.b;
+      g.beginPath(); g.arc(q.x, q.y, 2.2, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  // A warp gate: a turning dashed ring, and an arrow for the way it throws.
+  function drawGate(g, q, e, now, spin, k) {
+    var R = C.GATE_R;
+    g.strokeStyle = e.fg; g.lineWidth = 2.3 * k;
+    g.setLineDash([4.2, 3.2]);
+    g.lineDashOffset = now ? now * 0.012 * spin : 0;
+    g.beginPath(); g.arc(q.x, q.y, R, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+    g.lineDashOffset = 0;
+    var tx = q.x + q.nx * (R + 13), ty = q.y + q.ny * (R + 13);
+    g.lineWidth = 2.3 * k;
+    g.beginPath(); g.moveTo(q.x + q.nx * 3, q.y + q.ny * 3); g.lineTo(tx - q.nx * 5, ty - q.ny * 5); g.stroke();
+    g.fillStyle = e.fg;
+    g.beginPath();
+    g.moveTo(tx, ty);
+    g.lineTo(tx - q.nx * 8 - q.ny * 5, ty - q.ny * 8 + q.nx * 5);
+    g.lineTo(tx - q.nx * 8 + q.ny * 5, ty - q.ny * 8 - q.nx * 5);
+    g.closePath(); g.fill();
+    g.beginPath(); g.arc(q.x, q.y, 2.4, 0, Math.PI * 2); g.fill();
+  }
+
+  // The moving parts, in world coordinates. Shared by the screen and the poster.
+  function drawPlay(g, e, opts) {
+    var level = game.level, i, now = opts.now || 0, k = opts.k || 1;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    var zones = level.zones || [];
+    for (i = 0; i < zones.length; i++) if (zones[i].type === 'wind') drawWind(g, zones[i], e, now, k);
+    // After a win the gold line sweeps along the flight and the misses recede.
+    var wk = 1;
+    if (now && game.winAt) {
+      var wt = (now - game.winAt) / 900;
+      wk = wt >= 1 ? 1 : (wt <= 0 ? 0 : 1 - Math.pow(1 - wt, 3));
+    }
+    var recede = game.solved ? 1 - 0.5 * wk : 1;
+
+    // Earlier flights, dashed so they never pass for contour lines; oldest faintest.
+    var shots = game.shots, firstGhost = Math.max(0, shots.length - 14);
+    for (i = firstGhost; i < shots.length; i++) {
+      var sh = shots[i];
+      if (sh.end === 'win') continue;
+      var newest = i === shots.length - 1 || (game.solved && i === shots.length - 2);
+      g.strokeStyle = rgba(e.fg, (newest ? 0.7 : 0.42) * recede);
+      g.lineWidth = (newest ? 1.8 : 1.4) * k;
+      g.setLineDash([7, 5]);
+      tracePath(g, sh.path, 0, sh.endStep, 3, sh.warps);
+      g.stroke();
+      g.setLineDash([]);
+      if (sh.end === 'crash') {
+        var cx = sh.path[sh.endStep * 2], cy = sh.path[sh.endStep * 2 + 1];
+        g.beginPath();
+        g.moveTo(cx - 3.2, cy - 3.2); g.lineTo(cx + 3.2, cy + 3.2);
+        g.moveTo(cx + 3.2, cy - 3.2); g.lineTo(cx - 3.2, cy + 3.2);
+        g.stroke();
+      }
+    }
+
+    // After a loss: a flight that works, as a dotted gold line.
+    if (game.failed && game.reveal) {
+      var rk = 1;
+      if (now && game.revealAt) {
+        var rt = (now - game.revealAt) / 1600;
+        rk = rt >= 1 ? 1 : (rt <= 0 ? 0 : 1 - Math.pow(1 - rt, 3));
+      }
+      if (rk > 0) {
+        g.strokeStyle = e.b; g.lineWidth = 3.2;
+        g.setLineDash([0.1, 7]);
+        tracePath(g, game.reveal.path, 0, Math.max(2, Math.floor(game.reveal.endStep * rk)), 2, game.reveal.warps);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+
+    if (level.gates) {
+      drawGate(g, level.gates[0], e, now, 1, k);
+      drawGate(g, level.gates[1], e, now, -1, k);
+    }
+
+    // Which beacons are lit right now.
+    var fl = opts.flight;
+    for (i = 0; i < game.nq; i++) {
+      var lit = fl ? fl.sim.hits[i] >= 0 && fl.sim.hits[i] <= fl.step : game.solved;
+      drawBeacon(g, level.beacons[i], e, lit, now, game.pop[i]);
+    }
+
+    // The launch pad.
+    var pad = level.pad;
+    g.strokeStyle = e.fg; g.lineWidth = 2.2 * k;
+    g.beginPath(); g.arc(pad.x, pad.y, 7.5, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = e.fg;
+    g.beginPath(); g.arc(pad.x, pad.y, 2.6, 0, Math.PI * 2); g.fill();
+
+    // Aim arrow and the dotted forecast.
+    if (opts.aim) {
+      var p = game.preview;
+      if (p) {
+        var n = Math.min(p.endStep, Math.round(forecastSeconds() / DT));
+        // The dots drift along the path, so the forecast reads as a flow.
+        var flow = now ? (now * 0.018) % 9 : 0;
+        for (var f = 12 + flow; f <= n; f += 9) {
+          var i0 = Math.floor(f), mix = f - i0, i1 = i0 < p.endStep ? i0 + 1 : i0;
+          if (p.warps.indexOf(i1) >= 0) mix = 0;      // never draw a dot mid-jump
+          var fx = p.path[i0 * 2] * (1 - mix) + p.path[i1 * 2] * mix;
+          var fy = p.path[i0 * 2 + 1] * (1 - mix) + p.path[i1 * 2 + 1] * mix;
+          var fade = (1 - f / (n + 40)) * Math.min(1, (f - 12) / 9, (n - f) / 9 + 0.35);
+          g.fillStyle = rgba(e.fg, 0.35 + 0.6 * fade);
+          g.beginPath(); g.arc(fx, fy, 1.6 * k, 0, Math.PI * 2); g.fill();
+        }
+      }
+      var tx = pad.x + game.aim.vx * AIM_K, ty = pad.y + game.aim.vy * AIM_K;
+      var len = Math.sqrt(game.aim.vx * game.aim.vx + game.aim.vy * game.aim.vy) * AIM_K;
+      var ux = (tx - pad.x) / len, uy = (ty - pad.y) / len;
+      g.strokeStyle = e.fg; g.lineWidth = 2.8 * k;
+      g.beginPath(); g.moveTo(pad.x + ux * 11, pad.y + uy * 11); g.lineTo(tx - ux * 4, ty - uy * 4); g.stroke();
+      g.fillStyle = e.fg;
+      g.beginPath();
+      g.moveTo(tx + ux * 3, ty + uy * 3);
+      g.lineTo(tx - ux * 8 - uy * 6, ty - uy * 8 + ux * 6);
+      g.lineTo(tx - ux * 8 + uy * 6, ty - uy * 8 - ux * 6);
+      g.closePath(); g.fill();
+    }
+
+    // The flight in progress, or the winning one.
+    var live = fl || (game.solved ? { sim: shots[shots.length - 1], step: shots[shots.length - 1].endStep, won: true } : null);
+    if (live && live.step > 0) {
+      var won = live.won || (live.sim.end === 'win' && live.step >= live.sim.endStep);
+      if (!won || wk < 1) {
+        g.strokeStyle = e.fg; g.lineWidth = 2.6;
+        tracePath(g, live.sim.path, 0, live.step, 2, live.sim.warps);
+        g.stroke();
+      }
+      if (won) {
+        g.strokeStyle = e.b; g.lineWidth = 3.4;
+        tracePath(g, live.sim.path, 0, Math.max(2, Math.floor(live.step * wk)), 2, live.sim.warps);
+        g.stroke();
+      } else if (fl && live.step > 4) {
+        // A heavier stroke just behind the probe: the wet end of the line.
+        g.strokeStyle = rgba(e.fg, 0.55); g.lineWidth = 4.4;
+        tracePath(g, live.sim.path, Math.max(0, live.step - 30), live.step, 2, live.sim.warps);
+        g.stroke();
+      }
+      var px = live.sim.path[live.step * 2], py = live.sim.path[live.step * 2 + 1];
+      if (!(live.sim.end === 'crash' && live.step >= live.sim.endStep)) {
+        g.fillStyle = e.fg;
+        g.beginPath(); g.arc(px, py, 4.4, 0, Math.PI * 2); g.fill();
+        g.fillStyle = e.a;
+        g.beginPath(); g.arc(px, py, 1.9, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+
+  function drawFx(g, e, now) {
+    for (var i = game.fx.length - 1; i >= 0; i--) {
+      var f = game.fx[i], t = (now - f.t0) / f.dur;
+      if (t >= 1) { game.fx.splice(i, 1); continue; }
+      if (t < 0) continue;
+      var k = 1 - Math.pow(1 - t, 3);
+      if (f.type === 'ring') {
+        g.strokeStyle = rgba(e.b, 1 - t);
+        g.lineWidth = 3 * (1 - t) + 0.6;
+        g.beginPath(); g.arc(f.x, f.y, game.level.beaconR + k * f.reach, 0, Math.PI * 2); g.stroke();
+      } else if (f.type === 'puff') {
+        g.strokeStyle = rgba(e.fg, (1 - t) * 0.9);
+        g.lineWidth = 2.4 * (1 - t) + 0.5;
+        g.beginPath(); g.arc(f.x, f.y, f.from + k * 24, 0, Math.PI * 2); g.stroke();
+      } else if (f.type === 'burst') {
+        g.strokeStyle = rgba(e.fg, 1 - t);
+        g.lineWidth = 2;
+        g.beginPath();
+        for (var s = 0; s < 9; s++) {
+          var an = s * 0.698 + f.spin;
+          var c0 = Math.cos(an), s0 = Math.sin(an);
+          g.moveTo(f.x + c0 * (4 + k * 10), f.y + s0 * (4 + k * 10));
+          g.lineTo(f.x + c0 * (7 + k * 20), f.y + s0 * (7 + k * 20));
+        }
+        g.stroke();
+      }
+    }
+  }
+
+  function render(now) {
+    rafId = 0;
+    var fl = game.flight;
+    if (fl) advanceFlight(fl, now);
+
+    var d = view.dpr, sx = 0, sy = 0;
+    if (game.shake) {
+      var st = (now - game.shake.t0) / 340;
+      if (st >= 1) game.shake = null;
+      else { sx = Math.sin(st * 38) * (1 - st) * 5 * d; sy = Math.cos(st * 31) * (1 - st) * 3 * d; }
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    var iris = game.iris, ik = 1, icx = 0, icy = 0, ir = 0;
+    if (iris) {
+      if (!iris.t0) iris.t0 = now;
+      var it = (now - iris.t0) / iris.dur;
+      if (it >= 1) { game.iris = iris = null; }
+      else {
+        ik = 1 - Math.pow(1 - it, 4);
+        if (iris.fresh) { ctx.fillStyle = game.ed.bg; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        else ctx.drawImage(prevChart, 0, 0, canvas.width, canvas.height);
+        icx = (view.ox + game.level.pad.x * view.s) * d;
+        icy = (view.oy + game.level.pad.y * view.s) * d;
+        var rx = Math.max(icx, canvas.width - icx), ry = Math.max(icy, canvas.height - icy);
+        ir = Math.sqrt(rx * rx + ry * ry) * ik;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(icx, icy, ir, 0, Math.PI * 2); ctx.clip();
+      }
+    }
+    ctx.drawImage(backdrop, sx, sy);
+    ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
+    drawPlay(ctx, game.ed, { aim: game.state === 'aim', flight: game.flight, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
+    drawFx(ctx, game.ed, now);
+    if (iris) {
+      ctx.restore();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.strokeStyle = rgba(game.ed.fg, 0.9 * (1 - ik));
+      ctx.lineWidth = 2 * d;
+      ctx.beginPath(); ctx.arc(icx, icy, ir, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    var sweeping = (game.winAt && now - game.winAt < 950) || (game.revealAt && now - game.revealAt < 1700);
+    if (game.flight || game.fx.length || game.iris || game.shake || sweeping || idling()) requestFrame();
+  }
+  // While the player is aiming, the chart keeps gently moving.
+  function idling() {
+    return !reduceMotion && !document.hidden && !openSheet && game.state === 'aim';
+  }
+  function requestFrame() {
+    if (!rafId) rafId = requestAnimationFrame(render);
+  }
+
+  // ---------- Flying ----------
+
+  function updatePreview() {
+    game.preview = game.state === 'aim' ? C.simulate(game.level, game.aim.vx, game.aim.vy, true) : null;
+  }
+
+  function launch() {
+    if (game.state !== 'aim') return;
+    audioInit();
+    var v = C.clampSpeed(game.aim.vx, game.aim.vy);
+    game.aim = v;
+    var sim = C.simulate(game.level, v.vx, v.vy, true);
+    game.flight = { sim: sim, vx: v.vx, vy: v.vy, step: 0, clock: 0, last: 0, rate: hold > 0 ? 3.5 : 1, seen: 0, rung: 0, warped: 0 };
+    game.state = 'fly';
+    game.preview = null;
+    elLaunch.disabled = true;
+    elLaunch.textContent = 'In flight';
+    setMsg('Hold the chart to fast-forward.');
+    setPips(0);
+    syncPower();
+    game.pop = {};
+    if (!reduceMotion) game.fx.push({ type: 'puff', x: game.level.pad.x, y: game.level.pad.y, from: 9, t0: performance.now(), dur: 520 });
+    sound('launch');
+    buzz(12);
+    if (!usedSoFar() && !game.rec.shots.length) store.stats.played++;
+    game.rec.shots.push([v.vx, v.vy]);
+    saveStore();
+    updateHeader();
+    requestFrame();
+  }
+
+  function advanceFlight(fl, now) {
+    if (!fl.last) fl.last = now;
+    var dt = Math.min(now - fl.last, 100);
+    fl.last = now;
+    fl.clock += dt * fl.rate / 1000;
+    var step = Math.min(Math.floor(fl.clock / DT), fl.sim.endStep);
+    if (step === fl.step && step < fl.sim.endStep) return;
+    fl.step = step;
+    var got = 0, i;
+    for (i = 0; i < game.nq; i++) if (fl.sim.hits[i] >= 0 && fl.sim.hits[i] <= step) got++;
+    if (got > fl.seen) {
+      for (i = 0; i < game.nq; i++) {
+        var h = fl.sim.hits[i];
+        if (h >= 0 && h <= step && !(fl.rung & (1 << i))) {
+          fl.rung |= 1 << i;
+          var q = game.level.beacons[i];
+          game.pop[i] = now;
+          if (!reduceMotion) game.fx.push({ type: 'ring', x: q.x, y: q.y, t0: now, dur: 620, reach: 20 });
+        }
+      }
+      fl.seen = got;
+      setPips(got);
+      sound('beacon', got + 3 - game.nq);
+      buzz(18);
+    }
+    // Through a warp gate: a puff where it went in and where it came out.
+    while (fl.warped < fl.sim.warps.length && fl.sim.warps[fl.warped] <= step) {
+      var w = fl.sim.warps[fl.warped++], pth = fl.sim.path;
+      if (!reduceMotion) {
+        game.fx.push({ type: 'puff', x: pth[(w - 1) * 2], y: pth[(w - 1) * 2 + 1], from: C.GATE_R, t0: now, dur: 480 });
+        game.fx.push({ type: 'puff', x: pth[w * 2], y: pth[w * 2 + 1], from: C.GATE_R, t0: now, dur: 480 });
+      }
+      sound('warp'); buzz(14);
+    }
+    if (step >= fl.sim.endStep) endFlight(fl, now);
+  }
+
+  function endFlight(fl, now) {
+    var sim = fl.sim;
+    game.shots.push(shotFrom(fl.vx, fl.vy, sim));
+    game.flight = null;
+    var px = sim.path[sim.endStep * 2], py = sim.path[sim.endStep * 2 + 1];
+
+    if (sim.end === 'win') {
+      game.solved = true;
+      game.winAt = reduceMotion ? 0 : now;
+      if (!reduceMotion) {
+        for (var i = 0; i < game.nq; i++) {
+          var q = game.level.beacons[i];
+          game.fx.push({ type: 'ring', x: q.x, y: q.y, t0: now + i * 110, dur: 900, reach: 46 });
+        }
+      }
+      var runWon = false, rec = game.rec;
+      rec.used.push(rec.shots.length);
+      if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); }
+      else { rec.stage = game.stage; rec.shots = []; }
+      saveStore();
+      sound(runWon ? 'fanfare' : 'win'); buzz([20, 60, 20, 60, 40]);
+      settle();
+      if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) showResult(); }, reduceMotion ? 300 : 1700);
+    } else {
+      var what = sim.end === 'lost' ? 'Lost to deep space' : (sim.end === 'fuel' ? 'Ran dry'
+        : (game.level.bodies[sim.crashBody].hole ? 'Swallowed by the black hole' : 'Crashed'));
+      if (game.shots.length === HINT_AFTER) syncPower();
+      if (sim.end === 'crash') {
+        if (!reduceMotion) {
+          game.fx.push({ type: 'burst', x: px, y: py, t0: now, dur: 520, spin: (px + py) % 1 });
+          game.shake = { t0: now };
+        }
+        sound('crash'); buzz(40);
+      } else {
+        sound('lost');
+      }
+      var left = probesLeft();
+      if (left <= 0) {
+        game.rec.done = 'lost';
+        showLoss(now);
+        settle();
+        setMsg(what + '. Out of probes: the dotted gold line is a flight that works.');
+        setTimeout(function () { if (game.failed && !openSheet) showResult(); }, reduceMotion ? 600 : 3000);
+      } else {
+        settle();
+        var tail = left === 1 ? ' Last probe.' : (left <= 5 ? ' ' + left + ' probes left.' : '');
+        if (game.shots.length === HINT_AFTER) setMsg('A gold mark on the power bar now shows a power that works.' + tail);
+        else setMsg(what + ' with ' + beaconTally(sim.got) + '.' + tail + (game.shots.length === 1 && !tail ? ' The forecast just got longer.' : ''));
+      }
+    }
+    requestFrame();
+  }
+
+  // Out of probes: the run is over. Show a flight that would have worked.
+  function showLoss(now) {
+    var sol = game.level.solution;
+    game.failed = true;
+    game.reveal = C.simulate(game.level, sol.vx, sol.vy, true);
+    game.revealAt = now && !reduceMotion ? now + 450 : 0;
+    if (!game.rec.counted) {
+      game.rec.counted = true;
+      store.stats.streak = 0;
+      saveStore();
+    }
+  }
+
+  function recordRun() {
+    var st = store.stats, n = usedSoFar();
+    if (game.rec.counted) return;
+    game.rec.counted = true;
+    st.cleared++;
+    st.streak = st.last === yesterdayKey(game.date) ? st.streak + 1 : 1;
+    if (st.streak > st.best) st.best = st.streak;
+    if (!st.bestRun || n < st.bestRun) st.bestRun = n;
+    st.last = game.key;
+  }
+
+  // ---------- Input ----------
+
+  var drag = null, hold = 0;
+
+  function setAim(vx, vy) {
+    game.aim = C.clampSpeed(vx, vy);
+    syncPower();
+    updatePreview();
+    requestFrame();
+  }
+
+  // The power bar: where the knob sits, and the gold mark once it is earned.
+  function powerShare(speed) { return (speed - C.VMIN) / (C.VMAX - C.VMIN); }
+  function syncPower() {
+    var p = powerShare(speedOf(game.aim));
+    elTrack.style.setProperty('--p', p.toFixed(4));
+    elTrack.setAttribute('aria-valuenow', Math.round(p * 100));
+    var aiming = game.state === 'aim';
+    elPower.classList.toggle('off', !aiming);
+    elTrack.tabIndex = aiming ? 0 : -1;
+    var hint = aiming && hinted();
+    elMark.hidden = !hint;
+    if (hint) elTrack.style.setProperty('--m', powerShare(speedOf(game.level.solution)).toFixed(4));
+  }
+  function setPower(p) {
+    if (game.state !== 'aim') return;
+    // The gold mark is easy to land on.
+    if (hinted()) { var m = powerShare(speedOf(game.level.solution)); if (Math.abs(p - m) < 0.02) p = m; }
+    p = p < 0 ? 0 : (p > 1 ? 1 : p);
+    var sp = C.VMIN + p * (C.VMAX - C.VMIN), cur = speedOf(game.aim);
+    setAim(game.aim.vx / cur * sp, game.aim.vy / cur * sp);
+  }
+  var powerDrag = -1;
+  function powerFromEvent(ev) {
+    var r = elTrack.getBoundingClientRect();
+    setPower((ev.clientX - r.left - 11) / (r.width - 22));
+  }
+  elTrack.addEventListener('pointerdown', function (ev) {
+    if (game.state !== 'aim') return;
+    audioInit();
+    powerDrag = ev.pointerId;
+    elTrack.setPointerCapture(ev.pointerId);
+    powerFromEvent(ev);
+  });
+  elTrack.addEventListener('pointermove', function (ev) { if (ev.pointerId === powerDrag) powerFromEvent(ev); });
+  elTrack.addEventListener('pointerup', function (ev) { if (ev.pointerId === powerDrag) powerDrag = -1; });
+  elTrack.addEventListener('pointercancel', function (ev) { if (ev.pointerId === powerDrag) powerDrag = -1; });
+  elTrack.addEventListener('keydown', function (ev) {
+    var d = ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? -1 : (ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 1 : 0);
+    if (!d || game.state !== 'aim') return;
+    var sp = speedOf(game.aim) + d * (ev.shiftKey ? 4 : 0.5);
+    setAim(game.aim.vx / speedOf(game.aim) * sp, game.aim.vy / speedOf(game.aim) * sp);
+    ev.preventDefault(); ev.stopPropagation();
+  });
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (openSheet) return;
+    audioInit();
+    if (game.state === 'fly') {
+      hold++;
+      if (game.flight) game.flight.rate = 3.5;
+      canvas.setPointerCapture(ev.pointerId);
+      return;
+    }
+    if (game.state !== 'aim' || drag) return;
+    canvas.setPointerCapture(ev.pointerId);
+    drag = {
+      id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp,
+      tx: game.aim.vx * AIM_K, ty: game.aim.vy * AIM_K
+    };
+  });
+
+  canvas.addEventListener('pointermove', function (ev) {
+    if (!drag || ev.pointerId !== drag.id || game.state !== 'aim') return;
+    var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    var dt = Math.max(ev.timeStamp - drag.t, 1);
+    // Slow drags are fine adjustments, quick ones are sweeps.
+    var speed = Math.sqrt(dx * dx + dy * dy) / dt;
+    var gain = 0.3 + Math.min(1.25, speed * 1.1);
+    drag.tx += dx / view.s * gain;
+    drag.ty += dy / view.s * gain;
+    drag.x = ev.clientX; drag.y = ev.clientY; drag.t = ev.timeStamp;
+    // The chart only turns the arrow; its length belongs to the power bar.
+    var len = Math.sqrt(drag.tx * drag.tx + drag.ty * drag.ty);
+    if (len < 2) return;
+    var ring = speedOf(game.aim) * AIM_K / len;
+    drag.tx *= ring; drag.ty *= ring;
+    setAim(drag.tx / AIM_K, drag.ty / AIM_K);
+  });
+
+  function endPointer(ev) {
+    if (drag && ev.pointerId === drag.id) drag = null;
+    if (hold > 0) {
+      hold--;
+      if (!hold && game.flight) game.flight.rate = 1;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  // The one big key: launch, move on, or see how the day went.
+  elLaunch.addEventListener('click', function () {
+    if (game.state === 'aim') launch();
+    else if (game.state === 'cleared') nextSystem();
+    else if (game.state === 'over') showResult();
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && openSheet) { closeSheet(); return; }
+    if (openSheet || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var big = ev.shiftKey ? 8 : 1;
+    var vx = game.aim.vx, vy = game.aim.vy;
+    var sp = Math.sqrt(vx * vx + vy * vy);
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+      if (game.state !== 'aim') return;
+      var an = (ev.key === 'ArrowLeft' ? -1 : 1) * 0.25 * big * Math.PI / 180;
+      setAim(vx * Math.cos(an) - vy * Math.sin(an), vx * Math.sin(an) + vy * Math.cos(an));
+      ev.preventDefault();
+    } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      if (game.state !== 'aim') return;
+      var ns = sp + (ev.key === 'ArrowUp' ? 0.5 : -0.5) * big;
+      setAim(vx / sp * ns, vy / sp * ns);
+      ev.preventDefault();
+    } else if ((ev.key === ' ' || ev.key === 'Enter') && document.activeElement === document.body) {
+      elLaunch.click();
+      ev.preventDefault();
+    }
+  });
+
+  // ---------- Sheets ----------
+
+  var openSheet = null, lastFocus = null, countdownTimer = 0;
+  var scrim = $('scrim');
+
+  function showSheet(id) {
+    if (openSheet) closeSheet(true);
+    var el = $(id);
+    lastFocus = document.activeElement;
+    el.hidden = false; scrim.hidden = false;
+    void el.offsetHeight;               // let the closed position paint first
+    el.classList.add('open'); scrim.classList.add('open');
+    openSheet = el;
+    el.scrollTop = 0;
+    el.focus({ preventScroll: true });   // not a button: Space must not trigger one by accident
+  }
+  function closeSheet(instant) {
+    var el = openSheet;
+    if (!el) return;
+    openSheet = null;
+    clearInterval(countdownTimer);
+    el.classList.remove('open'); scrim.classList.remove('open');
+    var done = function () { if (openSheet !== el) el.hidden = true; if (!openSheet) scrim.hidden = true; };
+    if (instant) done(); else setTimeout(done, reduceMotion ? 10 : 480);
+    requestFrame();
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  scrim.addEventListener('click', function () { closeSheet(); });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-close]');
+    if (t) closeSheet();
+  });
+
+  function figures(el, pairs) {
+    el.textContent = '';
+    for (var i = 0; i < pairs.length; i++) {
+      var d = document.createElement('div');
+      var dt = document.createElement('dt'); dt.textContent = pairs[i][0];
+      var dd = document.createElement('dd'); dd.textContent = pairs[i][1];
+      d.appendChild(dt); d.appendChild(dd); el.appendChild(d);
+    }
+  }
+
+  // Launches spent at each of today's systems; the one the run ended on last.
+  function runTally() {
+    var rec = game.rec, out = rec.used.slice();
+    if (rec.done === 'lost') out.push(rec.shots.length);
+    return out;
+  }
+
+  // How the day went: shown once the run is won or lost.
+  function showResult() {
+    var rec = game.rec, won = rec.done === 'won', tally = runTally();
+    $('result-title').textContent = won ? 'All eight with ' + probesText(usedSoFar())
+      : 'Out of probes at system ' + (rec.stage + 1);
+    $('result-sub').textContent = 'Flyby No. ' + dayNumber(game.date) + ' \u00B7 ' + dayLabel(game.date);
+
+    // One bar per system: its height is the probes it cost.
+    var bars = $('result-bars'), max = 1, i;
+    for (i = 0; i < tally.length; i++) max = Math.max(max, tally[i]);
+    bars.textContent = '';
+    bars.setAttribute('aria-label', 'Probes used at each system: ' + tally.join(', ') + (won ? '' : ' (out of probes at the last one)'));
+    for (i = 0; i < STAGES; i++) {
+      var b = document.createElement('i');
+      if (i < tally.length) {
+        b.style.height = Math.max(14, tally[i] / max * 100) + '%';
+        b.textContent = tally[i];
+        b.className = !won && i === tally.length - 1 ? 'lost' : 'win';
+      } else {
+        b.className = 'none';
+      }
+      b.style.animationDelay = (i * 45) + 'ms';
+      bars.appendChild(b);
+    }
+    var st = store.stats;
+    figures($('result-figures'), [['Streak', st.streak], ['Best streak', st.best], ['Fewest probes', st.bestRun || '\u2013']]);
+    $('btn-poster').hidden = !canSharePoster();
+    clearInterval(countdownTimer);
+    var next = $('result-next');
+    var tick = function () {
+      var now = new Date();
+      if (dayKey(now) !== game.key) { next.textContent = 'A new run is waiting.'; return; }
+      var mid = new Date(now); mid.setHours(24, 0, 0, 0);
+      var s = Math.max(0, Math.floor((mid - now) / 1000));
+      next.textContent = 'Next run in ' + pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60);
+    };
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+    showSheet('sheet-result');
+  }
+
+  function showStats() {
+    var st = store.stats;
+    figures($('stats-figures'), [['Runs', st.played], ['Cleared', st.cleared], ['Streak', st.streak], ['Fewest probes', st.bestRun || '\u2013']]);
+    var rec = store.days[dayKey(new Date())];
+    var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
+    $('stats-today').textContent = !rec ? 'Today: eight systems, ' + PROBES + ' probes. Not started.'
+      : (done === 'won' ? 'Today: all eight cleared.'
+        : (done === 'lost' ? 'Today: out of probes at system ' + at + '. A new run starts at midnight.'
+          : 'Today: on system ' + at + ' of ' + STAGES + '.'));
+    $('stats-actions').hidden = !installEvent;
+    showSheet('sheet-stats');
+  }
+
+  $('btn-stats').addEventListener('click', showStats);
+  $('btn-help').addEventListener('click', function () { showSheet('sheet-help'); });
+
+  // ---------- Sharing ----------
+
+  function shareText() {
+    var rec = game.rec, won = rec.done === 'won', tally = runTally();
+    var row = tally.join('\u00B7');
+    if (!won) row = row.replace(/\d+$/, 'x');
+    return 'Flyby No. ' + dayNumber(game.date) + '  ' + (won ? STAGES + '/' + STAGES + ' with ' + probesText(usedSoFar()) : rec.stage + '/' + STAGES) +
+      '\n' + row + '\n' + location.origin + location.pathname;
+  }
+
+  var toastTimer = 0;
+  function toast(t) {
+    var el = $('toast');
+    el.textContent = t;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { toast('Result copied'); });
+    }
+    return Promise.reject(new Error('no clipboard'));
+  }
+
+  $('btn-share').addEventListener('click', function () {
+    var text = shareText();
+    var touch = matchMedia('(pointer: coarse)').matches;
+    var p = touch && navigator.share ? navigator.share({ text: text }) : copyText(text);
+    p.catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      copyText(text).catch(function () { toast('Could not share from this browser'); });
+    });
+  });
+
+  function canSharePoster() {
+    try {
+      if (!navigator.canShare || !window.File) return false;
+      return navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'flyby.png', { type: 'image/png' })] });
+    } catch (e) { return false; }
+  }
+
+  // The chart on screen as a 1080 x 1920 print, title block along the foot.
+  function makePoster() {
+    var c = document.createElement('canvas');
+    c.width = 1080; c.height = 1920;
+    var g = c.getContext('2d'), e = game.ed;
+    var v = { s: 3, ox: 0, oy: 0, w: 1080, h: 1920 };
+    drawBackdrop(g, v, game.level, e, 0, 0, W, 640);
+    g.save();
+    g.scale(3, 3);
+    drawPlay(g, e, { aim: false, flight: null });
+    g.restore();
+    g.fillStyle = e.fg;
+    g.fillRect(0, 1740, 1080, 180);
+    g.fillStyle = e.ink;
+    g.textBaseline = 'alphabetic';
+    g.font = '900 64px Jost, Futura, sans-serif';
+    try { g.letterSpacing = '10px'; } catch (err) { /* older browsers */ }
+    g.fillText('FLYBY', 60, 1852);
+    try { g.letterSpacing = '2px'; } catch (err2) { /* older browsers */ }
+    g.font = '600 34px Jost, Futura, sans-serif';
+    g.textAlign = 'right';
+    var won = game.rec.done === 'won';
+    var line = 'No. ' + dayNumber(game.date) + '  \u00B7  ' + dayLabel(game.date) + '  \u00B7  ' +
+      (won ? 'all eight with ' + probesText(usedSoFar()) : game.rec.stage + ' of ' + STAGES);
+    g.fillText(line.toUpperCase(), 1020, 1848);
+    return c;
+  }
+
+  $('btn-poster').addEventListener('click', function () {
+    var c = makePoster();
+    c.toBlob(function (blob) {
+      if (!blob) { toast('Could not draw the chart'); return; }
+      var file = new File([blob], 'flyby.png', { type: 'image/png' });
+      navigator.share({ files: [file] }).catch(function (err) {
+        if (!err || err.name !== 'AbortError') toast('Could not share from this browser');
+      });
+    }, 'image/png');
+  });
+
+  // ---------- Sound and touch ----------
+
+  var audio = null;
+  var elSound = $('btn-sound');
+
+  function audioInit() {
+    if (audio || !store.sound) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { audio = new AC(); } catch (e) { audio = null; }
+  }
+  function tone(freq, to, at, dur, type, vol) {
+    var t = audio.currentTime + at;
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to !== freq) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  function sound(name, n) {
+    if (!store.sound || !audio) return;
+    try {
+      if (audio.state === 'suspended') audio.resume();
+      var notes = [523.25, 659.25, 783.99];
+      if (name === 'launch') tone(196, 392, 0, 0.16, 'triangle', 0.09);
+      else if (name === 'beacon') tone(notes[n - 1] || 880, notes[n - 1] || 880, 0, 0.3, 'sine', 0.12);
+      else if (name === 'warp') { tone(880, 220, 0, 0.14, 'sine', 0.08); tone(220, 880, 0.1, 0.16, 'sine', 0.08); }
+      else if (name === 'crash') tone(130, 46, 0, 0.26, 'sawtooth', 0.07);
+      else if (name === 'lost') tone(330, 165, 0, 0.42, 'sine', 0.06);
+      else if (name === 'win') {
+        tone(523.25, 523.25, 0.1, 0.2, 'triangle', 0.1);
+        tone(783.99, 783.99, 0.22, 0.34, 'triangle', 0.1);
+      } else if (name === 'fanfare') {
+        tone(523.25, 523.25, 0.1, 0.22, 'triangle', 0.1);
+        tone(659.25, 659.25, 0.22, 0.22, 'triangle', 0.1);
+        tone(783.99, 783.99, 0.34, 0.22, 'triangle', 0.1);
+        tone(1046.5, 1046.5, 0.46, 0.6, 'triangle', 0.1);
+      }
+    } catch (e) { /* sound is a nicety */ }
+  }
+  function buzz(p) {
+    if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* no haptics */ } }
+  }
+  function syncSound() {
+    elSound.setAttribute('aria-pressed', store.sound ? 'true' : 'false');
+    elSound.setAttribute('aria-label', store.sound ? 'Sound on' : 'Sound off');
+  }
+  elSound.addEventListener('click', function () {
+    store.sound = !store.sound;
+    saveStore(); syncSound();
+    if (store.sound) { audioInit(); sound('beacon', 2); }
+  });
+
+  // ---------- Installing ----------
+
+  var installEvent = null;
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    ev.preventDefault();
+    installEvent = ev;
+  });
+  $('btn-install').addEventListener('click', function () {
+    if (!installEvent) return;
+    installEvent.prompt();
+    installEvent = null;
+    $('stats-actions').hidden = true;
+  });
+
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS && !standalone) $('help-ios').hidden = false;
+  if (matchMedia('(pointer: coarse)').matches) $('help-keys').hidden = true;
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline play is optional */ });
+    });
+  }
+
+  // ---------- Go ----------
+
+  window.addEventListener('resize', layout);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    // Left open overnight: move on to the new day's run.
+    if (game.state !== 'fly' && dayKey(new Date()) !== game.key) {
+      if (openSheet) closeSheet(true);
+      startDaily();
+    }
+    requestFrame();
+  });
+
+  syncSound();
+  startDaily();
+  layout();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+  if (game.state === 'over') setTimeout(function () { if (!openSheet && game.state === 'over') showResult(); }, 600);
+})();

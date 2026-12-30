@@ -1,0 +1,37 @@
+/* Flyby service worker: lets the installed app open with no connection.
+ * Network first, so testers always get the newest build when they are online;
+ * the cache is only the fallback. Bump VERSION to drop old caches. */
+var VERSION = 'flyby-5';
+var SHELL = [
+  './', 'index.html', 'style.css', 'core.js', 'app.js', 'manifest.webmanifest',
+  'fonts/jost-latin-wght-normal.woff2',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
+];
+
+self.addEventListener('install', function (ev) {
+  ev.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('activate', function (ev) {
+  ev.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+
+self.addEventListener('fetch', function (ev) {
+  var req = ev.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  ev.respondWith(
+    fetch(req).then(function (res) {
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(VERSION).then(function (c) { c.put(req, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+        return hit || caches.match('index.html');
+      });
+    })
+  );
+});

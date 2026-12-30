@@ -1,0 +1,445 @@
+/* Flyby core: physics and system generation.
+ *
+ * Everything here must give bit-identical results on every device, because
+ * each system is generated on the phone from a seed alone (the date and the
+ * stage number). So this file uses only + - * / and Math.sqrt (exact under
+ * IEEE 754) and integer hashing. No Math.sin / cos / atan2 / pow / exp:
+ * browsers may round those differently.
+ */
+(function (root) {
+  'use strict';
+
+  var W = 360, H = 600;            // world size, in world units
+  var DT = 1 / 120;                // fixed physics step, seconds
+  var MAX_T = 10;                  // seconds of flight before the probe runs dry
+  var MAX_STEPS = Math.round(MAX_T / DT);
+  var MARGIN = 70;                 // how far off the chart a probe may stray
+  var BEACON_R = 19;               // default beacon radius; each system sets its own
+  var GATE_R = 14;                 // warp gate radius
+  var HOLE_R = 7;                  // a black hole's event horizon
+  var PULSAR_R = 8;                // a pulsar: it pushes instead of pulling
+  var DUST_K = 1 - 0.7 * DT;       // speed kept per step inside a dust cloud
+  var WIND_A = 85;                 // a solar wind's push, units per second squared
+  var PROBE_R = 3;
+  var VMIN = 40, VMAX = 95;        // launch speed range: the band where flights bend usefully
+  var PAD_Y = 545;
+  var STAGES = 8;                  // systems in a daily run
+  var GEN = 6;                     // bump when generation changes, so saved systems are rebuilt
+
+  // One degree of rotation, as literals (see the note at the top).
+  var COS1 = 0.9998476951563913, SIN1 = 0.01745240643728351;
+
+  function hashString(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Fly one probe. Returns where it went and how it ended.
+   * end: 'win' (every beacon in one flight), 'crash', 'lost', 'fuel'.
+   * warps lists the steps at which the probe jumped through a warp gate.
+   * A pulsar is a body with negative mu, so it repels. Zones are discs that
+   * act on a probe inside them: dust slows it, wind pushes it one way. */
+  function simulate(level, vx, vy, record, limit) {
+    var bodies = level.bodies, beacons = level.beacons || [], gates = level.gates, zones = level.zones;
+    var nb = bodies.length, nq = beacons.length, nz = zones ? zones.length : 0;
+    var x = level.pad.x, y = level.pad.y;
+    var path = record ? new Float32Array((MAX_STEPS + 1) * 2) : null;
+    var hits = [], warps = [], got = 0, i, j;
+    for (j = 0; j < nq; j++) hits.push(-1);
+    if (path) { path[0] = x; path[1] = y; }
+    var steps = limit && limit < MAX_STEPS ? limit : MAX_STEPS;
+    var end = 'fuel', endStep = steps, crashBody = -1;
+    var br = level.beaconR || BEACON_R, br2 = br * br, gr2 = GATE_R * GATE_R;
+    var inGate = false;
+
+    for (i = 1; i <= steps; i++) {
+      var ax = 0, ay = 0, hit = -1;
+      for (j = 0; j < nb; j++) {
+        var b = bodies[j];
+        var dx = b.x - x, dy = b.y - y;
+        var d2 = dx * dx + dy * dy;
+        var d = Math.sqrt(d2);
+        if (d < b.r + PROBE_R) { hit = j; break; }
+        var k = b.mu / (d2 * d);
+        ax += dx * k; ay += dy * k;
+      }
+      if (hit >= 0) { end = 'crash'; endStep = i - 1; crashBody = hit; break; }
+      vx += ax * DT; vy += ay * DT;
+      for (j = 0; j < nz; j++) {
+        var z = zones[j], zx = z.x - x, zy = z.y - y;
+        if (zx * zx + zy * zy <= z.r * z.r) {
+          if (z.type === 'dust') { vx *= DUST_K; vy *= DUST_K; }
+          else { vx += z.nx * WIND_A * DT; vy += z.ny * WIND_A * DT; }
+        }
+      }
+      x += vx * DT; y += vy * DT;
+
+      // Warp gates: fly into one and the other throws the probe out the way
+      // it points, at the speed it came in with.
+      if (gates) {
+        var at = -1;
+        for (j = 0; j < 2; j++) {
+          var wx = gates[j].x - x, wy = gates[j].y - y;
+          if (wx * wx + wy * wy <= gr2) at = j;
+        }
+        if (at < 0) inGate = false;
+        else if (!inGate) {
+          var out = gates[1 - at], sp = Math.sqrt(vx * vx + vy * vy);
+          x = out.x; y = out.y;
+          vx = out.nx * sp; vy = out.ny * sp;
+          inGate = true;
+          warps.push(i);
+        }
+      }
+
+      if (path) { path[i * 2] = x; path[i * 2 + 1] = y; }
+      for (j = 0; j < nq; j++) {
+        if (hits[j] < 0) {
+          var ex = beacons[j].x - x, ey = beacons[j].y - y;
+          if (ex * ex + ey * ey <= br2) { hits[j] = i; got++; }
+        }
+      }
+      if (nq > 0 && got === nq) { end = 'win'; endStep = i; break; }
+      if (x < -MARGIN || x > W + MARGIN || y < -MARGIN || y > H + MARGIN) {
+        end = 'lost'; endStep = i; break;
+      }
+    }
+    return { path: path, hits: hits, got: got, end: end, endStep: endStep, crashBody: crashBody, warps: warps };
+  }
+
+  function clampSpeed(vx, vy) {
+    var s = Math.sqrt(vx * vx + vy * vy);
+    if (s < 1e-9) return { vx: 0, vy: -VMIN };
+    var t = s < VMIN ? VMIN : (s > VMAX ? VMAX : s);
+    return { vx: vx / s * t, vy: vy / s * t };
+  }
+
+  /* How demanding each of the day's eight systems is. r is the beacon radius:
+   * big rings are easy to thread, small ones are not. deg and pct are the
+   * wobble a solution must survive (degrees of aim, share of speed), and they
+   * stay generous all the way up: later systems are harder because more is
+   * going on, not because the answer is a hair wide. turn is the least bending
+   * a solution must have, in radians; fore0 and fore1 size the dotted forecast
+   * in seconds: where it starts, and what every miss adds. features lists the
+   * phenomena in the system, and the solution has to make use of each. */
+  var FEATURES = ['hole', 'gates', 'pulsar', 'dust', 'wind'];
+
+  // Which phenomena turn up where on a given day: the seed decides. All five
+  // appear between systems 5 and 8, in a different order every day.
+  function planDay(day) {
+    var rng = mulberry32(hashString('plan' + GEN + ':' + day));
+    var f = FEATURES.slice(), i, j, t;
+    for (i = f.length - 1; i > 0; i--) { j = Math.floor(rng() * (i + 1)); t = f[i]; f[i] = f[j]; f[j] = t; }
+    return { 5: [f[0]], 6: [f[1]], 7: [f[2], f[3]], 8: [f[4], f[Math.floor(rng() * 4)]] };
+  }
+
+  function tierForStage(n, day) {
+    var t;
+    if (n <= 1) t = { beacons: 1, r: 28, turn: 1.1, minBodies: 1, maxBodies: 1, minT: 1.6, fore0: 3.2, fore1: 1.4 };
+    else if (n === 2) t = { beacons: 2, r: 25, turn: 1.7, minBodies: 2, maxBodies: 2, minT: 2.1, fore0: 2.8, fore1: 1.3 };
+    else if (n === 3) t = { beacons: 3, r: 23, turn: 2.0, minBodies: 2, maxBodies: 2, minT: 2.4, fore0: 2.4, fore1: 1.2 };
+    else if (n === 4) t = { beacons: 3, r: 22, turn: 2.1, minBodies: 3, maxBodies: 3, minT: 2.4, fore0: 2.3, fore1: 1.2 };
+    else if (n === 5) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 1, maxBodies: 2, minT: 2.4, fore0: 2.2, fore1: 1.2 };
+    else if (n === 6) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.4, fore0: 2.2, fore1: 1.2 };
+    else if (n === 7) t = { beacons: 3, r: 21, turn: 1.5, minBodies: 1, maxBodies: 2, minT: 2.5, fore0: 2.1, fore1: 1.1 };
+    else t = { beacons: 3, r: 20, turn: 1.5, minBodies: 2, maxBodies: 2, minT: 2.6, fore0: 2.0, fore1: 1.1 };
+    t.deg = 2; t.pct = 0.04;
+    t.features = n >= 5 ? planDay(day || '')[n > 8 ? 8 : n] : [];
+    if (t.features.indexOf('gates') >= 0) t.turn = 1.2;   // a warp does the turning
+    return t;
+  }
+
+  function far(x, y, o, min) {
+    var dx = x - o.x, dy = y - o.y;
+    return Math.sqrt(dx * dx + dy * dy) >= min;
+  }
+
+  function placeBodies(rng, pad, tier, hole, pulsar) {
+    var n = tier.minBodies + Math.floor(rng() * (tier.maxBodies - tier.minBodies + 1));
+    var bodies = [], tries, j, ok;
+    for (tries = 0; bodies.length < n && tries < 200; tries++) {
+      var r = 13 + rng() * 17;
+      var x = 45 + rng() * 270;
+      var y = 85 + rng() * 345;
+      var mu = 1500 * r * r * (0.8 + 0.4 * rng());
+      var kind = Math.floor(rng() * 4);
+      var tint = Math.floor(rng() * 3);
+      ok = far(x, y, pad, r + 125);
+      for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], r + bodies[j].r + 72);
+      if (ok) bodies.push({ x: x, y: y, r: r, mu: mu, kind: kind, tint: tint });
+    }
+    if (bodies.length !== n) return null;
+    if (hole) {
+      // Tiny to look at, heavier than the largest world.
+      ok = false;
+      for (tries = 0; !ok && tries < 80; tries++) {
+        var hx = 60 + rng() * 240, hy = 110 + rng() * 290;
+        var hmu = 1500 * 33 * 33 * (0.9 + 0.25 * rng());
+        ok = far(hx, hy, pad, 170);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(hx, hy, bodies[j], bodies[j].r + 100);
+        if (ok) bodies.push({ x: hx, y: hy, r: HOLE_R, mu: hmu, kind: 0, tint: 0, hole: true });
+      }
+      if (!ok) return null;
+    }
+    if (pulsar) {
+      // Pushes about as hard as a middling world pulls.
+      ok = false;
+      for (tries = 0; !ok && tries < 80; tries++) {
+        var px = 60 + rng() * 240, py = 110 + rng() * 300;
+        var pmu = -1500 * 24 * 24 * (0.85 + 0.3 * rng());
+        ok = far(px, py, pad, 150);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(px, py, bodies[j], bodies[j].r + 78);
+        if (ok) bodies.push({ x: px, y: py, r: PULSAR_R, mu: pmu, kind: 0, tint: 0, pulsar: true });
+      }
+      if (!ok) return null;
+    }
+    return bodies;
+  }
+
+  // Dust clouds and solar winds: discs that act on a probe inside them.
+  function placeZones(rng, pad, bodies, types) {
+    var zones = [];
+    for (var t = 0; t < types.length; t++) {
+      var ok = false;
+      for (var tries = 0; !ok && tries < 80; tries++) {
+        var r = 40 + rng() * 12;
+        var x = 55 + rng() * 250, y = 120 + rng() * 300;
+        var nx, ny, m2;
+        do { nx = rng() * 2 - 1; ny = rng() * 2 - 1; m2 = nx * nx + ny * ny; } while (m2 > 1 || m2 < 0.05);
+        var m = Math.sqrt(m2), j;
+        ok = far(x, y, pad, r + 75);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], r + bodies[j].r + 10);
+        for (j = 0; ok && j < zones.length; j++) ok = far(x, y, zones[j], r + zones[j].r + 12);
+        if (ok) zones.push({ type: types[t], x: x, y: y, r: r, nx: nx / m, ny: ny / m });
+      }
+      if (!ok) return null;
+    }
+    return zones;
+  }
+
+  function placeGates(rng, pad, bodies, zones) {
+    var gates = [];
+    for (var tries = 0; gates.length < 2 && tries < 120; tries++) {
+      var x = 48 + rng() * 264, y = 95 + rng() * 370;
+      // Which way the gate throws the probe: a random unit vector.
+      var nx, ny, m2;
+      do { nx = rng() * 2 - 1; ny = rng() * 2 - 1; m2 = nx * nx + ny * ny; } while (m2 > 1 || m2 < 0.05);
+      var m = Math.sqrt(m2);
+      var ok = far(x, y, pad, 100);
+      var j;
+      for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], (bodies[j].hole || bodies[j].pulsar ? 40 : bodies[j].r + 26) + GATE_R);
+      for (j = 0; ok && j < zones.length; j++) ok = far(x, y, zones[j], zones[j].r + GATE_R + 8);
+      if (ok && gates.length) ok = far(x, y, gates[0], 135);
+      if (ok) gates.push({ x: x, y: y, nx: nx / m, ny: ny / m });
+    }
+    return gates.length === 2 ? gates : null;
+  }
+
+  // Try to turn one candidate flight into a set of beacons. Returns null if
+  // the flight is dull or cramped.
+  function beaconsFromFlight(rng, level, vx, vy, tier) {
+    var sim = simulate(level, vx, vy, true);
+    var p = sim.path, bodies = level.bodies, pad = level.pad, gates = level.gates, zones = level.zones;
+    var last = sim.end === 'crash' ? sim.endStep - 40 : sim.endStep;
+    var iEnd = -1, i, j;
+    // The solution has to stay on the visible chart up to its last beacon.
+    for (i = 1; i <= last; i++) {
+      var x = p[i * 2], y = p[i * 2 + 1];
+      if (x < 30 || x > W - 30 || y < 68 || y > H - 34) break;
+      iEnd = i;
+    }
+    var minSteps = Math.round(tier.minT / DT), maxSteps = Math.round(7 / DT);
+    if (iEnd < minSteps) return null;
+    if (iEnd > maxSteps) iEnd = minSteps + Math.floor(rng() * (maxSteps - minSteps));
+    iEnd -= Math.floor(rng() * 30);
+
+    // A gated system has to need its gates: the flight must warp, with room
+    // on both sides of the jump for a beacon.
+    var warpAt = sim.warps.length ? sim.warps[0] : -1;
+    if (gates && (warpAt < 60 || warpAt > iEnd - 90)) return null;
+
+    // Likewise a dust cloud or a solar wind: the flight has to spend a good
+    // third of a second inside it. And it has to come close enough to a pulsar
+    // to be pushed about.
+    for (j = 0; j < zones.length; j++) {
+      var inside = 0, zr2 = zones[j].r * zones[j].r;
+      for (i = 1; i <= iEnd; i++) {
+        var zdx = p[i * 2] - zones[j].x, zdy = p[i * 2 + 1] - zones[j].y;
+        if (zdx * zdx + zdy * zdy <= zr2) inside++;
+      }
+      if (inside < 42) return null;
+    }
+    for (j = 0; j < bodies.length; j++) {
+      if (!bodies[j].pulsar) continue;
+      var near = 1e9;
+      for (i = 1; i <= iEnd; i += 2) {
+        var qdx = p[i * 2] - bodies[j].x, qdy = p[i * 2 + 1] - bodies[j].y, qd = qdx * qdx + qdy * qdy;
+        if (qd < near) near = qd;
+      }
+      if (near > 72 * 72) return null;
+    }
+
+    // Arc length and total turning along the flight, without trigonometry:
+    // for tiny steps the turn angle equals its sine, the normalised cross
+    // product. A warp is a jump, not a distance flown, so it adds nothing.
+    var S = new Float64Array(iEnd + 1), turn = 0, w = 0;
+    var pdx = p[2] - p[0], pdy = p[3] - p[1];
+    var pl = Math.sqrt(pdx * pdx + pdy * pdy);
+    S[1] = pl;
+    for (i = 2; i <= iEnd; i++) {
+      if (w < sim.warps.length && sim.warps[w] === i) { w++; S[i] = S[i - 1]; pl = 0; continue; }
+      var dx = p[i * 2] - p[i * 2 - 2], dy = p[i * 2 + 1] - p[i * 2 - 1];
+      var l = Math.sqrt(dx * dx + dy * dy);
+      S[i] = S[i - 1] + l;
+      if (l > 1e-9 && pl > 1e-9) {
+        var c = (pdx * dy - pdy * dx) / (pl * l);
+        turn += c < 0 ? -c : c;
+      }
+      pdx = dx; pdy = dy; pl = l;
+    }
+    if (turn < tier.turn) return null;    // not enough bending: dull
+
+    var nq = tier.beacons;
+    for (var attempt = 0; attempt < 6; attempt++) {
+      // Where along the flight each beacon sits; the last is always the far end.
+      var fr = nq === 3 ? [0.2 + rng() * 0.16, 0.54 + rng() * 0.16, 1]
+        : (nq === 2 ? [0.4 + rng() * 0.18, 1] : [1]);
+      var bs = [], ok = true;
+      for (var q = 0; q < nq && ok; q++) {
+        var at = iEnd;
+        if (fr[q] < 1) {
+          var target = S[iEnd] * fr[q];
+          at = 1;
+          while (at < iEnd && S[at] < target) at++;
+        }
+        var bx = p[at * 2], by = p[at * 2 + 1];
+        ok = far(bx, by, pad, 110);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(bx, by, bodies[j], bodies[j].r + tier.r + (bodies[j].pulsar ? 16 : 8));
+        for (j = 0; ok && gates && j < 2; j++) ok = far(bx, by, gates[j], tier.r + GATE_R + 8);
+        for (j = 0; ok && j < bs.length; j++) ok = far(bx, by, bs[j], tier.r * 2 + 44);
+        if (ok) bs.push({ x: bx, y: by });
+      }
+      if (ok) return { beacons: bs, turn: turn, steps: iEnd };
+    }
+    return null;
+  }
+
+  // A fair solution survives a wobbly thumb: every whole degree out to deg
+  // either way, at full speed and tier.pct faster and slower, must still
+  // collect everything.
+  function isForgiving(level, vx, vy, tier, steps, deg) {
+    var sp = [1, 1 - tier.pct, 1 + tier.pct];
+    var limit = steps + 180;               // a wobbled flight may run a little late, not forever
+    var aims = [], side, a, s;
+    for (side = -1; side <= 1; side += 2) {
+      var rx = vx, ry = vy;
+      for (a = 1; a <= deg; a++) {
+        var nx = rx * COS1 - side * ry * SIN1;
+        ry = side * rx * SIN1 + ry * COS1;
+        rx = nx;
+        aims.push(rx, ry);
+      }
+    }
+    // The far corners fail most often, so try them first and give up early.
+    for (a = aims.length - 2; a >= 0; a -= 2) {
+      for (s = 2; s >= 0; s--) {
+        if (simulate(level, aims[a] * sp[s], aims[a + 1] * sp[s], false, limit).end !== 'win') return false;
+      }
+    }
+    for (s = 1; s < 3; s++) {
+      if (simulate(level, vx * sp[s], vy * sp[s], false, limit).end !== 'win') return false;
+    }
+    return true;
+  }
+
+  /* Build the star system for a seed. The trick: fly a probe first, then put
+   * the beacons where it went. Every system is therefore solvable by design,
+   * and none is shown until its solution has passed the fairness check. */
+  function generate(seed, tier) {
+    var rng = mulberry32(hashString('flyby' + GEN + ':' + seed));
+    // What this system is made of.
+    var feats = tier.features || [];
+    var hole = feats.indexOf('hole') >= 0, gated = feats.indexOf('gates') >= 0, pulsar = feats.indexOf('pulsar') >= 0;
+    var zoneTypes = [];
+    if (feats.indexOf('dust') >= 0) zoneTypes.push('dust');
+    if (feats.indexOf('wind') >= 0) zoneTypes.push('wind');
+    // Each system wants its own kind of launch: gentle, medium or hard. Without
+    // this every answer would sit at low power, where flights bend most easily.
+    var band = Math.floor(rng() * 3);
+    var lo = VMIN + 6, span = (VMAX - 8 - lo) / 3;
+
+    for (var round = 0; round < 8000; round++) {
+      // If a fair system is slow to turn up, ask for a little less rather than
+      // keep the player waiting. Counted in rounds, never in milliseconds, so
+      // every device still lands on the same system.
+      var deg = tier.deg - Math.floor(round / 250);
+      if (deg < 1) deg = 1;                  // never less than a degree either way
+      var anyBand = round >= 120;
+
+      var pad = { x: 70 + rng() * 220, y: PAD_Y };
+      var bodies = placeBodies(rng, pad, tier, hole, pulsar);
+      if (!bodies) continue;
+      var zones = placeZones(rng, pad, bodies, zoneTypes);
+      if (!zones) continue;
+      var gates = gated ? placeGates(rng, pad, bodies, zones) : null;
+      if (gated && !gates) continue;
+      var level = { seed: seed, beaconR: tier.r, features: feats, pad: pad, bodies: bodies, zones: zones, gates: gates, beacons: [] };
+      for (var k = 0; k < 40; k++) {
+        // A launch direction in the upper half-disc, by rejection sampling.
+        var ux, uy, m2;
+        do {
+          ux = rng() * 2 - 1; uy = -rng();
+          m2 = ux * ux + uy * uy;
+        } while (m2 > 1 || m2 < 0.05 || uy * uy < 0.08 * m2);
+        var m = Math.sqrt(m2);
+        var speed = anyBand ? lo + rng() * span * 3 : lo + (band + rng()) * span;
+        var vx = ux / m * speed, vy = uy / m * speed;
+        var found = beaconsFromFlight(rng, level, vx, vy, tier);
+        if (!found) continue;
+        level.beacons = found.beacons;
+        if (!isForgiving(level, vx, vy, tier, found.steps, deg)) { level.beacons = []; continue; }
+        level.solution = { vx: vx, vy: vy };
+        level.turn = found.turn;
+        level.rounds = round;
+        level.fore0 = tier.fore0;
+        level.fore1 = tier.fore1;
+        level.edition = Math.floor(mulberry32(hashString('edition:' + seed))() * 6);
+        return level;
+      }
+    }
+    throw new Error('Flyby: no system found for seed ' + seed);
+  }
+
+  /* Gravitational potential, for drawing the chart's contour lines. */
+  function potential(bodies, x, y) {
+    var p = 0;
+    for (var j = 0; j < bodies.length; j++) {
+      var dx = bodies[j].x - x, dy = bodies[j].y - y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      p += bodies[j].mu / (d < 1 ? 1 : d);
+    }
+    return p;
+  }
+
+  var api = {
+    W: W, H: H, DT: DT, MAX_T: MAX_T, MAX_STEPS: MAX_STEPS, MARGIN: MARGIN,
+    BEACON_R: BEACON_R, GATE_R: GATE_R, HOLE_R: HOLE_R, PULSAR_R: PULSAR_R, PROBE_R: PROBE_R, VMIN: VMIN, VMAX: VMAX,
+    STAGES: STAGES, GEN: GEN, FEATURES: FEATURES, planDay: planDay, tierForStage: tierForStage,
+    hashString: hashString, mulberry32: mulberry32,
+    simulate: simulate, clampSpeed: clampSpeed, generate: generate, potential: potential
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.FlybyCore = api;
+})(typeof self !== 'undefined' ? self : this);
