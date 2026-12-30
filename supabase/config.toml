@@ -1,0 +1,6 @@
+# Supabase settings for the Flyby board. Only the one function is used.
+project_id = "flyby"
+
+[functions.board]
+# The board is open to anyone playing the game: no sign-in, no key in the page.
+verify_jwt = false
