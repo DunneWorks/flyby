@@ -1,7 +1,7 @@
 {
   "name": "Flyby",
   "short_name": "Flyby",
-  "description": "A daily gravity puzzle. Eight star systems a day, one pool of probes: bend each flight through every beacon.",
+  "description": "A quiet daily gravity puzzle. Wake the dormant beacons of eight star systems with one pool of probes.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

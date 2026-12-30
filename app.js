@@ -139,6 +139,7 @@
       game.aim = { vx: lastShot.vx, vy: lastShot.vy };
     }
     if (rec.done === 'lost') showLoss(0);
+    coachStart();
     settle();
   }
 
@@ -197,6 +198,64 @@
   }
   function hinted() { return !game.solved && !game.failed && game.shots.length >= HINT_AFTER; }
 
+  // ---------- First run: three steps, each waits until you have done it ----------
+  var coach = null;
+  var COACH = {
+    aim: 'Drag anywhere to turn the arrow.',
+    power: 'Now slide the power bar: how hard to launch.',
+    launch: 'Press Launch. Gravity does the rest.'
+  };
+  function coachPaint() {
+    if (coach) document.body.setAttribute('data-coach', coach.step); else document.body.removeAttribute('data-coach');
+    if (coach && game.state === 'aim') setMsg(COACH[coach.step]);
+  }
+  function coachStart() {
+    coach = null;
+    if (!store.coached && !store.stats.played && game.stage === 1 && !game.shots.length && !game.rec.done) {
+      coach = { step: 'aim', turned: 0, an: Math.atan2(game.aim.vy, game.aim.vx), sp0: speedOf(game.aim), powered: false, at: coachSpot() };
+    }
+    coachPaint();
+  }
+  // Called whenever the aim changes: has the step in hand been done?
+  function coachSee() {
+    if (!coach) return;
+    var an = Math.atan2(game.aim.vy, game.aim.vx), d = Math.abs(an - coach.an);
+    if (d > Math.PI) d = 2 * Math.PI - d;
+    coach.an = an;
+    if (Math.abs(speedOf(game.aim) - coach.sp0) > 3) coach.powered = true;
+    var was = coach.step;
+    if (coach.step === 'aim') { coach.turned += d; if (coach.turned > 0.1) coach.step = coach.powered ? 'launch' : 'power'; }
+    else if (coach.step === 'power' && coach.powered) coach.step = 'launch';
+    if (coach.step !== was) { coachPaint(); buzz(8); }
+  }
+  function coachEnd() {
+    if (!store.coached) store.coached = true;
+    if (coach) { coach = null; coachPaint(); }
+  }
+  // A patch of empty sky for the gesture hint: clear of worlds, beacons and the arrow.
+  function coachSpot() {
+    var L = game.level, ys = [L.pad.y - 120, L.pad.y - 170, L.pad.y - 240, L.pad.y - 320, L.pad.y - 400, 110], xs = [W / 2, W * 0.3, W * 0.7];
+    for (var j = 0; j < ys.length; j++) for (var i = 0; i < xs.length; i++) {
+      var x = xs[i], y = ys[j], ok = Math.abs(x - L.pad.x) > 95 || y < L.pad.y - 150, k, dx, dy;
+      for (k = 0; ok && k < L.bodies.length; k++) { dx = Math.max(0, Math.abs(L.bodies[k].x - x) - 40); dy = L.bodies[k].y - y; ok = dx * dx + dy * dy > Math.pow(L.bodies[k].r + 30, 2); }
+      for (k = 0; ok && k < L.beacons.length; k++) { dx = Math.max(0, Math.abs(L.beacons[k].x - x) - 40); dy = L.beacons[k].y - y; ok = dx * dx + dy * dy > Math.pow(L.beaconR + 26, 2); }
+      if (ok) return { x: x, y: y };
+    }
+    return { x: W / 2, y: 110 };
+  }
+  // The first step shows the gesture: a fingertip sliding across the empty sky.
+  function drawCoach(g, e, now) {
+    var cx = coach.at.x, cy = coach.at.y, reach = 40;
+    var x = cx + (now ? Math.sin(now * 0.0017) * reach : 0);
+    g.strokeStyle = rgba(e.fg, 0.3); g.lineWidth = 1.2; g.setLineDash([2, 5]);
+    g.beginPath(); g.moveTo(cx - reach, cy); g.lineTo(cx + reach, cy); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = rgba(e.fg, 0.2);
+    g.beginPath(); g.arc(x, cy, 12, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = rgba(e.fg, 0.9); g.lineWidth = 2;
+    g.beginPath(); g.arc(x, cy, 12, 0, Math.PI * 2); g.stroke();
+  }
+
   // Put the board, the labels and the launch key in step with the game.
   function settle() {
     var n = game.shots.length;
@@ -210,8 +269,8 @@
       var lastOne = game.rec.done === 'won';
       game.state = lastOne ? 'over' : 'cleared';
       elLaunch.textContent = lastOne ? 'See result' : 'Next system';
-      setMsg(lastOne ? 'All eight systems cleared with ' + probesText(usedSoFar()) + '.'
-        : 'System ' + game.stage + ' cleared with ' + probesText(n) + '.');
+      setMsg(lastOne ? 'All eight linked. The line home is open.'
+        : 'System ' + game.stage + ' linked with ' + probesText(n) + '.');
       setPips(game.nq);
     } else {
       game.state = 'aim';
@@ -219,7 +278,7 @@
       setPips(0);
       if (hinted()) setMsg('The gold mark on the power bar shows a power that works. Now find the aim.');
       else if (n) setMsg('Adjust aim or power and go again.');
-      else if (game.stage === 1 && !store.stats.played) setMsg('Drag to aim. Slide for power. ' + goalText());
+      else if (coach) setMsg(COACH[coach.step]);
       else setMsg(introText());
     }
     updateHeader();
@@ -243,10 +302,10 @@
     return Math.min(game.level.fore0 + game.level.fore1 * misses(), C.MAX_T);
   }
   function goalText() {
-    return game.nq === 1 ? 'Bend the flight round to the beacon.'
-      : (game.nq === 2 ? 'One flight has to pass both beacons.' : 'One flight has to pass all three beacons.');
+    return game.nq === 1 ? 'Bend one flight through the beacon to wake it.'
+      : (game.nq === 2 ? 'One flight has to wake both beacons.' : 'One flight has to wake all three beacons.');
   }
-  function beaconTally(got) { return game.nq === 1 ? 'no beacon' : got + ' of ' + game.nq + ' beacons'; }
+  function beaconTally(got) { return game.nq === 1 ? 'The beacon stayed dark.' : got + ' of ' + game.nq + ' beacons woke.'; }
 
   function setMsg(t) { elMsg.textContent = t; }
   function setPips(n) {
@@ -736,6 +795,7 @@
     ctx.drawImage(backdrop, sx, sy);
     ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
     drawPlay(ctx, game.ed, { aim: game.state === 'aim', flight: game.flight, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
+    if (coach && coach.step === 'aim' && game.state === 'aim' && !drag && !openSheet) drawCoach(ctx, game.ed, reduceMotion ? 0 : now);
     drawFx(ctx, game.ed, now);
     if (iris) {
       ctx.restore();
@@ -780,6 +840,7 @@
     if (!reduceMotion) game.fx.push({ type: 'puff', x: game.level.pad.x, y: game.level.pad.y, from: 9, t0: performance.now(), dur: 520 });
     sound('launch');
     buzz(12);
+    coachEnd();
     if (!usedSoFar() && !game.rec.shots.length) store.stats.played++;
     game.rec.shots.push([v.vx, v.vy]);
     // Every launch of the run, system by system: what the board flies again to check a score.
@@ -856,7 +917,7 @@
       sound(runWon ? 'fanfare' : 'win'); buzz([20, 60, 20, 60, 40]);
       settle();
       if (spent) {
-        setMsg('System ' + game.stage + ' cleared with your last probe. The run ends here.');
+        setMsg('System ' + game.stage + ' linked with your last probe. The run ends here.');
         setTimeout(function () { if (game.failed && !openSheet) showResult(); }, reduceMotion ? 600 : 3000);
       }
       if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) showResult(); }, reduceMotion ? 300 : 1700);
@@ -884,7 +945,7 @@
         settle();
         var tail = left === 1 ? ' Last probe.' : (left <= 5 ? ' ' + left + ' probes left.' : '');
         if (game.shots.length === HINT_AFTER) setMsg('A gold mark on the power bar now shows a power that works.' + tail);
-        else setMsg(what + ' with ' + beaconTally(sim.got) + '.' + tail + (game.shots.length === 1 && !tail ? ' The forecast just got longer.' : ''));
+        else setMsg(what + '. ' + beaconTally(sim.got) + tail + (game.shots.length === 1 && !tail ? ' The forecast just got longer.' : ''));
       }
     }
     requestFrame();
@@ -921,6 +982,7 @@
 
   function setAim(vx, vy) {
     game.aim = C.clampSpeed(vx, vy);
+    coachSee();
     syncPower();
     updatePreview();
     requestFrame();
@@ -1101,7 +1163,7 @@
   // How the day went: shown once the run is won or lost.
   function showResult() {
     var rec = game.rec, won = rec.done === 'won', tally = runTally();
-    $('result-title').textContent = won ? 'All eight with ' + probesText(usedSoFar())
+    $('result-title').textContent = won ? 'All eight linked with ' + probesText(usedSoFar())
       : 'Out of probes at system ' + (rec.stage + 1);
     $('result-sub').textContent = 'Flyby No. ' + dayNumber(game.date) + ' \u00B7 ' + dayLabel(game.date);
 
@@ -1127,9 +1189,9 @@
     var story = STORIES.length ? STORIES[storyIndex()] : null;
     $('story-title').hidden = $('story-text').hidden = !story;
     if (story) {
-      $('story-title').textContent = story.t;
+      $('story-title').textContent = 'From home: ' + story.t;
       $('story-text').textContent = won ? story.s
-        : 'This story went with your last probe. It comes round again in ' + STORIES.length + ' days.';
+        : 'The line stayed dark tonight, and this message with it. It will be sent again in ' + STORIES.length + ' days.';
     }
     boardEdit = false;
     paintJoin();
@@ -1158,7 +1220,7 @@
     var rec = store.days[dayKey(new Date())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
     $('stats-today').textContent = !rec ? 'Today: eight systems, ' + PROBES + ' probes. Not started.'
-      : (done === 'won' ? 'Today: all eight cleared.'
+      : (done === 'won' ? 'Today: all eight linked.'
         : (done === 'lost' ? 'Today: out of probes at system ' + at + '. A new run starts at midnight.'
           : 'Today: on system ' + at + ' of ' + STAGES + '.'));
     $('btn-install').hidden = !installEvent;
@@ -1399,7 +1461,7 @@
     g.textAlign = 'right';
     var won = game.rec.done === 'won';
     var line = 'No. ' + dayNumber(game.date) + '  \u00B7  ' + dayLabel(game.date) + '  \u00B7  ' +
-      (won ? 'all eight with ' + probesText(usedSoFar()) : game.rec.stage + ' of ' + STAGES);
+      (won ? 'all eight linked with ' + probesText(usedSoFar()) : game.rec.stage + ' of ' + STAGES + ' linked');
     g.fillText(line.toUpperCase(), 1020, 1848);
     return c;
   }

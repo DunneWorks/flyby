@@ -238,7 +238,7 @@ button:focus-visible {
   letter-spacing: 0.16em;
   text-indent: 0.16em;
   text-transform: uppercase;
-  transition: transform 180ms var(--ease), background-color 180ms var(--ease), color 180ms var(--ease);
+  transition: transform 180ms var(--ease), background-color 180ms var(--ease), color 180ms var(--ease), opacity 400ms var(--ease);
 }
 .launch:active { transform: scale(0.975); }
 .launch:disabled {
@@ -409,6 +409,7 @@ button:focus-visible {
   color: color-mix(in srgb, var(--ink) 80%, var(--fg));
 }
 .note[hidden] { display: none; }
+.note.lede { margin-top: 14px; font-size: 17px; font-weight: 500; color: var(--ink); }
 
 /* ---------- The board ---------- */
 
@@ -559,6 +560,19 @@ button:focus-visible {
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- First run: one thing at a time ---------- */
+
+body[data-coach="aim"] .power,
+body[data-coach="aim"] .launch,
+body[data-coach="power"] .launch { opacity: 0.4; }
+body[data-coach="power"] .track .knob { animation: nudge 1.9s var(--ease) infinite; }
+body[data-coach="launch"] .launch { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes nudge {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fg) 55%, transparent); }
+  80%, 100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--fg) 0%, transparent); }
+}
+@keyframes breathe { 50% { transform: scale(1.025); } }
+
 /* Short screens (landscape phones, small browser windows): tighten the chrome. */
 @media (max-height: 560px) {
   .mast p { display: none; }
@@ -575,4 +589,5 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .sheet, .scrim, .toast, .launch, .btn, .icon, .pips li, .power { transition-duration: 1ms; }
   .bars i { animation: none; }
+  body[data-coach] .track .knob, body[data-coach] .launch { animation: none; }
 }
