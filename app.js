@@ -38,6 +38,7 @@
   var elMsg = $('msg'), elLaunch = $('launch'), elEdition = $('edition');
   var elPipList = $('pips'), elPips = elPipList.children;
   var elPower = $('power'), elTrack = $('power-track'), elMark = $('power-mark');
+  var PLANETS = window.FlybyPlanets || null;
   var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Saved state ----------
@@ -173,7 +174,7 @@
     var hadChart = backdrop.width > 0 && view.w > 0;
     if (hadChart) {
       prevChart.width = backdrop.width; prevChart.height = backdrop.height;
-      prevChart.getContext('2d').drawImage(backdrop, 0, 0);
+      prevChart.getContext('2d').drawImage(canvas.width === backdrop.width ? canvas : backdrop, 0, 0);
     }
     game.iris = reduceMotion ? null : { t0: 0, dur: 1000, fresh: !hadChart };
     applyEdition();
@@ -395,30 +396,49 @@
   }
 
   // A black hole: an ink disc inside tightening rings. No world shares the form.
-  function drawHole(g, b, e) {
-    var r = b.r, rings = [[5, 0.6], [9, 0.4], [13, 0.25]];
+  function drawHole(g, b, e, now) {
+    var r = b.r, t = now ? now * 0.00032 : 0, i;
+    // Rings of light falling inward, slower and brighter the closer they get.
+    g.lineWidth = 1.2;
+    for (i = 0; i < 4; i++) {
+      var ph = 1 - ((t + i / 4) % 1);
+      g.strokeStyle = rgba(e.fg, 0.08 + 0.5 * (1 - ph));
+      g.beginPath(); g.arc(b.x, b.y, r + 2 + ph * ph * 15, 0, Math.PI * 2); g.stroke();
+    }
     g.fillStyle = e.ink;
     g.beginPath(); g.arc(b.x, b.y, r, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = e.fg; g.lineWidth = 2.4;
-    g.beginPath(); g.arc(b.x, b.y, r + 1.2, 0, Math.PI * 2); g.stroke();
-    g.lineWidth = 1.3;
-    for (var i = 0; i < rings.length; i++) {
-      g.strokeStyle = rgba(e.fg, rings[i][1]);
-      g.beginPath(); g.arc(b.x, b.y, r + 1.2 + rings[i][0], 0, Math.PI * 2); g.stroke();
-    }
+    g.strokeStyle = e.fg; g.lineWidth = 2.2;
+    g.beginPath(); g.arc(b.x, b.y, r + 1.1, 0, Math.PI * 2); g.stroke();
+    // Two bright arcs chasing each other round the edge.
+    g.strokeStyle = e.b; g.lineWidth = 1.8; g.lineCap = 'round';
+    g.beginPath(); g.arc(b.x, b.y, r + 3.6, t * 7, t * 7 + 1.5); g.stroke();
+    g.beginPath(); g.arc(b.x, b.y, r + 3.6, t * 7 + Math.PI, t * 7 + Math.PI + 1.5); g.stroke();
   }
 
   // A pulsar: a small paper disc throwing rays outward, the way it pushes.
-  function drawPulsar(g, b, e) {
-    var r = b.r - 2;
+  function drawPulsar(g, b, e, now) {
+    var r = b.r - 2, t = now ? now * 0.001 : 0, i;
+    // Two long beams sweeping round, the way a pulsar's do.
+    g.lineCap = 'round';
+    g.strokeStyle = rgba(e.fg, 0.4); g.lineWidth = 1.4;
+    g.beginPath();
+    for (i = 0; i < 2; i++) {
+      var ba = t * 0.9 + i * Math.PI;
+      g.moveTo(b.x + Math.cos(ba) * (r + 5), b.y + Math.sin(ba) * (r + 5));
+      g.lineTo(b.x + Math.cos(ba) * (r + 17), b.y + Math.sin(ba) * (r + 17));
+    }
+    g.stroke();
     g.fillStyle = e.fg;
     g.beginPath(); g.arc(b.x, b.y, r, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = e.fg; g.lineWidth = 2; g.lineCap = 'round';
+    g.fillStyle = e.b;
+    g.beginPath(); g.arc(b.x, b.y, r * 0.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = e.fg; g.lineWidth = 2;
     g.beginPath();
-    for (var i = 0; i < 12; i++) {
-      var an = i * Math.PI / 6, c = Math.cos(an), s = Math.sin(an), far = i % 2 ? 9 : 13;
-      g.moveTo(b.x + c * (r + 4), b.y + s * (r + 4));
-      g.lineTo(b.x + c * (r + far), b.y + s * (r + far));
+    for (i = 0; i < 12; i++) {
+      var an = i * Math.PI / 6 + t * 0.25, c = Math.cos(an), sn = Math.sin(an);
+      var far = (i % 2 ? 8 : 12) + Math.sin(t * 5 + i * 1.7) * 1.6;
+      g.moveTo(b.x + c * (r + 4), b.y + sn * (r + 4));
+      g.lineTo(b.x + c * (r + far), b.y + sn * (r + far));
     }
     g.stroke();
   }
@@ -460,9 +480,21 @@
     g.lineDashOffset = 0;
   }
 
-  function drawBody(g, b, e) {
-    if (b.hole) { drawHole(g, b, e); return; }
-    if (b.pulsar) { drawPulsar(g, b, e); return; }
+  // Every body in the system. Worlds are lit spheres from planets.js where the
+  // graphics chip allows; otherwise the flat discs below.
+  function drawBodies(g, level, e, now, px) {
+    var worlds = [], i, b;
+    for (i = 0; i < level.bodies.length; i++) { b = level.bodies[i]; if (!b.hole && !b.pulsar) worlds.push(b); }
+    var lit = PLANETS && PLANETS.ok && worlds.length <= PLANETS.max && PLANETS.paint(g, worlds, e, now / 1000, px);
+    for (i = 0; i < level.bodies.length; i++) {
+      b = level.bodies[i];
+      if (b.hole || b.pulsar || !lit) drawBody(g, b, e, now);
+    }
+  }
+
+  function drawBody(g, b, e, now) {
+    if (b.hole) { drawHole(g, b, e, now); return; }
+    if (b.pulsar) { drawPulsar(g, b, e, now); return; }
     var col = [e.fg, e.a, e.b][b.tint % 3];
     var r = b.r;
     g.save();
@@ -506,6 +538,18 @@
     g.fillRect(0, 0, v.w, v.h);
     g.translate(v.ox, v.oy);
     g.scale(v.s, v.s);
+    // A few far stars: small, still, and never many.
+    var srnd = C.mulberry32(C.hashString('stars' + level.seed));
+    for (var sn = 0; sn < 46; sn++) {
+      var stx = x0 + srnd() * (x1 - x0), sty = y0 + srnd() * (y1 - y0), big = srnd(), sa = 0.22 + srnd() * 0.5;
+      g.fillStyle = rgba(e.fg, sa);
+      if (big > 0.9) {                      // one in ten is a four-point glint
+        g.beginPath();
+        g.moveTo(stx, sty - 3.2); g.quadraticCurveTo(stx, sty, stx + 3.2, sty); g.quadraticCurveTo(stx, sty, stx, sty + 3.2);
+        g.quadraticCurveTo(stx, sty, stx - 3.2, sty); g.quadraticCurveTo(stx, sty, stx, sty - 3.2);
+        g.fill();
+      } else { g.beginPath(); g.arc(stx, sty, 0.45 + big * 0.75, 0, Math.PI * 2); g.fill(); }
+    }
     var paths = contourPaths(level.bodies, x0, y0, x1, y1, 4);
     g.lineCap = 'round';
     for (var k = 0; k < paths.length; k++) {
@@ -521,7 +565,6 @@
     }
     var zones = level.zones || [];
     for (var z = 0; z < zones.length; z++) if (zones[z].type === 'dust') drawDust(g, zones[z], e);
-    for (var j = 0; j < level.bodies.length; j++) drawBody(g, level.bodies[j], e);
     g.restore();
     g.save();
     g.globalAlpha = 0.5;
@@ -560,18 +603,34 @@
   }
 
   function drawBeacon(g, q, e, lit, now, popAt) {
-    var R = game.level.beaconR;
+    var R = game.level.beaconR, t = now ? now * 0.001 : 0, i, an;
     if (lit) {
       var pt = now && popAt ? (now - popAt) / 380 : 1;
       var sc = pt < 1 && pt >= 0 ? 1 + 0.32 * Math.pow(1 - pt, 3) : 1;
+      // Awake: full of light, and throwing it.
+      g.strokeStyle = e.b; g.lineWidth = 1.8; g.lineCap = 'round';
+      g.beginPath();
+      for (i = 0; i < 8; i++) {
+        an = i * Math.PI / 4 + t * 0.5;
+        var reach = 3.2 + Math.sin(t * 3 + i) * 1.1;
+        g.moveTo(q.x + Math.cos(an) * (R * sc + 3), q.y + Math.sin(an) * (R * sc + 3));
+        g.lineTo(q.x + Math.cos(an) * (R * sc + 3 + reach), q.y + Math.sin(an) * (R * sc + 3 + reach));
+      }
+      g.stroke();
       g.fillStyle = e.b;
       g.beginPath(); g.arc(q.x, q.y, R * sc, 0, Math.PI * 2); g.fill();
       g.strokeStyle = e.bg; g.lineWidth = 2.2;
       g.beginPath(); g.arc(q.x, q.y, (R - 5.5) * sc, 0, Math.PI * 2); g.stroke();
     } else {
+      // Asleep: a ring breathing slowly, a dial inside it barely turning.
       var breath = now ? Math.sin(now * 0.0026 + q.x) * 0.9 : 0;
       g.strokeStyle = e.b; g.lineWidth = 2.8;
       g.beginPath(); g.arc(q.x, q.y, R - 1.4 + breath, 0, Math.PI * 2); g.stroke();
+      if (R > 9) {
+        g.strokeStyle = rgba(e.b, 0.6); g.lineWidth = 1.3; g.setLineDash([1.6, 3.9]); g.lineDashOffset = -t * 1.4;
+        g.beginPath(); g.arc(q.x, q.y, R - 5.6, 0, Math.PI * 2); g.stroke();
+        g.setLineDash([]); g.lineDashOffset = 0;
+      }
       g.fillStyle = e.b;
       g.beginPath(); g.arc(q.x, q.y, 2.2, 0, Math.PI * 2); g.fill();
     }
@@ -748,19 +807,16 @@
 
   // The probe: a small rocket with one window, nose first. flame is the length of
   // its exhaust in chart units; boosters are the two it sheds when it leaves the pad.
-  function probeShape(g) {
+  function hullPath(g) {
     g.beginPath();
-    g.moveTo(7.2, 0);
-    g.quadraticCurveTo(5.6, -3.2, 2, -3.2); g.lineTo(-5, -3.2); g.lineTo(-5, 3.2); g.lineTo(2, 3.2);
-    g.quadraticCurveTo(5.6, 3.2, 7.2, 0);
-    g.moveTo(-1.2, -3.2); g.lineTo(-7.6, -6.2); g.lineTo(-5, -3.2);
-    g.moveTo(-1.2, 3.2); g.lineTo(-7.6, 6.2); g.lineTo(-5, 3.2);
-    g.fill();
+    g.moveTo(7.4, 0);
+    g.quadraticCurveTo(5.8, -3.3, 2, -3.3); g.lineTo(-5, -3.3); g.lineTo(-5, 3.3); g.lineTo(2, 3.3);
+    g.quadraticCurveTo(5.8, 3.3, 7.4, 0);
   }
   function boosterShape(g, x, y) {
     g.beginPath();
-    g.moveTo(x + 2.6, y); g.quadraticCurveTo(x + 2.2, y - 1.5, x + 0.8, y - 1.5); g.lineTo(x - 3, y - 1.5);
-    g.lineTo(x - 3, y + 1.5); g.lineTo(x + 0.8, y + 1.5); g.quadraticCurveTo(x + 2.2, y + 1.5, x + 2.6, y);
+    g.moveTo(x + 2.8, y); g.quadraticCurveTo(x + 2.3, y - 1.6, x + 0.8, y - 1.6); g.lineTo(x - 3, y - 1.6);
+    g.lineTo(x - 3, y + 1.6); g.lineTo(x + 0.8, y + 1.6); g.quadraticCurveTo(x + 2.3, y + 1.6, x + 2.8, y);
     g.fill();
   }
   function drawProbe(g, e, x, y, ux, uy, flame, boosters, now) {
@@ -769,24 +825,45 @@
     g.rotate(Math.atan2(uy, ux));
     g.scale(1.45, 1.45);
     if (flame > 0.2) {
-      var fl = flame * (now ? 0.86 + 0.14 * Math.sin(now * 0.06) : 1);
+      // Three tongues of flame, each flickering at its own pace.
+      var f1 = flame * (now ? 0.84 + 0.16 * Math.sin(now * 0.06) : 1), f2 = flame * (now ? 0.9 + 0.1 * Math.sin(now * 0.091 + 2) : 1);
+      g.fillStyle = e.a;
+      g.beginPath();
+      g.moveTo(-5, -2.9); g.quadraticCurveTo(-5 - f2 * 0.6, -3.6, -5 - f2 * 1.12, 0); g.quadraticCurveTo(-5 - f2 * 0.6, 3.6, -5, 2.9);
+      g.fill();
       g.fillStyle = e.b;
       g.beginPath();
-      g.moveTo(-5, -2.5); g.quadraticCurveTo(-5 - fl * 0.55, -3.1, -5 - fl, 0); g.quadraticCurveTo(-5 - fl * 0.55, 3.1, -5, 2.5);
+      g.moveTo(-5, -2.3); g.quadraticCurveTo(-5 - f1 * 0.5, -2.8, -5 - f1 * 0.86, 0); g.quadraticCurveTo(-5 - f1 * 0.5, 2.8, -5, 2.3);
       g.fill();
       g.fillStyle = e.fg;
       g.beginPath();
-      g.moveTo(-5, -1.3); g.quadraticCurveTo(-5 - fl * 0.3, -1.6, -5 - fl * 0.52, 0); g.quadraticCurveTo(-5 - fl * 0.3, 1.6, -5, 1.3);
+      g.moveTo(-5, -1.2); g.quadraticCurveTo(-5 - f2 * 0.26, -1.5, -5 - f2 * 0.46, 0); g.quadraticCurveTo(-5 - f2 * 0.26, 1.5, -5, 1.2);
       g.fill();
     }
     if (boosters) {
       g.fillStyle = e.a;
-      boosterShape(g, -2, -5.3); boosterShape(g, -2, 5.3);
+      boosterShape(g, -2, -5.5); boosterShape(g, -2, 5.5);
+      g.fillStyle = e.ink;
+      g.fillRect(-5, -7.1, 1, 3.2); g.fillRect(-5, 3.9, 1, 3.2);
     }
+    // Fins, hull, a painted nose, an engine band and the window.
+    g.fillStyle = e.a;
+    g.beginPath();
+    g.moveTo(-0.8, -3.3); g.lineTo(-7.8, -6.6); g.lineTo(-5, -3.3);
+    g.moveTo(-0.8, 3.3); g.lineTo(-7.8, 6.6); g.lineTo(-5, 3.3);
+    g.fill();
     g.fillStyle = e.fg;
-    probeShape(g);
+    hullPath(g); g.fill();
+    g.save();
+    hullPath(g); g.clip();
+    g.fillStyle = e.a; g.fillRect(4.5, -4, 4, 8);
+    g.fillStyle = rgba(e.ink, 0.6); g.fillRect(-5, -4, 1.3, 8);
+    g.fillStyle = rgba(e.ink, 0.14); g.fillRect(-5, 0.9, 13, 3);        // the side away from the light
+    g.restore();
     g.fillStyle = e.ink;
-    g.beginPath(); g.arc(2, 0, 1.75, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(1.3, 0, 1.85, 0, Math.PI * 2); g.fill();
+    g.fillStyle = e.fg;
+    g.beginPath(); g.arc(0.8, -0.6, 0.6, 0, Math.PI * 2); g.fill();
     g.restore();
   }
 
@@ -804,6 +881,9 @@
         g.strokeStyle = rgba(e.fg, (1 - t) * 0.9);
         g.lineWidth = 2.4 * (1 - t) + 0.5;
         g.beginPath(); g.arc(f.x, f.y, f.from + k * 24, 0, Math.PI * 2); g.stroke();
+      } else if (f.type === 'smoke') {
+        g.fillStyle = rgba(e.fg, 0.42 * (1 - t));
+        g.beginPath(); g.arc(f.x, f.y, 1.6 + k * 4.2, 0, Math.PI * 2); g.fill();
       } else if (f.type === 'boost') {
         // Shed just after lift-off: they carry on a little, tumble and fade.
         for (var side = -1; side <= 1; side += 2) {
@@ -836,6 +916,11 @@
     rafId = 0;
     var fl = game.flight;
     if (fl) advanceFlight(fl, now);
+    // While the engine burns, the probe leaves puffs of smoke behind it.
+    if (fl && game.flight && fl.step < 84 && !reduceMotion && now - (fl.puffAt || 0) > 42) {
+      fl.puffAt = now;
+      game.fx.push({ type: 'smoke', x: fl.sim.path[fl.step * 2], y: fl.sim.path[fl.step * 2 + 1], t0: now, dur: 620 });
+    }
 
     var d = view.dpr, sx = 0, sy = 0;
     if (game.shake) {
@@ -864,6 +949,7 @@
     }
     ctx.drawImage(backdrop, sx, sy);
     ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
+    drawBodies(ctx, game.level, game.ed, reduceMotion ? 0 : now, d * view.s);
     drawPlay(ctx, game.ed, { aim: game.state === 'aim', flight: game.flight, sling: drag && drag.sling ? drag : null, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
     if (coach && coach.step === 'aim' && game.state === 'aim' && !drag && !openSheet) drawCoach(ctx, game.ed, reduceMotion ? 0 : now);
     drawFx(ctx, game.ed, now);
@@ -1561,6 +1647,7 @@
     drawBackdrop(g, v, game.level, e, 0, 0, W, 640);
     g.save();
     g.scale(3, 3);
+    drawBodies(g, game.level, e, 0, 3);
     drawPlay(g, e, { aim: false, flight: null });
     g.restore();
     g.fillStyle = e.fg;
