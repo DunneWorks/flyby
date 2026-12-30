@@ -36,6 +36,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('field'), ctx = canvas.getContext('2d');
   var elMsg = $('msg'), elLaunch = $('launch'), elEdition = $('edition');
+  var elRun = $('run'), elProbesN = $('probes-n'), elProbesWord = $('probes-word');
   var elPipList = $('pips'), elPips = elPipList.children;
   var elPower = $('power'), elTrack = $('power-track'), elMark = $('power-mark');
   var PLANETS = window.FlybyPlanets || null;
@@ -276,6 +277,7 @@
       else if (coach) setMsg(COACH[coach.step]);
       else setMsg(introText());
     }
+    document.body.setAttribute('data-state', game.state);
     updateHeader();
     syncPower();
     updatePreview();
@@ -283,8 +285,15 @@
   }
 
   function updateHeader() {
-    var left = probesLeft();
-    elEdition.textContent = 'System ' + game.stage + ' of ' + STAGES + ' \u00B7 ' + left + (left === 1 ? ' probe' : ' probes');
+    var left = probesLeft(), i;
+    elEdition.textContent = 'System ' + game.stage + ' of ' + STAGES;
+    elProbesN.textContent = left;
+    elProbesWord.textContent = left === 1 ? 'probe' : 'probes';
+    // One lamp per system: lit when linked, gold for the one in hand.
+    while (elRun.children.length < STAGES) elRun.appendChild(document.createElement('li'));
+    for (i = 0; i < STAGES; i++) {
+      elRun.children[i].className = i < game.stage - 1 || (i === game.stage - 1 && game.solved) ? 'done' : (i === game.stage - 1 ? 'now' : '');
+    }
   }
 
   function shotFrom(vx, vy, sim) {
@@ -565,11 +574,6 @@
     }
     var zones = level.zones || [];
     for (var z = 0; z < zones.length; z++) if (zones[z].type === 'dust') drawDust(g, zones[z], e);
-    g.restore();
-    g.save();
-    g.globalAlpha = 0.5;
-    g.fillStyle = g.createPattern(grain(), 'repeat');
-    g.fillRect(0, 0, v.w, v.h);
     g.restore();
   }
 
@@ -986,6 +990,7 @@
     var sim = C.simulate(game.level, v.vx, v.vy, true);
     game.flight = { sim: sim, vx: v.vx, vy: v.vy, step: 0, clock: 0, last: 0, rate: hold > 0 ? 3.5 : 1, seen: 0, rung: 0, warped: 0 };
     game.state = 'fly';
+    document.body.setAttribute('data-state', 'fly');
     game.preview = null;
     elLaunch.disabled = true;
     elLaunch.textContent = 'In flight';
@@ -1654,16 +1659,14 @@
     g.fillRect(0, 1740, 1080, 180);
     g.fillStyle = e.ink;
     g.textBaseline = 'alphabetic';
-    g.font = '900 64px Jost, Futura, sans-serif';
-    try { g.letterSpacing = '10px'; } catch (err) { /* older browsers */ }
-    g.fillText('FLYBY', 60, 1852);
-    try { g.letterSpacing = '2px'; } catch (err2) { /* older browsers */ }
-    g.font = '600 34px Jost, Futura, sans-serif';
+    g.font = '400 78px "Tilt Warp", Jost, sans-serif';
+    g.fillText('Flyby', 60, 1858);
+    g.font = '500 34px Jost, Futura, sans-serif';
     g.textAlign = 'right';
     var won = game.rec.done === 'won';
     var line = 'No. ' + dayNumber(game.date) + '  \u00B7  ' + dayLabel(game.date) + '  \u00B7  ' +
       (won ? 'all eight linked with ' + probesText(usedSoFar()) : game.rec.stage + ' of ' + STAGES + ' linked');
-    g.fillText(line.toUpperCase(), 1020, 1848);
+    g.fillText(line, 1020, 1850);
     return c;
   }
 
@@ -1772,6 +1775,17 @@
     }
     requestFrame();
   });
+
+  // The opening: a box, and what comes out of it. A tap skips it.
+  var elCard = $('title-card');
+  if (elCard) {
+    if (store.coached || store.stats.played) elCard.classList.add('quick');
+    $('title-day').textContent = 'No. ' + dayNumber(new Date()) + ' \u00B7 ' + dayLabel(new Date());
+    var dropCard = function () { if (elCard) { elCard.remove(); elCard = null; } };
+    elCard.addEventListener('pointerdown', dropCard);
+    setTimeout(dropCard, elCard.classList.contains('quick') ? 1000 : 2750);
+  }
+  if (document.fonts && document.fonts.load) document.fonts.load('400 78px "Tilt Warp"');
 
   syncSound();
   startDaily();

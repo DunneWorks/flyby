@@ -1,5 +1,6 @@
-/* Flyby. Each day's chart is printed in one of six two-ink editions;
-   app.js sets the five colour roles below from the day's edition. */
+/* Flyby. The world is a tin-toy rocket set: flat printed inks, chunky friendly
+   lettering, keys you can press. Each chart is printed in one of six two-ink
+   editions; app.js sets the five colour roles below from the edition. */
 
 @font-face {
   font-family: "Jost";
@@ -8,13 +9,22 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Tilt Warp";
+  src: url("fonts/tilt-warp-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --bg: #2340C4;    /* the ground ink: the whole chart */
-  --fg: #F5F0E1;    /* paper: type, trails, the launch key */
+  --fg: #F5F0E1;    /* paper: type, trails, the keys */
   --a: #FF5B38;     /* first spot colour */
   --b: #FFC83A;     /* second spot colour: beacons */
   --ink: #0B1445;   /* type on paper */
+  --display: "Tilt Warp", "Jost", "Futura", sans-serif;   /* the lettering on the box: names, numbers, keys */
+  --text: "Jost", "Futura", "Century Gothic", system-ui, sans-serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --col: 460px;
   --pad: 20px;
@@ -33,7 +43,7 @@ html, body {
   overscroll-behavior: none;
   background: var(--bg);
   color: var(--fg);
-  font-family: "Jost", "Futura", "Century Gothic", system-ui, sans-serif;
+  font-family: var(--text);
   font-size: 16px;
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
@@ -47,6 +57,15 @@ html, body {
 
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 button {
   font: inherit;
@@ -73,7 +92,7 @@ button:focus-visible {
   cursor: crosshair;
 }
 
-/* ---------- Top: masthead and tools ---------- */
+/* ---------- Top: where you are in the run, and the tools ---------- */
 
 .top, .bottom {
   position: fixed;
@@ -88,35 +107,35 @@ button:focus-visible {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 10px) 0 calc(var(--safe-l) + var(--pad));
+  padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 10px) 0 calc(var(--safe-l) + var(--pad));
 }
-.mast h1 {
-  font-size: 27px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+/* Eight systems, one lamp each: lit when linked, gold while you are in it. */
+.run { display: flex; gap: 7px; height: 14px; align-items: center; }
+.run li {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--fg) 50%, var(--bg));
+  transition: background-color 300ms var(--ease), border-color 300ms var(--ease), transform 400ms var(--ease);
 }
+.run li.done { background: var(--fg); border-color: var(--fg); }
+.run li.now { border-color: var(--b); background: var(--b); transform: scale(1.25); }
 .mast p {
-  margin-top: 7px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  margin-top: 9px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-@media (max-width: 379px) {
-  .mast p { font-size: 12px; letter-spacing: 0.04em; }
-}
-.tools { display: flex; pointer-events: auto; }
+.tools { display: flex; pointer-events: auto; margin-top: -8px; }
 
 .icon {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 12px;
   transition: background-color 160ms var(--ease), transform 160ms var(--ease);
 }
 .icon svg {
@@ -136,7 +155,7 @@ button:focus-visible {
 #btn-sound[aria-pressed="false"] .waves { display: none; }
 #btn-sound[aria-pressed="false"] .mute { display: block; }
 
-/* ---------- Bottom: status and the launch key ---------- */
+/* ---------- Bottom: what just happened, the throttle, the key ---------- */
 
 .bottom {
   bottom: 0;
@@ -148,16 +167,16 @@ button:focus-visible {
   justify-content: space-between;
   gap: 16px;
   min-height: 44px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 #msg {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.3;
   max-width: 30ch;
   text-wrap: pretty;
 }
-.pips { display: flex; gap: 7px; flex: none; padding-bottom: 2px; }
+.pips { display: flex; gap: 7px; flex: none; padding-bottom: 3px; }
 .pips li {
   width: 15px;
   height: 15px;
@@ -167,23 +186,20 @@ button:focus-visible {
 }
 .pips li.on { background: var(--b); transform: scale(1.18); }
 
-/* The power bar: how hard the probe is launched. The gold mark is a hint. */
+/* The throttle: a small flame at one end, a big one at the other. The gold mark is a hint. */
 .power {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   height: 44px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   transition: opacity 200ms var(--ease);
 }
 .power.off { opacity: 0.4; pointer-events: none; }
-.power span {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
+.power .flame { flex: none; fill: var(--fg); }
+.power .flame.sm { width: 13px; height: 13px; opacity: 0.75; }
+.power .flame.lg { width: 22px; height: 22px; }
 .track {
   --p: 0.44;
   --m: 0.5;
@@ -192,63 +208,93 @@ button:focus-visible {
   height: 44px;
   cursor: ew-resize;
   touch-action: none;
-  border-radius: 22px;
+  border-radius: 12px;
 }
 .track::before, .track .fill {
   content: "";
   position: absolute;
-  top: 20px;
+  top: 19px;
   left: 11px;
-  height: 4px;
-  border-radius: 2px;
+  height: 6px;
+  border-radius: 3px;
 }
-.track::before { right: 11px; background: color-mix(in srgb, var(--fg) 34%, var(--bg)); }
+.track::before { right: 11px; background: color-mix(in srgb, var(--fg) 30%, var(--bg)); }
 .track .fill { width: calc((100% - 22px) * var(--p)); background: var(--fg); }
+/* The handle: a lever cap, not a bead. */
 .track .knob {
   position: absolute;
-  top: 11px;
+  top: 7px;
   left: calc((100% - 22px) * var(--p));
   width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  height: 30px;
+}
+.track .knob::before {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  border-radius: 6px;
   background: var(--fg);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--ink) 26%, var(--fg));
 }
 .track .mark {
   position: absolute;
-  top: 9px;
+  top: 6px;
   left: calc(9px + (100% - 22px) * var(--m));
   width: 4px;
-  height: 26px;
+  height: 32px;
   border-radius: 2px;
   background: var(--b);
 }
 .track .mark[hidden] { display: none; }
 .track:focus-visible { outline: 3px solid var(--b); outline-offset: 0; }
 
+/* Probes left, and the key that fires one. */
+.console { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  margin-bottom: 5px;
+  font-family: var(--display);
+  font-size: 34px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.count svg { width: 26px; height: 26px; fill: var(--fg); transform: rotate(38deg); }
+.count small { font-family: var(--text); font-size: 15px; font-weight: 500; margin-left: 2px; align-self: flex-end; padding-bottom: 12px; }
+
+/* A key with a side to it: it goes down when you press it, and stays down while the probe flies. */
 .launch {
   pointer-events: auto;
-  display: block;
-  width: 100%;
-  height: 58px;
-  border-radius: 29px;
+  flex: none;
+  min-width: 168px;
+  height: 52px;
+  margin-bottom: 5px;
+  padding: 0 26px;
+  border-radius: 14px;
   background: var(--fg);
   color: var(--ink);
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-indent: 0.16em;
-  text-transform: uppercase;
-  transition: transform 180ms var(--ease), background-color 180ms var(--ease), color 180ms var(--ease), opacity 400ms var(--ease);
+  font-family: var(--display);
+  font-size: 23px;
+  line-height: 1;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--ink) 62%, var(--bg));
+  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 180ms var(--ease), opacity 400ms var(--ease);
 }
-.launch:active { transform: scale(0.975); }
+.launch:active { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 62%, var(--bg)); }
 .launch:disabled {
-  background: color-mix(in srgb, var(--fg) 14%, var(--bg));
-  color: var(--fg);
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 62%, var(--bg));
+  background: color-mix(in srgb, var(--fg) 62%, var(--bg));
   cursor: default;
 }
 @media (hover: hover) {
   .launch:not(:disabled):hover { background: color-mix(in srgb, var(--fg) 88%, var(--b)); }
 }
+/* Between systems there is one thing to do, so the key takes the whole row. */
+body[data-state="cleared"] .power, body[data-state="over"] .power,
+body[data-state="cleared"] .count, body[data-state="over"] .count { display: none; }
+body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 
 /* ---------- Sheets ---------- */
 
@@ -274,7 +320,7 @@ button:focus-visible {
   padding: 30px calc(var(--safe-r) + 24px) calc(var(--safe-b) + 22px) calc(var(--safe-l) + 24px);
   background: var(--fg);
   color: var(--ink);
-  border-radius: 26px 26px 0 0;
+  border-radius: 22px 22px 0 0;
   transform: translate(-50%, 104%);
   transition: transform 460ms var(--ease);
   scrollbar-width: thin;
@@ -302,30 +348,28 @@ button:focus-visible {
   background: var(--fg);
 }
 .sheet h2 {
-  font-size: 32px;
-  font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.01em;
-  max-width: 13ch;
+  font-family: var(--display);
+  font-size: 33px;
+  font-weight: 400;
+  line-height: 1.08;
+  max-width: 14ch;
   text-wrap: balance;
   padding-right: 28px;
 }
 .sheet .sub {
-  margin-top: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .sheet h3 {
-  margin-top: 26px;
-  font-size: 14px;
+  margin-top: 28px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  line-height: 1.25;
 }
+.sheet h3 + .note { margin-top: 6px; }
 
 /* One bar per system of the run: its height is the probes it cost. */
 .bars {
@@ -344,10 +388,10 @@ button:focus-visible {
   padding-bottom: 3px;
   background: var(--bg);
   color: var(--fg);
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
+  font-family: var(--display);
   font-style: normal;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 16px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   transform-origin: bottom;
@@ -366,19 +410,16 @@ button:focus-visible {
 }
 .figures:empty { display: none; }
 .figures dt {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 500;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .figures dd {
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
+  font-family: var(--display);
+  font-size: 34px;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
-
 
 .steps { margin-top: 20px; display: grid; gap: 14px; counter-reset: step; }
 .steps li {
@@ -391,33 +432,34 @@ button:focus-visible {
   content: counter(step);
   position: absolute;
   left: 0;
-  top: 0;
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 22px;
+  top: -1px;
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--fg);
+  font-family: var(--display);
+  font-size: 16px;
+  line-height: 27px;
   text-align: center;
 }
-.steps strong { font-weight: 800; }
+.steps strong { font-weight: 700; }
 .note {
   margin-top: 16px;
   max-width: 44ch;
-  font-size: 15px;
-  color: color-mix(in srgb, var(--ink) 80%, var(--fg));
+  font-size: 16px;
+  color: color-mix(in srgb, var(--ink) 82%, var(--fg));
 }
 .note[hidden] { display: none; }
-.note.lede { margin-top: 14px; font-size: 17px; font-weight: 500; color: var(--ink); }
+.note.lede { margin-top: 14px; font-size: 18px; font-weight: 500; color: var(--ink); }
 
 /* ---------- The board ---------- */
 
 .join { margin-top: 26px; }
 .join[hidden], .join form[hidden] { display: none; }
 .join .rank {
-  font-size: 22px;
-  font-weight: 800;
+  font-family: var(--display);
+  font-size: 23px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
@@ -426,19 +468,17 @@ button:focus-visible {
 .join .rank + form, .join .rank + form + .text { margin-top: 14px; }
 .join label {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 500;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
-.join .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 8px; }
+.join .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 8px; align-items: start; }
 .join input {
   height: 54px;
   min-width: 0;
-  padding: 0 20px;
+  padding: 0 18px;
   border: 2px solid var(--ink);
-  border-radius: 27px;
+  border-radius: 14px;
   background: transparent;
   color: var(--ink);
   caret-color: var(--bg);
@@ -452,8 +492,8 @@ button:focus-visible {
 .join .btn { padding: 0 24px; }
 .join .btn:disabled { opacity: 0.55; }
 .join .fine {
-  margin-top: 10px;
-  font-size: 13px;
+  margin-top: 12px;
+  font-size: 14px;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .text {
@@ -472,15 +512,13 @@ button:focus-visible {
   margin-top: 22px;
   padding: 3px;
   border: 2px solid var(--ink);
-  border-radius: 26px;
+  border-radius: 14px;
 }
 .seg button {
   height: 42px;
-  border-radius: 21px;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 600;
   transition: background-color 180ms var(--ease), color 180ms var(--ease);
 }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--fg); }
@@ -501,40 +539,45 @@ button:focus-visible {
 }
 .board li + li { box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
 .board .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board .rk { color: color-mix(in srgb, var(--ink) 78%, var(--fg)); }
-.board .sc { font-weight: 800; }
-.board li.you { background: color-mix(in srgb, var(--b) 55%, var(--fg)); font-weight: 800; box-shadow: none; }
+.board .rk { font-family: var(--display); color: color-mix(in srgb, var(--ink) 78%, var(--fg)); }
+.board .sc { font-family: var(--display); font-size: 19px; }
+.board li.you { background: color-mix(in srgb, var(--b) 55%, var(--fg)); font-weight: 700; box-shadow: none; }
 .board li.you .rk { color: var(--ink); }
 .board li.you + li { box-shadow: none; }
 .board li.apart { margin-top: 14px; }
 
-.actions { margin-top: 26px; display: grid; gap: 10px; }
+.actions { margin-top: 26px; display: grid; gap: 14px; }
 .actions[hidden] { display: none; }
+/* The same keys as the console, in the sheet's inks. */
 .btn {
-  height: 54px;
-  border-radius: 27px;
-  border: 2px solid var(--ink);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-indent: 0.12em;
-  text-transform: uppercase;
-  transition: transform 180ms var(--ease), background-color 180ms var(--ease), color 180ms var(--ease);
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--ink), 0 4px 0 var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 180ms var(--ease);
 }
 .btn[hidden] { display: none; }
-.btn:active { transform: scale(0.975); }
-.btn.primary { background: var(--bg); border-color: var(--bg); color: var(--fg); }
+.btn:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--ink), 0 1px 0 var(--ink); }
+.btn.primary {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--bg) 55%, var(--ink));
+}
+.btn.primary:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--bg) 55%, var(--ink)); }
 @media (hover: hover) {
-  .btn:not(.primary):hover { background: var(--ink); color: var(--fg); }
-  .btn.primary:hover { background: color-mix(in srgb, var(--bg) 86%, var(--ink)); }
+  .btn:not(.primary):hover { background: color-mix(in srgb, var(--fg) 86%, var(--ink)); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--bg) 88%, var(--ink)); }
 }
 .next {
   margin-top: 18px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--ink) 80%, var(--fg));
+  color: color-mix(in srgb, var(--ink) 82%, var(--fg));
 }
 .next:empty { display: none; }
 
@@ -544,14 +587,13 @@ button:focus-visible {
   position: fixed;
   z-index: 9;
   left: 50%;
-  top: calc(var(--safe-t) + 78px);
-  padding: 10px 18px;
-  border-radius: 22px;
+  top: calc(var(--safe-t) + 70px);
+  padding: 10px 16px;
+  border-radius: 12px;
   background: var(--ink);
   color: var(--fg);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 15px;
+  font-weight: 600;
   white-space: nowrap;
   opacity: 0;
   transform: translate(-50%, -8px);
@@ -560,18 +602,56 @@ button:focus-visible {
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- Opening: the box, and what comes out of it ---------- */
+
+.title-card {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: var(--bg);
+  animation: card-out 420ms linear 2250ms forwards;
+}
+.title-card svg { width: min(80vw, 340px); height: auto; overflow: visible; }
+.title-card .paper { fill: var(--fg); }
+.title-card .dark { fill: var(--ink); }
+.title-card .spot { fill: var(--a); }
+.title-card .gold { fill: var(--b); }
+.title-card .word { font-family: var(--display); font-size: 46px; fill: var(--ink); }
+.title-card .day { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.title-card .lid { transform-box: fill-box; transform-origin: 50% 50%; animation: lid 700ms cubic-bezier(0.2, 0.8, 0.3, 1) 480ms forwards; }
+.title-card .ship { animation: ship 1050ms cubic-bezier(0.6, 0, 0.9, 0.5) 820ms forwards; }
+.title-card .burn { transform-box: fill-box; transform-origin: 50% 0%; animation: burn 90ms ease-in-out infinite alternate; }
+.title-card .trail { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.1 11; fill: none; opacity: 0; animation: trail 500ms linear 1150ms forwards; }
+.title-card .box { animation: kick 380ms var(--ease) 820ms; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes lid { 60% { opacity: 1; } to { transform: translate(-96px, -210px) rotate(-64deg); opacity: 0; } }
+@keyframes ship { 0% { transform: translateY(0); } 22% { transform: translateY(-34px); } 100% { transform: translateY(-640px); } }
+@keyframes burn { to { transform: scaleY(1.28); } }
+@keyframes trail { to { opacity: 0.7; } }
+@keyframes kick { 30% { transform: scale(1.05, 0.93); } }
+@keyframes card-out { to { opacity: 0; visibility: hidden; } }
+/* Anyone who has flown before gets the short version: the name, and straight in. */
+.title-card.quick { animation-delay: 650ms; animation-duration: 300ms; }
+.title-card.quick .lid, .title-card.quick .ship, .title-card.quick .box, .title-card.quick .trail { animation: none; }
+.title-card.quick .lid { transform: rotate(-118deg); }
+.title-card.quick .ship { transform: translateY(-34px); }
+
 /* ---------- First run: one thing at a time ---------- */
 
 body[data-coach="aim"] .power,
 body[data-coach="aim"] .launch,
 body[data-coach="power"] .launch { opacity: 0.4; }
-body[data-coach="power"] .track .knob { animation: nudge 1.9s var(--ease) infinite; }
-body[data-coach="launch"] .launch { animation: breathe 2.4s ease-in-out infinite; }
-@keyframes nudge {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fg) 55%, transparent); }
-  80%, 100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--fg) 0%, transparent); }
+body[data-coach="power"] .track .knob { animation: nudge 1.5s var(--ease) infinite; }
+body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite; }
+@keyframes nudge { 40% { transform: translateX(7px); } 70% { transform: translateX(-3px); } }
+@keyframes breathe { 50% { transform: translateY(2px); box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 62%, var(--bg)); } }
+
+@media (max-width: 379px) {
+  .launch { min-width: 150px; }
 }
-@keyframes breathe { 50% { transform: scale(1.025); } }
 
 /* Short screens (landscape phones, small browser windows): tighten the chrome. */
 @media (max-height: 560px) {
@@ -579,15 +659,20 @@ body[data-coach="launch"] .launch { animation: breathe 2.4s ease-in-out infinite
   .status { min-height: 0; margin-bottom: 4px; }
   .power { height: 34px; margin-bottom: 4px; }
   .track { height: 34px; }
-  .track::before, .track .fill { top: 15px; }
-  .track .knob { top: 6px; }
-  .track .mark { top: 4px; }
-  .launch { height: 48px; }
+  .track::before, .track .fill { top: 14px; }
+  .track .knob { top: 4px; height: 26px; }
+  .track .mark { top: 2px; height: 30px; }
+  .launch, .count { height: 44px; }
+  .count { font-size: 28px; }
   .bottom { padding-bottom: calc(var(--safe-b) + 10px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet, .scrim, .toast, .launch, .btn, .icon, .pips li, .power { transition-duration: 1ms; }
+  .sheet, .scrim, .toast, .launch, .btn, .icon, .pips li, .run li, .power { transition-duration: 1ms; }
   .bars i { animation: none; }
   body[data-coach] .track .knob, body[data-coach] .launch { animation: none; }
+  .title-card { animation-delay: 900ms; animation-duration: 1ms; }
+  .title-card .lid, .title-card .ship, .title-card .box, .title-card .burn, .title-card .trail { animation: none; }
+  .title-card .lid { opacity: 0; }
+  .title-card .ship { transform: translateY(-34px); }
 }

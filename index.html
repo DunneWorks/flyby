@@ -14,15 +14,17 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/tilt-warp-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<canvas id="field" aria-label="Star chart. Drag to aim the probe."></canvas>
+<canvas id="field" aria-label="The sky ahead. Pull the probe back to launch it."></canvas>
 
 <header class="top">
   <div class="mast">
-    <h1>Flyby</h1>
+    <h1 class="vh">Flyby</h1>
+    <ol class="run" id="run" aria-hidden="true"></ol>
     <p id="edition"></p>
   </div>
   <nav class="tools" aria-label="Game">
@@ -44,13 +46,39 @@
     <ul class="pips" id="pips" aria-label="Beacons collected this flight"></ul>
   </div>
   <div class="power" id="power">
-    <span id="power-label">Power</span>
+    <span id="power-label" class="vh">Power</span>
+    <svg class="flame sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1 3.6 5.6 6.2 5.6 11.4a5.6 5.6 0 0 1-11.2 0c0-2.2 1-3.9 2.3-5.2.2 1.6.9 2.7 1.9 3.2-.3-3.3.2-6.6 1.4-9.4z"/></svg>
     <div class="track" id="power-track" role="slider" tabindex="0" aria-labelledby="power-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44">
       <i class="fill"></i><i class="mark" id="power-mark" hidden></i><i class="knob"></i>
     </div>
+    <svg class="flame lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1 3.6 5.6 6.2 5.6 11.4a5.6 5.6 0 0 1-11.2 0c0-2.2 1-3.9 2.3-5.2.2 1.6.9 2.7 1.9 3.2-.3-3.3.2-6.6 1.4-9.4z"/></svg>
   </div>
-  <button type="button" id="launch" class="launch">Launch</button>
+  <div class="console">
+    <p class="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.6c3 2.5 4.7 5.9 4.7 9.7v4.5l2.8 3.3v2.3l-4.5-1.7H9l-4.5 1.7v-2.3l2.8-3.3v-4.5c0-3.8 1.7-7.2 4.7-9.7zm0 6.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"/></svg><span id="probes-n"></span><small id="probes-word">probes</small></p>
+    <button type="button" id="launch" class="launch">Launch</button>
+  </div>
 </footer>
+
+<div class="title-card" id="title-card" aria-hidden="true">
+  <svg viewBox="0 0 240 300">
+    <path class="trail" d="M120 170V-460"/>
+    <rect class="dark" x="48" y="172" width="144" height="26" rx="6"/>
+    <g class="ship">
+      <g class="burn"><path class="gold" d="M109 262q2 24 11 38q9-14 11-38z"/><path class="paper" d="M114 262q1 12 6 20q5-8 6-20z"/></g>
+      <path class="spot" d="M106 244l-13 25l13-7zM134 244l13 25l-13-7z"/>
+      <path class="paper" d="M120 198q13 9 14 26v38h-28v-38q1-17 14-26z"/>
+      <path class="spot" d="M120 198q10 7 13 20h-26q3-13 13-20z"/>
+      <circle class="dark" cx="120" cy="236" r="6.5"/><circle class="paper" cx="118" cy="234" r="2"/>
+    </g>
+    <g class="box">
+      <rect class="paper" x="40" y="182" width="160" height="104" rx="12"/>
+      <path class="dark" d="M40 266h160v8a12 12 0 0 1-12 12H52a12 12 0 0 1-12-12z"/>
+      <text class="word" x="120" y="242" text-anchor="middle">Flyby</text>
+    </g>
+    <g class="lid"><rect class="paper" x="34" y="160" width="172" height="28" rx="9"/><rect class="spot" x="34" y="170" width="172" height="8"/></g>
+  </svg>
+  <p class="day" id="title-day"></p>
+</div>
 
 <div class="scrim" id="scrim" hidden></div>
 
@@ -119,7 +147,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
   <h2 id="help-title">How to fly</h2>
-  <p class="note lede">You are a long way out. Eight star systems lie between you and home, and in each the relay beacons have gone dormant. Wake them all and a message gets through.</p>
+  <p class="note lede">Voyager 1 is somewhere far ahead, and its signal is lost. Every day eight star systems lie on the way, their relay beacons asleep. Wake them all and a message gets through.</p>
   <ol class="steps">
     <li><strong>Pull.</strong> Touch the probe and pull back to open the throttle: the further you pull, the harder the burn. Let go to fire. Let go inside the dotted ring and nothing is spent.</li>
     <li><strong>Or take your time.</strong> Drag anywhere else to turn the arrow, set the power bar and press Launch. After the burn the probe only coasts: gravity does the steering, and where the contour lines crowd its pull is strongest.</li>
