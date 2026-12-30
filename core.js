@@ -24,6 +24,7 @@
   var VMIN = 40, VMAX = 95;        // launch speed range: the band where flights bend usefully
   var PAD_Y = 545;
   var STAGES = 8;                  // systems in a daily run
+  var PROBES = 32;                 // probes for the whole run: four a system
   var GEN = 6;                     // bump when generation changes, so saved systems are rebuilt
 
   // One degree of rotation, as literals (see the note at the top).
@@ -436,7 +437,7 @@
   var api = {
     W: W, H: H, DT: DT, MAX_T: MAX_T, MAX_STEPS: MAX_STEPS, MARGIN: MARGIN,
     BEACON_R: BEACON_R, GATE_R: GATE_R, HOLE_R: HOLE_R, PULSAR_R: PULSAR_R, PROBE_R: PROBE_R, VMIN: VMIN, VMAX: VMAX,
-    STAGES: STAGES, GEN: GEN, FEATURES: FEATURES, planDay: planDay, tierForStage: tierForStage,
+    STAGES: STAGES, PROBES: PROBES, GEN: GEN, FEATURES: FEATURES, planDay: planDay, tierForStage: tierForStage,
     hashString: hashString, mulberry32: mulberry32,
     simulate: simulate, clampSpeed: clampSpeed, generate: generate, potential: potential
   };

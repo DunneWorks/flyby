@@ -23,6 +23,24 @@ No build step and no dependencies. To run it locally, serve this folder with any
 python3 -m http.server 8765
 ```
 
+## The day's story
+
+Every run carries a short true story of a real place or moment in space, from `stories.js`, one a day in turn. Clearing all eight systems reveals it on the result sheet. The flight log counts the ones read.
+
+## The board
+
+`server/main.js` is a small Deno server for a shared daily and weekly board. A phone sends the launches of a finished run; the server builds the same systems from the date with `core.js`, flies every launch again and stores the score it counted itself. It keeps a nickname, a random id made on the phone and the score: no account, no email.
+
+Run it locally:
+
+```bash
+deno run --unstable-kv --allow-net --allow-env --allow-read --allow-write server/main.js
+```
+
+The game shows nothing about boards until `BOARD_URL` in `app.js` names a server. To try one from a browser without editing code, set `localStorage['flyby.board']` to its address (for example `http://localhost:8787`) and reload. `FLYBY_ORIGINS` lists the sites allowed to call the server.
+
+Known limit: the server proves a run is real, not that a person flew it. A script could work out winning launches from `core.js` and send those.
+
 ## Dev tools
 
 ```bash

@@ -23,10 +23,13 @@
 
   var AIM_K = 0.9;                 // world units of arrow per unit of launch speed
   var START_SPEED = 64;            // where the arrow starts: the middle of the power range
-  var PROBES = 32;                 // probes for the whole daily run: four a system
+  var PROBES = C.PROBES;           // probes for the whole daily run
   var HINT_AFTER = 3;              // misses at one system before a working power is marked
   var FIRST_DAY = Date.UTC(2026, 11, 30);
   var STORE_KEY = 'flyby.v3';
+  var STORIES = window.FlybyStories || [];
+  // Where the shared board lives. Empty: the game keeps scores on the phone only.
+  var BOARD_URL = '';
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -74,7 +77,7 @@
   var game = {
     key: '',              // today's day key
     date: null,
-    rec: null,            // today's saved run: {gen, stage, used[], shots[], done}
+    rec: null,            // today's saved run: {gen, stage, used[], shots[], log[], done, sent}
     stage: 1,             // which of today's eight systems is on the chart
     level: null,
     nq: 0,                // beacons in this system
@@ -120,8 +123,9 @@
     var rec = store.days[game.key];
     // A run saved against an older build's systems means nothing on this one.
     if (rec && rec.gen !== C.GEN) rec = null;
-    if (!rec) rec = { gen: C.GEN, stage: 0, used: [], shots: [], done: null };
+    if (!rec) rec = { gen: C.GEN, stage: 0, used: [], shots: [], log: [], done: null };
     store.days[game.key] = rec;
+    board = null; boardErr = '';
     game.rec = rec;
     game.stage = rec.stage + 1;
     loadSystem(game.key + '/' + game.stage, C.tierForStage(game.stage, game.key));
@@ -778,6 +782,8 @@
     buzz(12);
     if (!usedSoFar() && !game.rec.shots.length) store.stats.played++;
     game.rec.shots.push([v.vx, v.vy]);
+    // Every launch of the run, system by system: what the board flies again to check a score.
+    if (game.rec.log) (game.rec.log[game.stage - 1] = game.rec.log[game.stage - 1] || []).push([v.vx, v.vy]);
     saveStore();
     updateHeader();
     requestFrame();
@@ -835,13 +841,24 @@
           game.fx.push({ type: 'ring', x: q.x, y: q.y, t0: now + i * 110, dur: 900, reach: 46 });
         }
       }
-      var runWon = false, rec = game.rec;
+      var runWon = false, spent = false, rec = game.rec;
       rec.used.push(rec.shots.length);
       if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); }
-      else { rec.stage = game.stage; rec.shots = []; }
+      else {
+        rec.stage = game.stage; rec.shots = [];
+        // Cleared with the very last probe: nothing is left for the next system.
+        if (usedSoFar() >= PROBES) {
+          rec.done = 'lost'; spent = true; game.failed = true;
+          if (!rec.counted) { rec.counted = true; store.stats.streak = 0; }
+        }
+      }
       saveStore();
       sound(runWon ? 'fanfare' : 'win'); buzz([20, 60, 20, 60, 40]);
       settle();
+      if (spent) {
+        setMsg('System ' + game.stage + ' cleared with your last probe. The run ends here.');
+        setTimeout(function () { if (game.failed && !openSheet) showResult(); }, reduceMotion ? 600 : 3000);
+      }
       if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) showResult(); }, reduceMotion ? 300 : 1700);
     } else {
       var what = sim.end === 'lost' ? 'Lost to deep space' : (sim.end === 'fuel' ? 'Ran dry'
@@ -895,6 +912,7 @@
     if (st.streak > st.best) st.best = st.streak;
     if (!st.bestRun || n < st.bestRun) st.bestRun = n;
     st.last = game.key;
+    if (STORIES.length) { store.stories = store.stories || {}; store.stories[storyIndex()] = 1; }
   }
 
   // ---------- Input ----------
@@ -1069,6 +1087,10 @@
     }
   }
 
+  // The day's story: a real place or moment, read once the run is cleared.
+  function storyIndex() { return (dayNumber(game.date) - 1) % STORIES.length; }
+  function storiesRead() { return Object.keys(store.stories || {}).length; }
+
   // Launches spent at each of today's systems; the one the run ended on last.
   function runTally() {
     var rec = game.rec, out = rec.used.slice();
@@ -1102,6 +1124,17 @@
     }
     var st = store.stats;
     figures($('result-figures'), [['Streak', st.streak], ['Best streak', st.best], ['Fewest probes', st.bestRun || '\u2013']]);
+    var story = STORIES.length ? STORIES[storyIndex()] : null;
+    $('story-title').hidden = $('story-text').hidden = !story;
+    if (story) {
+      $('story-title').textContent = story.t;
+      $('story-text').textContent = won ? story.s
+        : 'This story went with your last probe. It comes round again in ' + STORIES.length + ' days.';
+    }
+    boardEdit = false;
+    paintJoin();
+    if (canSend(rec) && store.name && rec.sent !== true) sendRun();
+    else if (BOARD && rec.sent === true && !board) loadBoard();
     $('btn-poster').hidden = !canSharePoster();
     clearInterval(countdownTimer);
     var next = $('result-next');
@@ -1119,14 +1152,18 @@
 
   function showStats() {
     var st = store.stats;
-    figures($('stats-figures'), [['Runs', st.played], ['Cleared', st.cleared], ['Streak', st.streak], ['Fewest probes', st.bestRun || '\u2013']]);
+    var pairs = [['Runs', st.played], ['Cleared', st.cleared], ['Streak', st.streak], ['Fewest probes', st.bestRun || '\u2013']];
+    if (STORIES.length) pairs.push(['Stories', storiesRead() + ' of ' + STORIES.length]);
+    figures($('stats-figures'), pairs);
     var rec = store.days[dayKey(new Date())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
     $('stats-today').textContent = !rec ? 'Today: eight systems, ' + PROBES + ' probes. Not started.'
       : (done === 'won' ? 'Today: all eight cleared.'
         : (done === 'lost' ? 'Today: out of probes at system ' + at + '. A new run starts at midnight.'
           : 'Today: on system ' + at + ' of ' + STAGES + '.'));
-    $('stats-actions').hidden = !installEvent;
+    $('btn-install').hidden = !installEvent;
+    $('btn-board-log').hidden = !BOARD;
+    $('stats-actions').hidden = !installEvent && !BOARD;
     showSheet('sheet-stats');
   }
 
@@ -1139,9 +1176,172 @@
     var rec = game.rec, won = rec.done === 'won', tally = runTally();
     var row = tally.join('\u00B7');
     if (!won) row = row.replace(/\d+$/, 'x');
-    return 'Flyby No. ' + dayNumber(game.date) + '  ' + (won ? STAGES + '/' + STAGES + ' with ' + probesText(usedSoFar()) : rec.stage + '/' + STAGES) +
+    var story = STORIES.length ? ' \u00B7 ' + STORIES[storyIndex()].t : '';
+    return 'Flyby No. ' + dayNumber(game.date) + story + '\n' + (won ? STAGES + '/' + STAGES + ' with ' + probesText(usedSoFar()) : rec.stage + '/' + STAGES) +
       '\n' + row + '\n' + location.origin + location.pathname;
   }
+
+  // ---------- The shared board ----------
+  // A finished run can go on the day's board under a name the player picks.
+  // The phone sends its launches; the server flies them again and keeps its own count.
+
+  var BOARD = (function () {
+    var over = null;
+    try { over = localStorage.getItem('flyby.board'); } catch (e) { over = null; }   // a tester's own server
+    return over || BOARD_URL;
+  })();
+  var board = null, boardErr = '', boardBusy = false, boardEdit = false, boardWhich = 'day';
+
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var a = new Uint8Array(16), s = '', i;
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256);
+    for (i = 0; i < 16; i++) s += (a[i] < 16 ? '0' : '') + a[i].toString(16);
+    return s;
+  }
+  // A run can be sent when it is over and every one of its launches is on record.
+  function canSend(rec) {
+    if (!BOARD || !rec || !rec.done || !rec.log) return false;
+    var n = 0, i;
+    for (i = 0; i < rec.log.length; i++) { if (!rec.log[i]) return false; n += rec.log[i].length; }
+    return n === usedSoFar() + (rec.done === 'lost' ? rec.shots.length : 0);
+  }
+  function boardCall(path, body) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
+    // Sent as plain text so the browser asks the server once, not twice.
+    return fetch(BOARD + path, { method: 'POST', body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        clearTimeout(timer);
+        return r.json().then(function (j) {
+          if (!r.ok) { var e = new Error(j.error || 'board'); e.refused = r.status === 400; throw e; }
+          return j;
+        });
+      }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function ordinal(n) {
+    var t = n % 100, u = n % 10;
+    return n + (t > 10 && t < 14 ? 'th' : (u === 1 ? 'st' : (u === 2 ? 'nd' : (u === 3 ? 'rd' : 'th'))));
+  }
+
+  function sendRun() {
+    var rec = game.rec, key = game.key;
+    if (boardBusy || !canSend(rec) || !store.name || rec.sent === 'refused') return;
+    if (!store.id) { store.id = newId(); saveStore(); }
+    boardBusy = true; boardErr = '';
+    paintJoin();
+    boardCall('/runs', { id: store.id, day: key, name: store.name, runs: rec.log }).then(function (b) {
+      boardBusy = false;
+      rec.sent = true; saveStore();
+      if (key === game.key) { board = b; if (b.day.you) store.name = b.day.you.name; }
+      paintJoin(); paintBoard();
+    }, function (e) {
+      boardBusy = false;
+      if (e.refused) { rec.sent = 'refused'; saveStore(); }
+      boardErr = e.refused ? 'The board did not accept this run.' : 'The board can\u2019t be reached right now.';
+      paintJoin();
+    });
+  }
+  function loadBoard() {
+    var key = game.key;
+    if (!BOARD || boardBusy) return;
+    boardBusy = true; boardErr = '';
+    paintBoard();
+    boardCall('/board', { day: key, id: store.id || null }).then(function (b) {
+      boardBusy = false;
+      if (key === game.key) board = b;
+      paintJoin(); paintBoard();
+    }, function () {
+      boardBusy = false;
+      boardErr = 'The board can\u2019t be reached right now.';
+      paintJoin(); paintBoard();
+    });
+  }
+
+  // The part of the result sheet that puts the run on the board.
+  function paintJoin() {
+    var rec = game.rec, box = $('board-join'), sent = rec && rec.sent === true;
+    var able = canSend(rec) && rec.sent !== 'refused';
+    box.hidden = !able && !(canSend(rec) && boardErr);
+    $('btn-board').hidden = !BOARD || !sent;
+    if (box.hidden) return;
+    var you = board && board.day.you, week = board && board.week.you, rank = '';
+    if (boardBusy && !sent) rank = 'Sending your run\u2026';
+    else if (boardErr) rank = boardErr;
+    else if (sent && you) {
+      rank = ordinal(you.rank) + ' of ' + board.day.count + ' today';
+      if (week && board.week.count > 1) rank += ', ' + ordinal(week.rank) + ' this week';
+    }
+    $('board-rank').textContent = rank;
+    var form = $('board-form'), showForm = able && (!store.name || boardEdit || (!sent && !boardBusy));
+    form.hidden = !showForm;
+    $('board-rename').hidden = !sent || showForm;
+    var send = $('board-send'), input = $('board-name');
+    send.disabled = boardBusy;
+    send.textContent = sent ? 'Save' : (boardErr ? 'Try again' : 'Join');
+    if (showForm && document.activeElement !== input) input.value = store.name || '';
+  }
+  $('board-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var input = $('board-name'), name = input.value.replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!name) { input.focus(); return; }
+    store.name = name; saveStore();
+    boardEdit = false;
+    input.blur();
+    sendRun();
+  });
+  $('board-rename').addEventListener('click', function () {
+    boardEdit = true;
+    paintJoin();
+    $('board-name').focus();
+  });
+
+  function dayFromKey(k) { return new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)); }
+  function boardRow(r, score, apart) {
+    var li = document.createElement('li'), parts = [['rk', r.rank], ['nm', r.name], ['sc', score]], i;
+    for (i = 0; i < 3; i++) {
+      var s = document.createElement('span');
+      s.className = parts[i][0]; s.textContent = parts[i][1];
+      li.appendChild(s);
+    }
+    li.className = (r.you ? 'you' : '') + (apart ? ' apart' : '');
+    return li;
+  }
+  function paintBoard() {
+    var list = $('board-list'), note = $('board-note'), sub = $('board-sub'), week = boardWhich === 'week';
+    $('seg-day').setAttribute('aria-pressed', String(!week));
+    $('seg-week').setAttribute('aria-pressed', String(week));
+    list.textContent = '';
+    $('board-actions').hidden = !(boardErr && !board);
+    if (!board) {
+      sub.textContent = dayLabel(game.date);
+      note.textContent = boardErr || 'Fetching the board\u2026';
+      return;
+    }
+    var b = week ? board.week : board.day, i, r;
+    var score = function (x) { return week ? x.points : (x.won ? x.probes : x.cleared + '/' + STAGES); };
+    sub.textContent = (week ? dayLabel(dayFromKey(b.from)) + ' to ' + dayLabel(dayFromKey(b.to)) : dayLabel(game.date)) +
+      (b.count ? ' \u00B7 ' + b.count + (b.count === 1 ? ' pilot' : ' pilots') : '');
+    var seen = false;
+    for (i = 0; i < b.top.length; i++) { r = b.top[i]; if (r.you) seen = true; list.appendChild(boardRow(r, score(r), false)); }
+    if (b.you && !seen) list.appendChild(boardRow({ rank: b.you.rank, name: b.you.name, you: true }, score(b.you), true));
+    list.setAttribute('aria-label', week ? 'This week, most points first' : 'Today, fewest probes first');
+    note.textContent = !b.count ? (week ? 'Nobody has finished a run this week yet.' : 'Nobody has finished today\u2019s run yet.')
+      : (week ? 'Each day you clear scores ' + (PROBES + 1) + ' minus the probes you used. The week runs Monday to Sunday.'
+        : 'Fewest probes first. Runs that fell short follow, furthest first.');
+  }
+  function showBoard() {
+    showSheet('sheet-board');
+    paintBoard();
+    loadBoard();
+  }
+  $('btn-board').addEventListener('click', showBoard);
+  $('btn-board-log').addEventListener('click', showBoard);
+  $('board-retry').addEventListener('click', loadBoard);
+  $('seg-day').addEventListener('click', function () { boardWhich = 'day'; paintBoard(); });
+  $('seg-week').addEventListener('click', function () { boardWhich = 'week'; paintBoard(); });
+  $('help-board').hidden = !BOARD;
 
   var toastTimer = 0;
   function toast(t) {

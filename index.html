@@ -62,7 +62,22 @@
   <p class="sub" id="result-sub"></p>
   <div class="bars" id="result-bars" role="img"></div>
   <dl class="figures" id="result-figures"></dl>
+  <h3 id="story-title"></h3>
+  <p class="note" id="story-text"></p>
+  <div class="join" id="board-join" hidden>
+    <p class="rank" id="board-rank" role="status"></p>
+    <form id="board-form" novalidate>
+      <label for="board-name">Your name on the board</label>
+      <div class="row">
+        <input id="board-name" type="text" maxlength="16" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send">
+        <button type="submit" class="btn primary" id="board-send">Join</button>
+      </div>
+      <p class="fine">Only this name and your score are sent. No account, no email.</p>
+    </form>
+    <button type="button" class="text" id="board-rename" hidden>Change name</button>
+  </div>
   <div class="actions">
+    <button type="button" class="btn" id="btn-board" hidden>Today’s board</button>
     <button type="button" class="btn primary" id="btn-share">Share result</button>
     <button type="button" class="btn" id="btn-poster" hidden>Share the chart</button>
   </div>
@@ -77,7 +92,25 @@
   <dl class="figures" id="stats-figures"></dl>
   <p class="note" id="stats-today"></p>
   <div class="actions" id="stats-actions" hidden>
-    <button type="button" class="btn primary" id="btn-install">Install the app</button>
+    <button type="button" class="btn" id="btn-board-log" hidden>Today’s board</button>
+    <button type="button" class="btn primary" id="btn-install" hidden>Install the app</button>
+  </div>
+</section>
+
+<section class="sheet" id="sheet-board" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="board-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="board-title">The board</h2>
+  <p class="sub" id="board-sub"></p>
+  <div class="seg" role="group" aria-label="Which board">
+    <button type="button" id="seg-day" aria-pressed="true">Today</button>
+    <button type="button" id="seg-week" aria-pressed="false">This week</button>
+  </div>
+  <ol class="board" id="board-list"></ol>
+  <p class="note" id="board-note" role="status"></p>
+  <div class="actions" id="board-actions" hidden>
+    <button type="button" class="btn" id="board-retry">Try again</button>
   </div>
 </section>
 
@@ -94,6 +127,8 @@
   </ol>
   <p class="note">Each day brings eight systems, the same for everyone, each harder than the last. You have 32 probes for all eight: a launch costs one. Clear the run and your score is the probes you used. Run out and it ends there, until midnight.</p>
   <p class="note">From system 5 the day adds stranger things, in a different order every day: black holes that pull far harder than they look, pulsars that push probes away, warp gates that throw you out of the other gate the way its arrow points, dust clouds that slow a probe, and solar winds that blow it along their streaks.</p>
+  <p class="note">Every day's run carries a short true story of a real place or moment in space. Clear all eight and it is yours to read.</p>
+  <p class="note" id="help-board" hidden>Finish a run and you can put it on the day's board under any name you like. Only that name and your score leave your phone.</p>
   <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
   <p class="note" id="help-ios" hidden>To keep Flyby on your home screen: tap Share, then Add to Home Screen.</p>
   <div class="actions">
@@ -104,6 +139,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="core.js"></script>
+<script src="stories.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
