@@ -24,18 +24,18 @@
 <header class="top">
   <div class="mast">
     <h1 class="vh">Flyby</h1>
-    <ol class="run" id="run" aria-hidden="true"></ol>
+    <ol class="run" id="run" aria-label="Probes spent at each system"></ol>
     <p id="edition"></p>
   </div>
   <nav class="tools" aria-label="Game">
     <button type="button" class="icon" id="btn-help" aria-label="How to fly">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2"/><path d="M12 17v.2"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="solid" cx="12" cy="12" r="10.2"/><path class="cut" d="M9.2 9.5a2.9 2.9 0 1 1 4.3 2.5c-.9.6-1.5 1.1-1.5 2.1"/><path class="cut" d="M12 17.4v.2"/></svg>
     </button>
     <button type="button" class="icon" id="btn-stats" aria-label="Flight log">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6"/><path d="M12 20V5"/><path d="M19 20v-9"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="3" y="12.5" width="4.8" height="8.5" rx="1.5"/><rect class="solid" x="9.6" y="3.5" width="4.8" height="17.5" rx="1.5"/><rect class="solid" x="16.2" y="8.5" width="4.8" height="12.5" rx="1.5"/></svg>
     </button>
     <button type="button" class="icon" id="btn-sound" aria-label="Sound" aria-pressed="true">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path class="waves" d="M18.2 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l4.5 5"/><path class="mute" d="M20.5 9.5l-4.5 5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M2.8 9.2a1 1 0 0 1 1-1h2.9l4.7-3.9a.8.8 0 0 1 1.3.6v14.2a.8.8 0 0 1-1.3.6l-4.7-3.9H3.8a1 1 0 0 1-1-1z"/><path class="waves" d="M16 9.2a4 4 0 0 1 0 5.6"/><path class="waves" d="M18.8 6.6a7.8 7.8 0 0 1 0 10.8"/><path class="mute" d="M16.4 9.6l4.6 4.8"/><path class="mute" d="M21 9.6l-4.6 4.8"/></svg>
     </button>
   </nav>
 </header>
@@ -43,7 +43,6 @@
 <footer class="bottom">
   <div class="status">
     <p id="msg" aria-live="polite"></p>
-    <ul class="pips" id="pips" aria-label="Beacons collected this flight"></ul>
   </div>
   <div class="power" id="power">
     <span id="power-label" class="vh">Power</span>
@@ -54,7 +53,7 @@
     <svg class="flame lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1 3.6 5.6 6.2 5.6 11.4a5.6 5.6 0 0 1-11.2 0c0-2.2 1-3.9 2.3-5.2.2 1.6.9 2.7 1.9 3.2-.3-3.3.2-6.6 1.4-9.4z"/></svg>
   </div>
   <div class="console">
-    <p class="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.6c3 2.5 4.7 5.9 4.7 9.7v4.5l2.8 3.3v2.3l-4.5-1.7H9l-4.5 1.7v-2.3l2.8-3.3v-4.5c0-3.8 1.7-7.2 4.7-9.7zm0 6.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"/></svg><span id="probes-n"></span><small id="probes-word">probes</small></p>
+    <button type="button" class="count" id="btn-hangar"><canvas id="count-ship" aria-hidden="true"></canvas><span id="probes-n"></span><small id="probes-word">probes</small><span class="vh">. Open the hangar to change your rocket.</span></button>
     <button type="button" id="launch" class="launch">Launch</button>
   </div>
 </footer>
@@ -92,6 +91,8 @@
   <dl class="figures" id="result-figures"></dl>
   <h3 id="story-title"></h3>
   <p class="note" id="story-text"></p>
+  <a class="text more" id="story-more" target="_blank" rel="noopener" hidden>Read the whole story on Wikipedia</a>
+  <p class="note new" id="result-new" hidden></p>
   <div class="join" id="board-join" hidden>
     <p class="rank" id="board-rank" role="status"></p>
     <form id="board-form" novalidate>
@@ -105,6 +106,7 @@
     <button type="button" class="text" id="board-rename" hidden>Change name</button>
   </div>
   <div class="actions">
+    <button type="button" class="btn" id="btn-hangar-result" hidden>Open the hangar</button>
     <button type="button" class="btn" id="btn-board" hidden>Today’s board</button>
     <button type="button" class="btn primary" id="btn-share">Share result</button>
     <button type="button" class="btn" id="btn-poster" hidden>Share the chart</button>
@@ -120,9 +122,22 @@
   <dl class="figures" id="stats-figures"></dl>
   <p class="note" id="stats-today"></p>
   <div class="actions" id="stats-actions" hidden>
+    <button type="button" class="btn" id="btn-hangar-log">Hangar</button>
     <button type="button" class="btn" id="btn-board-log" hidden>Today’s board</button>
     <button type="button" class="btn primary" id="btn-install" hidden>Install the app</button>
   </div>
+</section>
+
+<section class="sheet" id="sheet-hangar" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="hangar-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="hangar-title">Hangar</h2>
+  <p class="note lede">Paint jobs and trails are earned by flying. None of them changes how the rocket flies.</p>
+  <h3>Paint</h3>
+  <div class="tiles" id="hangar-paints"></div>
+  <h3>Trail</h3>
+  <div class="tiles" id="hangar-trails"></div>
 </section>
 
 <section class="sheet" id="sheet-board" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="board-title" hidden>
@@ -155,8 +170,9 @@
     <li><strong>Learn.</strong> Every miss stays on the chart as a dashed line and makes the dotted forecast longer. After three misses at one system, a gold mark shows a power that works.</li>
   </ol>
   <p class="note">Each day brings eight systems, the same for everyone, each harder than the last. You have 32 probes for all eight: a launch costs one. Link all eight and your score is the probes you used. Run out and the line stays dark until midnight.</p>
-  <p class="note">From system 5 the day adds stranger things, in a different order every day: black holes that pull far harder than they look, pulsars that push probes away, warp gates that throw you out of the other gate the way its arrow points, dust clouds that slow a probe, and solar winds that blow it along their streaks.</p>
+  <p class="note">Each system gives away less of its answer than the one before: the dotted forecast gets shorter as the day goes on. From system 4 the day adds stranger things, in a different order every day: black holes that pull far harder than they look, pulsars that push probes away, warp gates that throw you out of the other gate the way its arrow points, dust clouds that slow a probe, and solar winds that blow it along their streaks.</p>
   <p class="note">The message that comes down an open line is a short true story from home, about a real place or moment in space. There is a new one every day.</p>
+  <p class="note">Paint jobs and trails for your rocket are earned by flying. Tap the rocket beside your probe count to change them.</p>
   <p class="note" id="help-board" hidden>Finish a run and you can put it on the day's board under any name you like. Only that name and your score leave your phone.</p>
   <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
   <p class="note" id="help-ios" hidden>To keep Flyby on your home screen: tap Share, then Add to Home Screen.</p>
@@ -164,6 +180,8 @@
     <button type="button" class="btn primary" data-close>Got it</button>
   </div>
 </section>
+
+<div class="turn"><p>Flyby flies upright.<br>Turn your phone.</p></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

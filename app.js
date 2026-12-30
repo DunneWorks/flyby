@@ -37,9 +37,9 @@
   var canvas = $('field'), ctx = canvas.getContext('2d');
   var elMsg = $('msg'), elLaunch = $('launch'), elEdition = $('edition');
   var elRun = $('run'), elProbesN = $('probes-n'), elProbesWord = $('probes-word');
-  var elPipList = $('pips'), elPips = elPipList.children;
   var elPower = $('power'), elTrack = $('power-track'), elMark = $('power-mark');
   var PLANETS = window.FlybyPlanets || null;
+  var PROBE_K = 1.9;                         // how large the rocket is drawn on the chart
   var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Saved state ----------
@@ -55,6 +55,8 @@
     if (!s || s.v !== 3) s = { v: 3, sound: true, days: {}, stats: blankStats() };
     if (!s.days) s.days = {};
     if (!s.stats) s.stats = blankStats();
+    if (!s.look) s.look = { paint: 'classic', trail: 'line' };
+    if (!s.seen) s.seen = ['classic', 'line'];
     return s;
   }
   function saveStore() {
@@ -131,6 +133,7 @@
     game.rec = rec;
     game.stage = rec.stage + 1;
     loadSystem(game.key + '/' + game.stage, C.tierForStage(game.stage, game.key));
+    buildAhead();
     for (var i = 0; i < rec.shots.length; i++) {
       var sim = C.simulate(game.level, rec.shots[i][0], rec.shots[i][1], true);
       game.shots.push(shotFrom(rec.shots[i][0], rec.shots[i][1], sim));
@@ -148,17 +151,31 @@
   function nextSystem() {
     game.stage = game.rec.stage + 1;
     loadSystem(game.key + '/' + game.stage, C.tierForStage(game.stage, game.key));
+    buildAhead();
     settle();
+  }
+
+  // The next system is built in the background while this one is played.
+  var builder = null, ahead = null;
+  try {
+    builder = new Worker('build.js');
+    builder.onmessage = function (e) { if (e.data && e.data.level && e.data.gen === C.GEN) ahead = e.data; };
+    builder.onerror = function () { builder = null; };
+  } catch (err) { builder = null; }
+  function buildAhead() {
+    if (!builder || game.stage >= STAGES) return;
+    var seed = game.key + '/' + (game.stage + 1);
+    if (ahead && ahead.seed === seed) return;
+    builder.postMessage({ seed: seed, stage: game.stage + 1, day: game.key });
   }
 
   function loadSystem(seed, tier) {
     // Building a system takes a moment on a phone, so keep the last one.
     var kept = store.cache && store.cache.seed === seed && store.cache.gen === C.GEN ? store.cache.level : null;
+    if (!kept && ahead && ahead.seed === seed && ahead.gen === C.GEN) kept = ahead.level;
     game.level = kept || C.generate(seed, tier);
-    if (!kept) { store.cache = { seed: seed, gen: C.GEN, level: game.level }; saveStore(); }
+    if (!store.cache || store.cache.seed !== seed || store.cache.gen !== C.GEN) { store.cache = { seed: seed, gen: C.GEN, level: game.level }; saveStore(); }
     game.nq = game.level.beacons.length;
-    elPipList.textContent = '';
-    for (var i = 0; i < game.nq; i++) elPipList.appendChild(document.createElement('li'));
     game.ed = EDITIONS[game.level.edition % EDITIONS.length];
     game.aim = { vx: 0, vy: -START_SPEED };
     game.shots = [];
@@ -260,18 +277,15 @@
       game.state = 'over';
       elLaunch.textContent = 'See result';
       setMsg('Out of probes. The dotted gold line is a flight that works.');
-      setPips(0);
     } else if (game.solved) {
       var lastOne = game.rec.done === 'won';
       game.state = lastOne ? 'over' : 'cleared';
       elLaunch.textContent = lastOne ? 'See result' : 'Next system';
       setMsg(lastOne ? 'All eight linked. The line home is open.'
         : 'System ' + game.stage + ' linked with ' + probesText(n) + '.');
-      setPips(game.nq);
     } else {
       game.state = 'aim';
       elLaunch.textContent = 'Launch';
-      setPips(0);
       if (hinted()) setMsg('The gold mark on the power bar shows a power that works. Now find the aim.');
       else if (n) setMsg('Adjust aim or power and go again.');
       else if (coach) setMsg(COACH[coach.step]);
@@ -289,11 +303,19 @@
     elEdition.textContent = 'System ' + game.stage + ' of ' + STAGES;
     elProbesN.textContent = left;
     elProbesWord.textContent = left === 1 ? 'probe' : 'probes';
-    // One lamp per system: lit when linked, gold for the one in hand.
+    // The run so far: one slot per system, holding the probes it cost. Gold is
+    // the system in hand, counting as it goes.
     while (elRun.children.length < STAGES) elRun.appendChild(document.createElement('li'));
+    var used = game.rec.used || [], said = [];
     for (i = 0; i < STAGES; i++) {
-      elRun.children[i].className = i < game.stage - 1 || (i === game.stage - 1 && game.solved) ? 'done' : (i === game.stage - 1 ? 'now' : '');
+      var slot = elRun.children[i], here = i === game.stage - 1, n = here ? game.shots.length : (i < game.stage - 1 ? used[i] : 0);
+      slot.className = here ? (game.failed ? 'lost' : (game.solved ? 'done' : 'now')) : (i < game.stage - 1 ? 'done' : '');
+      slot.textContent = n ? n : '';
+      if (n) said.push('system ' + (i + 1) + ': ' + n);
     }
+    elRun.setAttribute('aria-label', said.length ? 'Probes spent. ' + said.join(', ') + '.' : 'No probes spent yet.');
+    paintCountShip();
+    hangarBadge();
   }
 
   function shotFrom(vx, vy, sim) {
@@ -312,9 +334,6 @@
   function beaconTally(got) { return game.nq === 1 ? 'The beacon stayed dark.' : got + ' of ' + game.nq + ' beacons woke.'; }
 
   function setMsg(t) { elMsg.textContent = t; }
-  function setPips(n) {
-    for (var i = 0; i < elPips.length; i++) elPips[i].classList.toggle('on', i < n);
-  }
 
   function applyEdition() {
     var e = game.ed, st = document.documentElement.style;
@@ -611,20 +630,21 @@
     if (lit) {
       var pt = now && popAt ? (now - popAt) / 380 : 1;
       var sc = pt < 1 && pt >= 0 ? 1 + 0.32 * Math.pow(1 - pt, 3) : 1;
-      // Awake: full of light, and throwing it.
-      g.strokeStyle = e.b; g.lineWidth = 1.8; g.lineCap = 'round';
-      g.beginPath();
-      for (i = 0; i < 8; i++) {
-        an = i * Math.PI / 4 + t * 0.5;
-        var reach = 3.2 + Math.sin(t * 3 + i) * 1.1;
-        g.moveTo(q.x + Math.cos(an) * (R * sc + 3), q.y + Math.sin(an) * (R * sc + 3));
-        g.lineTo(q.x + Math.cos(an) * (R * sc + 3 + reach), q.y + Math.sin(an) * (R * sc + 3 + reach));
+      // Awake: the ring holds, a lamp burns at its centre, and its signal
+      // goes out in rings, one after another. A relay, not a sun.
+      for (i = 0; i < 2; i++) {
+        var ph = (t * 0.42 + i * 0.5 + q.x * 0.013) % 1;
+        g.strokeStyle = rgba(e.b, (1 - ph) * 0.75); g.lineWidth = 1.7;
+        g.beginPath(); g.arc(q.x, q.y, R + 1.5 + ph * 11, 0, Math.PI * 2); g.stroke();
       }
-      g.stroke();
+      g.fillStyle = rgba(e.b, 0.24);
+      g.beginPath(); g.arc(q.x, q.y, (R - 1.4) * sc, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = e.b; g.lineWidth = 3.6;
+      g.beginPath(); g.arc(q.x, q.y, (R - 1.4) * sc, 0, Math.PI * 2); g.stroke();
       g.fillStyle = e.b;
-      g.beginPath(); g.arc(q.x, q.y, R * sc, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = e.bg; g.lineWidth = 2.2;
-      g.beginPath(); g.arc(q.x, q.y, (R - 5.5) * sc, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(q.x, q.y, 5.2 * sc, 0, Math.PI * 2); g.fill();
+      g.fillStyle = e.fg;
+      g.beginPath(); g.arc(q.x, q.y, 2, 0, Math.PI * 2); g.fill();
     } else {
       // Asleep: a ring breathing slowly, a dial inside it barely turning.
       var breath = now ? Math.sin(now * 0.0026 + q.x) * 0.9 : 0;
@@ -728,7 +748,7 @@
     var pad = level.pad, sl = opts.aim ? opts.sling : null;
     var asp = speedOf(game.aim), aux = game.aim.vx / asp, auy = game.aim.vy / asp;
     g.strokeStyle = rgba(e.fg, 0.55); g.lineWidth = 1.6 * k;
-    g.beginPath(); g.arc(pad.x, pad.y, 12.5, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(pad.x, pad.y, 16, 0, Math.PI * 2); g.stroke();
     if (sl) {
       // Let go inside this ring and nothing is spent.
       g.strokeStyle = rgba(e.fg, sl.armed ? 0.4 : 0.9); g.lineWidth = 1.3 * k; g.setLineDash([2.5, 4.5]);
@@ -783,10 +803,14 @@
     var live = fl || (game.solved ? { sim: shots[shots.length - 1], step: shots[shots.length - 1].endStep, won: true } : null);
     if (live && live.step > 0) {
       var won = live.won || (live.sim.end === 'win' && live.step >= live.sim.endStep);
+      var trail = lookNow('trail');
       if (!won || wk < 1) {
+        g.save();
         g.strokeStyle = e.fg; g.lineWidth = 2.6;
+        if (trail === 'crumbs') { g.lineWidth = 3.8; g.lineCap = 'round'; g.setLineDash([0.1, 7.5]); }
         tracePath(g, live.sim.path, 0, live.step, 2, live.sim.warps);
         g.stroke();
+        g.restore();
       }
       if (won) {
         g.strokeStyle = e.b; g.lineWidth = 3.4;
@@ -794,7 +818,12 @@
         g.stroke();
       } else if (fl && live.step > 4) {
         // A heavier stroke just behind the probe: the wet end of the line.
-        g.strokeStyle = rgba(e.fg, 0.55); g.lineWidth = 4.4;
+        if (trail === 'comet') {
+          g.strokeStyle = rgba(e.b, 0.95); g.lineWidth = 5.4;
+          tracePath(g, live.sim.path, Math.max(0, live.step - 80), live.step, 2, live.sim.warps);
+          g.stroke();
+        }
+        g.strokeStyle = rgba(e.fg, trail === 'comet' ? 0.9 : 0.55); g.lineWidth = trail === 'comet' ? 2.6 : 4.4;
         tracePath(g, live.sim.path, Math.max(0, live.step - 30), live.step, 2, live.sim.warps);
         g.stroke();
       }
@@ -804,7 +833,7 @@
         var hl = Math.sqrt(hx * hx + hy * hy);
         if (hl < 0.001) { hx = aux; hy = auy; hl = 1; }
         // A short hard burn off the pad, then it coasts: the rest is momentum and gravity.
-        drawProbe(g, e, px, py, hx / hl, hy / hl, fl ? (6 + 18 * powerShare(speedOf(fl))) * Math.max(0, 1 - live.step / 84) / 1.45 : 0, false, now);
+        drawProbe(g, e, px, py, hx / hl, hy / hl, fl ? (6 + 18 * powerShare(speedOf(fl))) * Math.max(0, 1 - live.step / 84) / PROBE_K : 0, false, now);
       }
     }
   }
@@ -823,11 +852,12 @@
     g.lineTo(x - 3, y + 1.6); g.lineTo(x + 0.8, y + 1.6); g.quadraticCurveTo(x + 2.3, y + 1.6, x + 2.8, y);
     g.fill();
   }
-  function drawProbe(g, e, x, y, ux, uy, flame, boosters, now) {
+  function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size) {
+    var P = paint || byId(PAINTS, lookNow('paint')), i, j;
     g.save();
     g.translate(x, y);
     g.rotate(Math.atan2(uy, ux));
-    g.scale(1.45, 1.45);
+    g.scale(size || PROBE_K, size || PROBE_K);
     if (flame > 0.2) {
       // Three tongues of flame, each flickering at its own pace.
       var f1 = flame * (now ? 0.84 + 0.16 * Math.sin(now * 0.06) : 1), f2 = flame * (now ? 0.9 + 0.1 * Math.sin(now * 0.091 + 2) : 1);
@@ -845,30 +875,141 @@
       g.fill();
     }
     if (boosters) {
-      g.fillStyle = e.a;
+      g.fillStyle = e[P.fin];
       boosterShape(g, -2, -5.5); boosterShape(g, -2, 5.5);
       g.fillStyle = e.ink;
       g.fillRect(-5, -7.1, 1, 3.2); g.fillRect(-5, 3.9, 1, 3.2);
     }
     // Fins, hull, a painted nose, an engine band and the window.
-    g.fillStyle = e.a;
+    g.fillStyle = e[P.fin];
     g.beginPath();
     g.moveTo(-0.8, -3.3); g.lineTo(-7.8, -6.6); g.lineTo(-5, -3.3);
     g.moveTo(-0.8, 3.3); g.lineTo(-7.8, 6.6); g.lineTo(-5, 3.3);
     g.fill();
-    g.fillStyle = e.fg;
+    g.fillStyle = e[P.hull];
     hullPath(g); g.fill();
     g.save();
     hullPath(g); g.clip();
-    g.fillStyle = e.a; g.fillRect(4.5, -4, 4, 8);
-    g.fillStyle = rgba(e.ink, 0.6); g.fillRect(-5, -4, 1.3, 8);
+    g.fillStyle = e[P.nose]; g.fillRect(4.5, -4, 4, 8);
+    if (P.stripes) { g.fillStyle = e[P.stripes]; g.fillRect(-3.6, -4, 0.9, 8); g.fillRect(-2.1, -4, 0.9, 8); }
+    if (P.checks) {
+      g.fillStyle = e[P.checks];
+      for (i = 0; i < 6; i++) for (j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.fillRect(-3.7 + j * 1.1, -3.3 + i * 1.1, 1.1, 1.1);
+    }
+    g.fillStyle = P.hull === 'ink' ? rgba(e.fg, 0.55) : rgba(e.ink, 0.6); g.fillRect(-5, -4, 1.3, 8);
     g.fillStyle = rgba(e.ink, 0.14); g.fillRect(-5, 0.9, 13, 3);        // the side away from the light
     g.restore();
-    g.fillStyle = e.ink;
+    if (P.edge) { hullPath(g); g.strokeStyle = e[P.edge]; g.lineWidth = 0.45; g.stroke(); }
+    g.fillStyle = e[P.win];
     g.beginPath(); g.arc(1.3, 0, 1.85, 0, Math.PI * 2); g.fill();
     g.fillStyle = e.fg;
     g.beginPath(); g.arc(0.8, -0.6, 0.6, 0, Math.PI * 2); g.fill();
     g.restore();
+  }
+
+  // ---------- The hangar: paint jobs and trails, earned by flying ----------
+  // None of it changes how the rocket flies.
+  var PAINTS = [
+    { id: 'classic', name: 'Factory', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', how: '', ok: function () { return true; } },
+    { id: 'sunday', name: 'Sunday best', hull: 'fg', nose: 'b', fin: 'b', win: 'ink', how: 'Link all eight systems in one day.', ok: function (s) { return s.cleared >= 1; } },
+    { id: 'racer', name: 'Racer', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', stripes: 'a', how: 'Clear three days in a row.', ok: function (s) { return s.best >= 3; } },
+    { id: 'pilot', name: 'Test pilot', hull: 'fg', nose: 'ink', fin: 'ink', win: 'ink', checks: 'ink', how: 'Clear five days.', ok: function (s) { return s.cleared >= 5; } },
+    { id: 'night', name: 'Night flight', hull: 'ink', nose: 'b', fin: 'fg', win: 'b', edge: 'fg', how: 'Link all eight with 20 probes or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 20; } },
+    { id: 'candy', name: 'Candy', hull: 'a', nose: 'fg', fin: 'b', win: 'ink', stripes: 'fg', how: 'Clear seven days in a row.', ok: function (s) { return s.best >= 7; } }
+  ];
+  var TRAILS = [
+    { id: 'line', name: 'Line', how: '', ok: function () { return true; } },
+    { id: 'crumbs', name: 'Breadcrumbs', how: 'Fly on two different days.', ok: function (s) { return s.played >= 2; } },
+    { id: 'comet', name: 'Comet', how: 'Clear three days.', ok: function (s) { return s.cleared >= 3; } }
+  ];
+  function byId(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[0];
+  }
+  // What is flying now: the saved choice, as long as it is still earned.
+  function lookNow(kind) {
+    var item = byId(kind === 'paint' ? PAINTS : TRAILS, store.look[kind]);
+    return item.ok(store.stats) ? item.id : (kind === 'paint' ? 'classic' : 'line');
+  }
+  function earned() {
+    var out = [], all = PAINTS.concat(TRAILS);
+    for (var i = 0; i < all.length; i++) if (all[i].ok(store.stats)) out.push(all[i]);
+    return out;
+  }
+  function freshLooks() {
+    var out = [], have = earned();
+    for (var i = 0; i < have.length; i++) if (store.seen.indexOf(have[i].id) < 0) out.push(have[i]);
+    return out;
+  }
+  function hangarBadge() { $('btn-hangar').classList.toggle('fresh', freshLooks().length > 0); }
+  function tileCanvas(draw) {
+    var c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3), g;
+    c.width = 88 * d; c.height = 68 * d;
+    g = c.getContext('2d'); g.scale(d, d);
+    g.fillStyle = game.ed.bg; g.fillRect(0, 0, 88, 68);
+    draw(g);
+    return c;
+  }
+  function trailSample(g, e, id) {
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = e.fg; g.lineWidth = 2.6;
+    if (id === 'crumbs') { g.lineWidth = 3.8; g.setLineDash([0.1, 7.5]); }
+    g.beginPath(); g.moveTo(8, 58); g.quadraticCurveTo(44, 56, 60, 24); g.stroke();
+    g.setLineDash([]);
+    if (id === 'comet') {
+      g.strokeStyle = e.b; g.lineWidth = 5.4;
+      g.beginPath(); g.moveTo(34, 52); g.quadraticCurveTo(52, 44, 60, 24); g.stroke();
+    }
+    g.restore();
+    drawProbe(g, e, 63, 19, 0.45, -0.89, 0, false, 0, null, 1.7);
+  }
+  function fillTiles(root, list, kind) {
+    root.textContent = '';
+    var flying = lookNow(kind);
+    list.forEach(function (item) {
+      var ok = item.ok(store.stats), on = flying === item.id, e = game.ed;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile' + (on ? ' on' : '') + (ok ? '' : ' locked');
+      b.disabled = !ok;
+      if (ok) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.appendChild(tileCanvas(function (g) {
+        if (kind === 'paint') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, true, 0, item, 3);
+        else trailSample(g, e, item.id);
+      }));
+      var name = document.createElement('strong'); name.textContent = item.name;
+      var how = document.createElement('span'); how.textContent = on ? 'Flying now' : (ok ? 'Tap to fly it' : item.how);
+      b.appendChild(name); b.appendChild(how);
+      b.addEventListener('click', function () {
+        store.look[kind] = item.id; saveStore();
+        paintHangar(); paintCountShip(); requestFrame();
+      });
+      root.appendChild(b);
+    });
+  }
+  function paintHangar() {
+    fillTiles($('hangar-paints'), PAINTS, 'paint');
+    fillTiles($('hangar-trails'), TRAILS, 'trail');
+  }
+  function showHangar() {
+    paintHangar();
+    var have = earned();
+    store.seen = [];
+    for (var i = 0; i < have.length; i++) store.seen.push(have[i].id);
+    saveStore();
+    hangarBadge();
+    showSheet('sheet-hangar');
+  }
+  // The rocket beside the probe count wears whatever is flying.
+  function paintCountShip() {
+    var c = $('count-ship'), d = Math.min(window.devicePixelRatio || 1, 3);
+    if (!game.ed) return;
+    if (c.width !== 40 * d) { c.width = 40 * d; c.height = 40 * d; }
+    var g = c.getContext('2d');
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.clearRect(0, 0, 40, 40);
+    drawProbe(g, game.ed, 19, 21, 0.74, -0.67, 3.2, false, 0, null, 2.1);
   }
 
   function drawFx(g, e, now) {
@@ -995,7 +1136,6 @@
     elLaunch.disabled = true;
     elLaunch.textContent = 'In flight';
     setMsg('Hold the chart to fast-forward.');
-    setPips(0);
     syncPower();
     game.pop = {};
     if (!reduceMotion) {
@@ -1037,7 +1177,6 @@
         }
       }
       fl.seen = got;
-      setPips(got);
       sound('beacon', got + 3 - game.nq);
       buzz(18);
     }
@@ -1398,6 +1537,13 @@
       $('story-text').textContent = won ? story.s
         : 'The line stayed dark tonight, and this message with it. It will be sent again in ' + STORIES.length + ' days.';
     }
+    var more = $('story-more');
+    more.hidden = !(story && won && story.u);
+    if (!more.hidden) more.href = story.u;
+    var fresh = freshLooks(), names = [];
+    for (var f = 0; f < fresh.length; f++) names.push(fresh[f].name);
+    $('result-new').hidden = $('btn-hangar-result').hidden = !names.length;
+    $('result-new').textContent = names.length ? 'New in the hangar: ' + names.join(', ') + '.' : '';
     boardEdit = false;
     paintJoin();
     if (canSend(rec) && store.name && rec.sent !== true) sendRun();
@@ -1420,7 +1566,7 @@
   function showStats() {
     var st = store.stats;
     var pairs = [['Runs', st.played], ['Cleared', st.cleared], ['Streak', st.streak], ['Fewest probes', st.bestRun || '\u2013']];
-    if (STORIES.length) pairs.push(['Stories', storiesRead() + ' of ' + STORIES.length]);
+    if (STORIES.length) pairs.push(['Messages home', storiesRead()]);
     figures($('stats-figures'), pairs);
     var rec = store.days[dayKey(new Date())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
@@ -1430,11 +1576,14 @@
           : 'Today: on system ' + at + ' of ' + STAGES + '.'));
     $('btn-install').hidden = !installEvent;
     $('btn-board-log').hidden = !BOARD;
-    $('stats-actions').hidden = !installEvent && !BOARD;
+    $('stats-actions').hidden = false;
     showSheet('sheet-stats');
   }
 
   $('btn-stats').addEventListener('click', showStats);
+  $('btn-hangar').addEventListener('click', showHangar);
+  $('btn-hangar-log').addEventListener('click', showHangar);
+  $('btn-hangar-result').addEventListener('click', showHangar);
   $('btn-help').addEventListener('click', function () { showSheet('sheet-help'); });
 
   // ---------- Sharing ----------

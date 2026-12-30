@@ -25,7 +25,7 @@
   var PAD_Y = 545;
   var STAGES = 8;                  // systems in a daily run
   var PROBES = 32;                 // probes for the whole run: four a system
-  var GEN = 6;                     // bump when generation changes, so saved systems are rebuilt
+  var GEN = 7;                     // bump when generation changes, so saved systems are rebuilt
 
   // One degree of rotation, as literals (see the note at the top).
   var COS1 = 0.9998476951563913, SIN1 = 0.01745240643728351;
@@ -132,32 +132,37 @@
    * wobble a solution must survive (degrees of aim, share of speed), and they
    * stay generous all the way up: later systems are harder because more is
    * going on, not because the answer is a hair wide. turn is the least bending
-   * a solution must have, in radians; fore0 and fore1 size the dotted forecast
-   * in seconds: where it starts, and what every miss adds. features lists the
-   * phenomena in the system, and the solution has to make use of each. */
+   * a solution must have, in radians. show and more size the dotted forecast
+   * as shares of the answer's own flight: how much of it the forecast gives
+   * away before the first launch, and how much more after every miss. That is
+   * the main dial of the day's climb: each system shows less than the one
+   * before. features lists the phenomena in the system, and the solution has
+   * to make use of each. */
   var FEATURES = ['hole', 'gates', 'pulsar', 'dust', 'wind'];
 
   // Which phenomena turn up where on a given day: the seed decides. All five
-  // appear between systems 5 and 8, in a different order every day.
+  // appear between systems 4 and 7, in a different order every day, and the
+  // last system pairs two of them again.
   function planDay(day) {
     var rng = mulberry32(hashString('plan' + GEN + ':' + day));
     var f = FEATURES.slice(), i, j, t;
     for (i = f.length - 1; i > 0; i--) { j = Math.floor(rng() * (i + 1)); t = f[i]; f[i] = f[j]; f[j] = t; }
-    return { 5: [f[0]], 6: [f[1]], 7: [f[2], f[3]], 8: [f[4], f[Math.floor(rng() * 4)]] };
+    var a = Math.floor(rng() * 5), b = (a + 1 + Math.floor(rng() * 4)) % 5;
+    return { 4: [f[0]], 5: [f[1]], 6: [f[2]], 7: [f[3], f[4]], 8: [f[a], f[b]] };
   }
 
   function tierForStage(n, day) {
     var t;
-    if (n <= 1) t = { beacons: 1, r: 28, turn: 1.1, minBodies: 1, maxBodies: 1, minT: 1.6, fore0: 3.2, fore1: 1.4 };
-    else if (n === 2) t = { beacons: 2, r: 25, turn: 1.7, minBodies: 2, maxBodies: 2, minT: 2.1, fore0: 2.8, fore1: 1.3 };
-    else if (n === 3) t = { beacons: 3, r: 23, turn: 2.0, minBodies: 2, maxBodies: 2, minT: 2.4, fore0: 2.4, fore1: 1.2 };
-    else if (n === 4) t = { beacons: 3, r: 22, turn: 2.1, minBodies: 3, maxBodies: 3, minT: 2.4, fore0: 2.3, fore1: 1.2 };
-    else if (n === 5) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 1, maxBodies: 2, minT: 2.4, fore0: 2.2, fore1: 1.2 };
-    else if (n === 6) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.4, fore0: 2.2, fore1: 1.2 };
-    else if (n === 7) t = { beacons: 3, r: 21, turn: 1.5, minBodies: 1, maxBodies: 2, minT: 2.5, fore0: 2.1, fore1: 1.1 };
-    else t = { beacons: 3, r: 20, turn: 1.5, minBodies: 2, maxBodies: 2, minT: 2.6, fore0: 2.0, fore1: 1.1 };
+    if (n <= 1) t = { beacons: 1, r: 28, turn: 1.1, minBodies: 1, maxBodies: 1, minT: 1.6, show: 1.0, more: 0.3 };
+    else if (n === 2) t = { beacons: 2, r: 25, turn: 1.7, minBodies: 2, maxBodies: 2, minT: 2.1, show: 0.92, showMin: 0.4, more: 0.22, aim: 1.7 };
+    else if (n === 3) t = { beacons: 3, r: 23, turn: 2.0, minBodies: 2, maxBodies: 2, minT: 2.4, show: 0.88, showMin: 0.32, more: 0.2, aim: 1.95 };
+    else if (n === 4) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 1, maxBodies: 2, minT: 2.4, show: 0.84, showMin: 0.32, more: 0.18, aim: 2.2 };
+    else if (n === 5) t = { beacons: 3, r: 22, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.4, show: 0.84, showMin: 0.32, more: 0.16, aim: 2.45 };
+    else if (n === 6) t = { beacons: 3, r: 21, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.32, more: 0.14, aim: 2.7 };
+    else if (n === 7) t = { beacons: 3, r: 21, turn: 1.5, minBodies: 1, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.32, more: 0.14, aim: 2.95 };
+    else t = { beacons: 3, r: 20, turn: 1.5, minBodies: 2, maxBodies: 2, minT: 2.6, show: 0.8, showMin: 0.32, more: 0.14, aim: 3.2 };
     t.deg = 2; t.pct = 0.04;
-    t.features = n >= 5 ? planDay(day || '')[n > 8 ? 8 : n] : [];
+    t.features = n >= 4 ? planDay(day || '')[n > 8 ? 8 : n] : [];
     if (t.features.indexOf('gates') >= 0) t.turn = 1.2;   // a warp does the turning
     return t;
   }
@@ -365,6 +370,65 @@
     return true;
   }
 
+  /* How many launches a system is likely to cost. A stand-in player: before
+   * each launch they choose, from everything the dotted forecast makes look
+   * right (it wakes all it can inside the forecast and does not crash or leave
+   * there), one launch at random, and fly it with a slightly unsteady thumb.
+   * Each miss lengthens the forecast; after three the gold mark gives the
+   * power away. Returns the expected number of launches. No trigonometry, so
+   * every device gets the same number. */
+  var TOL = 0.11;                            // how far from its target a system's cost may sit
+  var EST_A = 81, EST_S = 19;                // aims every two degrees, nineteen powers
+  function survey(level) {
+    var nq = level.beacons.length, n = EST_A * EST_S;
+    var win = new Uint8Array(n), gone = new Uint8Array(n), endAt = new Int32Array(n), hit = new Int32Array(n * 3);
+    var ux = 1, uy = 0, a, s, k, j, t, i = 0;
+    for (a = 0; a < 10; a++) { t = ux * COS1 + uy * SIN1; uy = uy * COS1 - ux * SIN1; ux = t; }
+    for (a = 0; a < EST_A; a++) {
+      for (s = 0; s < EST_S; s++, i++) {
+        var sp = VMIN + (VMAX - VMIN) * s / (EST_S - 1);
+        var r = simulate(level, ux * sp, uy * sp, false);
+        win[i] = r.end === 'win' ? 1 : 0;
+        gone[i] = r.end === 'crash' || r.end === 'lost' ? 1 : 0;
+        endAt[i] = r.endStep;
+        for (j = 0; j < 3; j++) hit[i * 3 + j] = j < nq ? r.hits[j] : -1;
+      }
+      for (k = 0; k < 2; k++) { t = ux * COS1 + uy * SIN1; uy = uy * COS1 - ux * SIN1; ux = t; }
+    }
+    var sol = Math.sqrt(level.solution.vx * level.solution.vx + level.solution.vy * level.solution.vy);
+    var mark = Math.round((sol - VMIN) / (VMAX - VMIN) * (EST_S - 1));
+    return { nq: nq, win: win, gone: gone, endAt: endAt, hit: hit, mark: mark };
+  }
+  function costOf(sv, fore0, fore1) {
+    var nq = sv.nq, win = sv.win, gone = sv.gone, endAt = sv.endAt, hit = sv.hit, mark = sv.mark;
+    var alive = 1, cost = 0, a, s, k, j, i;
+    for (k = 0; k < 14 && alive > 0.002; k++) {
+      var h = (fore0 + fore1 * k) / DT, best = -1, count = 0, sum = 0;
+      for (a = 0; a < EST_A; a++) {
+        for (s = 0; s < EST_S; s++) {
+          if (k >= 3 && (s < mark - 1 || s > mark + 1)) continue;
+          i = a * EST_S + s;
+          if (gone[i] && endAt[i] <= h) continue;
+          var seen = 0;
+          for (j = 0; j < nq; j++) if (hit[i * 3 + j] >= 0 && hit[i * 3 + j] <= h) seen++;
+          if (seen < best) continue;
+          if (seen > best) { best = seen; count = 0; sum = 0; }
+          // The thumb lands on a neighbour as often as on the spot.
+          var w = win[i], m = 1;
+          if (a > 0) { w += win[i - EST_S]; m++; }
+          if (a < EST_A - 1) { w += win[i + EST_S]; m++; }
+          if (s > 0) { w += win[i - 1]; m++; }
+          if (s < EST_S - 1) { w += win[i + 1]; m++; }
+          sum += w / m; count++;
+        }
+      }
+      cost += alive;
+      alive *= 1 - (count ? sum / count : 0);
+    }
+    return cost;
+  }
+  function estimate(level) { return costOf(survey(level), level.fore0, level.fore1); }
+
   /* Build the star system for a seed. The trick: fly a probe first, then put
    * the beacons where it went. Every system is therefore solvable by design,
    * and none is shown until its solution has passed the fairness check. */
@@ -381,6 +445,7 @@
     var band = Math.floor(rng() * 3);
     var lo = VMIN + 6, span = (VMAX - 8 - lo) / 3;
 
+    var surveys = 0;
     for (var round = 0; round < 8000; round++) {
       // If a fair system is slow to turn up, ask for a little less rather than
       // keep the player waiting. Counted in rounds, never in milliseconds, so
@@ -412,10 +477,32 @@
         level.beacons = found.beacons;
         if (!isForgiving(level, vx, vy, tier, found.steps, deg)) { level.beacons = []; continue; }
         level.solution = { vx: vx, vy: vy };
+        // The forecast, in seconds of this system's own answer. From the second
+        // system on, its length and its growth per miss are set to whatever
+        // makes this system cost what its place in the day asks for; a system
+        // that cannot be brought within TOL of that is thrown back. The day's
+        // targets sit further apart than twice TOL, so a day always climbs.
+        var secs = found.steps * DT, show = tier.show, more = tier.more, cost = 0;
+        if (tier.aim) {
+          var sv = survey(level), gap = 1e9;
+          surveys++;
+          for (var grow = 0; grow < 3; grow++) {
+            var mo = tier.more * (1 - 0.28 * grow);
+            for (var q = 0; tier.showMin + q * 0.04 <= tier.show + 1e-9; q++) {
+              var sh = tier.showMin + q * 0.04, c = costOf(sv, sh * secs, mo * secs);
+              var g = c > tier.aim ? c - tier.aim : tier.aim - c;
+              if (g < gap - 1e-9) { gap = g; show = sh; more = mo; cost = c; }
+            }
+          }
+          // Only a search that has run very long may settle for less.
+          if (gap > TOL + (round > 2400 ? 0.1 * Math.floor((round - 2200) / 200) : 0)) { level.beacons = []; level.solution = null; continue; }
+        }
+        level.cost = cost;
+        level.surveys = surveys;
         level.turn = found.turn;
         level.rounds = round;
-        level.fore0 = tier.fore0;
-        level.fore1 = tier.fore1;
+        level.fore0 = show * secs;
+        level.fore1 = more * secs;
         level.edition = Math.floor(mulberry32(hashString('edition:' + seed))() * 6);
         return level;
       }
@@ -439,7 +526,7 @@
     BEACON_R: BEACON_R, GATE_R: GATE_R, HOLE_R: HOLE_R, PULSAR_R: PULSAR_R, PROBE_R: PROBE_R, VMIN: VMIN, VMAX: VMAX,
     STAGES: STAGES, PROBES: PROBES, GEN: GEN, FEATURES: FEATURES, planDay: planDay, tierForStage: tierForStage,
     hashString: hashString, mulberry32: mulberry32,
-    simulate: simulate, clampSpeed: clampSpeed, generate: generate, potential: potential
+    simulate: simulate, clampSpeed: clampSpeed, generate: generate, estimate: estimate, potential: potential
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FlybyCore = api;
