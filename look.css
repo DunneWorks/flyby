@@ -37,7 +37,20 @@ body[data-state="over"] .count { display: none; }
 body[data-state="over"] .console { justify-content: flex-end; }
 
 .tile strong { font-weight: 600; }
-.dock { display: block; width: 100%; height: 132px; border-radius: 14px; margin: 4px 0 14px; }
+/* My rocket: the rocket and the tabs stay put, and only the choices under them scroll. */
+#sheet-hangar:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; height: calc(100% - var(--safe-t) - 28px); padding-bottom: 0; }
+#sheet-hangar > h2 { flex: none; }
+#sheet-hangar .close { position: absolute; margin: 0; top: 26px; right: calc(var(--safe-r) + 14px); }
+.stage { flex: none; position: relative; margin-top: 10px; }
+.stage canvas { display: block; width: 100%; height: 190px; border-radius: 16px; }
+.stage p { position: absolute; left: 14px; right: 14px; bottom: 10px; margin: 0; font: 500 14.5px/1.2 var(--text); color: var(--fg); text-shadow: 0 1px 8px rgba(0, 0, 20, 0.55); }
+.tabs { flex: none; display: flex; gap: 4px; margin-top: 12px; }
+.tabs button { flex: 1 1 auto; height: 40px; padding: 0 9px; border: 2px solid var(--ink); border-radius: 20px; font: 600 15px/1 var(--text); color: var(--ink); background: none; white-space: nowrap; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--fg); }
+.hpanes { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 6px 6px calc(var(--safe-b) + 22px); }
+.hpane[hidden] { display: none; }
+.hpane > h3:first-child { margin-top: 14px; }
+@media (max-height: 640px) { .stage canvas { height: 136px; } }
 
 /* ---------- The result: a patch for every system, and a stamp ---------- */
 
@@ -61,13 +74,13 @@ body[data-state="over"] .console { justify-content: flex-end; }
 #sheet-result h2 { max-width: 11ch; }
 
 /* ---------- Home: the station. You start here and you dock here. ---------- */
-.home { position: fixed; inset: 0; z-index: 4; background: var(--bg); color: var(--fg); }
+.home { position: fixed; inset: 0; z-index: 4; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; }
 .home[hidden] { display: none; }
 #home-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
-.home-in { position: relative; height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 18px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 20px); }
+.home-in { position: relative; flex: 1; min-height: 0; width: 100%; box-sizing: border-box; max-width: 480px; margin: 0 auto; transition: opacity 0.35s; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 18px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 20px); }
 .home-top { display: flex; justify-content: space-between; align-items: flex-start; }
 .home-top h2 { margin: 0; font: 600 34px/1 var(--display); letter-spacing: -0.01em; color: var(--fg); }
-.home-top p { margin: 7px 0 0; font: 500 15px/1.2 var(--text); color: var(--dim); }
+.home-top p { margin: 7px 0 0; font: 500 15px/1.2 var(--text); color: var(--fg); opacity: 0.88; text-shadow: 0 1px 10px rgba(0, 0, 20, 0.45); }
 .home-scene { flex: 1; min-height: 0; }
 .home-big { margin: 0; font: 600 29px/1.1 var(--display); letter-spacing: -0.01em; text-shadow: 0 1px 14px rgba(0, 0, 20, 0.5); }
 .home-dim { margin: 6px 0 0; font: 500 16px/1.3 var(--text); color: var(--dim); }
@@ -78,22 +91,27 @@ body[data-state="over"] .console { justify-content: flex-end; }
 .home .launch { display: block; width: 100%; height: 58px; margin: 16px 0 0; }
 /* The first-run lesson dims the Launch key in play. The key on the home screen is never dimmed. */
 body[data-coach] .home .launch { opacity: 1; animation: none; }
-.home-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
-.home-row button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 52px; padding: 9px 0 4px; border-top: 2px solid color-mix(in srgb, var(--fg) 50%, transparent); }
-.home-row button[hidden] { display: none; }
-.home-row button:focus-visible, .home-prize:focus-visible { outline: 2px solid var(--b); outline-offset: 3px; }
-.home-row strong { display: block; font: 600 18px/1.2 var(--text); color: var(--fg); }
-.home-row span { font: 500 14px/1.2 var(--text); color: var(--dim); }
-.home-row .fresh strong::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--b); vertical-align: 2px; }
-.home-prize { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; margin-top: 16px; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 16px; background: var(--ink); }
+/* The week's prize, as a bar across the top. */
+.home-prize { all: unset; box-sizing: border-box; position: relative; flex: none; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: calc(var(--safe-t) + 7px) calc(var(--safe-r) + 16px) 7px calc(var(--safe-l) + 10px); background: var(--ink); color: var(--fg); font: 500 14.5px/1.25 var(--text); transition: opacity 0.35s; }
 .home-prize[hidden] { display: none; }
-.home-prize canvas { flex: none; width: 64px; height: 44px; }
-.home-prize strong { display: block; font: 600 16px/1.2 var(--text); color: var(--b); }
-.home-prize span span { display: block; margin-top: 2px; font: 500 14.5px/1.25 var(--text); color: var(--fg); }
+.home-prize canvas { flex: none; width: 52px; height: 36px; }
+.home-prize strong { font-weight: 600; color: var(--b); }
+.home-prize:not([hidden]) + .home-in { padding-top: 14px; }
+/* The three labels on the picture. Each one is a button. */
+.pin { all: unset; box-sizing: border-box; position: absolute; left: 0; top: 0; z-index: 1; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 15px; border-radius: 22px; background: var(--fg); color: var(--ink); box-shadow: 0 3px 0 var(--ink); white-space: nowrap; font: 600 15.5px/1 var(--text); transition: opacity 0.35s; }
+.pin[hidden] { display: none; }
+.pin span { font: 500 13.5px/1 var(--text); opacity: 0.75; }
+.pin span:empty { display: none; }
+.pin::after { content: "\203A"; font: 600 19px/1 var(--text); }
+.pin.fresh span { opacity: 1; font-weight: 600; }
+.pin.fresh span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--a); }
+.pin:active { box-shadow: 0 1px 0 var(--ink); }
+.pin:focus-visible, .home-prize:focus-visible { outline: 2px solid var(--b); outline-offset: 3px; }
+.home.going .pin, .home.going .home-in, .home.going .home-prize { opacity: 0; pointer-events: none; }
 @media (orientation: landscape) and (max-height: 560px) {
   .home-in { max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 28px; }
   .home-top { grid-column: 1; } .home-scene { grid-column: 1; grid-row: 2; } .home-body { grid-column: 2; grid-row: 1 / 3; align-self: center; }
-  .home-big { font-size: 24px; } .home .launch { height: 50px; margin-top: 10px; } .home-row { margin-top: 12px; } .home-prize { margin-top: 10px; }
+  .home-big { font-size: 24px; } .home .launch { height: 50px; margin-top: 10px; } 
 }
 
 /* ---------- Logbook: one story card for each tour you finish ---------- */
@@ -101,3 +119,56 @@ body[data-coach] .home .launch { opacity: 1; animation: none; }
 .card h4 { margin: 12px 0 4px; font: 600 18px/1.2 var(--text); }
 .card .note { margin: 0; }
 .card .more { display: inline-block; margin-top: 6px; }
+
+/* The big key and the home labels are cut from one painted tin plate: its two ends keep their shape and the middle stretches. */
+.launch, .pin { --kh: 52px; background: none; border-radius: 0; box-shadow: none; border: 0 solid transparent; border-image: url(art/plate.webp) 0 190 fill / 0 calc(var(--kh) * 0.48) stretch; filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))); }
+.launch { height: var(--kh); }
+.launch:active { box-shadow: none; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))); }
+.launch:disabled { background: none; box-shadow: none; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))) brightness(0.72); }
+@media (hover: hover) { .launch:not(:disabled):hover { background: none; filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))) brightness(1.04); } }
+.home .launch { --kh: 58px; }
+.pin { --kh: 40px; height: 40px; min-height: 40px; padding: 0 15px 0 22px; box-shadow: none; filter: drop-shadow(0 3px 0 var(--ink)); }
+.pin:active { box-shadow: none; filter: drop-shadow(0 1px 0 var(--ink)); }
+@media (max-height: 560px) { .launch { --kh: 44px; } .home .launch { --kh: 50px; } }
+@media (orientation: landscape) and (max-height: 560px) { .home .launch { --kh: 50px; } }
+/* How to play: the four small films */
+.demo canvas { display: block; width: 100%; aspect-ratio: 160 / 104; border-radius: 12px; background: var(--bg); }
+
+/* The opening film sits over everything. Its last shot is see-through, so the home screen under it takes over. */
+.opening { position: fixed; inset: 0; z-index: 8; }
+.opening[hidden] { display: none; }
+.opening canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.opening-say { position: absolute; left: 24px; right: 24px; bottom: 20%; margin: 0; text-align: center; font: 600 clamp(24px, 7.4vw, 34px)/1.12 var(--text); letter-spacing: -0.01em; color: var(--fg); text-shadow: 0 2px 16px rgba(0, 0, 24, 0.55); opacity: 0; }
+.opening-skip { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 18px); margin: 0; text-align: center; font: 500 14px/1 var(--text); color: var(--fg); opacity: 0.6; }
+.opening.late .opening-skip { display: none; }
+
+/* Every button is the same tin plate. The main one on a page, and the tab that is picked, are the plate in dark ink. */
+.btn, .tabs button, .seg button {
+  --kh: 52px; height: var(--kh); min-height: 0; background: none; border-radius: 0; box-shadow: none; color: var(--ink);
+  border: 0 solid transparent; border-image: url(art/plate.webp) 0 190 fill / 0 calc(var(--kh) * 0.48) stretch;
+  filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--ink) 62%, var(--fg)));
+  transition: transform 120ms var(--ease), filter 120ms var(--ease);
+}
+.btn.primary, .tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { border-image-source: var(--plate-on, url(art/plate.webp)); color: var(--fg); background: none; box-shadow: none; }
+.btn:active, .btn.primary:active, .tabs button:active, .seg button:active { transform: translateY(2px); box-shadow: none; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--ink) 62%, var(--fg))); }
+@media (hover: hover) { .btn:not(.primary):hover { background: none; } }
+.tabs { gap: 5px; }
+.tabs button { --kh: 40px; padding: 0 4px; font-size: 14.5px; }
+.seg { border: 0; padding: 0; gap: 8px; border-radius: 0; }
+.seg button { --kh: 44px; border-radius: 0; }
+
+/* Space facts: all 36 as tiles, and one fact opened. My rocket: where the part in use comes from. */
+#stats-list[hidden], #fact-view[hidden] { display: none; }
+.facts .tile strong { font-size: 14.5px; }
+.facts .tile.locked strong { font-weight: 500; }
+.facts .tile span { font-size: 13px; }
+#fact-back { margin: 2px 0 12px; }
+.fact-pic canvas { display: block; width: 100%; height: auto; border-radius: 14px; }
+#fact-title { margin-top: 14px; }
+#fact-got { margin-top: 14px; }
+.from { flex: none; margin: 9px 0 0; font: 500 14px/1.3 var(--text); color: var(--ink); display: grid; gap: 2px; }
+.from b { font-weight: 600; }
+.from .text { display: inline; margin: 0; padding: 0; font: inherit; font-weight: 600; }
+.from .text { min-height: 0; height: auto; line-height: inherit; vertical-align: baseline; }
+.toast { white-space: normal; text-align: center; max-width: calc(100% - 28px); line-height: 1.3; }
+.from .text { padding: 8px 0; }

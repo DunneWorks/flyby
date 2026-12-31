@@ -20,7 +20,7 @@
 </head>
 <body>
 
-<canvas id="field" aria-label="The sky ahead. Pull the probe back to launch it."></canvas>
+<canvas id="field" aria-label="The sky ahead. Drag to turn the rocket."></canvas>
 
 <header class="top">
   <div class="mast">
@@ -32,7 +32,7 @@
     <button type="button" class="icon" id="btn-help" aria-label="How to fly">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="solid" cx="12" cy="12" r="10.2"/><path class="cut" d="M9.2 9.5a2.9 2.9 0 1 1 4.3 2.5c-.9.6-1.5 1.1-1.5 2.1"/><path class="cut" d="M12 17.4v.2"/></svg>
     </button>
-    <button type="button" class="icon" id="btn-home" aria-label="Back to the station">
+    <button type="button" class="icon" id="btn-home" aria-label="Home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M2.6 11.4 12 3.2l9.4 8.2v8.1a1.6 1.6 0 0 1-1.6 1.6H4.2a1.6 1.6 0 0 1-1.6-1.6z"/><path class="cut" d="M9.8 21v-5.6h4.4V21"/></svg>
     </button>
     <button type="button" class="icon" id="btn-sound" aria-label="Sound" aria-pressed="true">
@@ -46,7 +46,7 @@
     <p id="msg" aria-live="polite"></p>
   </div>
   <div class="power" id="power">
-    <span id="power-label" class="vh">Power</span>
+    <span id="power-label" class="vh">Burn</span>
     <svg class="flame sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1 3.6 5.6 6.2 5.6 11.4a5.6 5.6 0 0 1-11.2 0c0-2.2 1-3.9 2.3-5.2.2 1.6.9 2.7 1.9 3.2-.3-3.3.2-6.6 1.4-9.4z"/></svg>
     <div class="track" id="power-track" role="slider" tabindex="0" aria-labelledby="power-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44">
       <i class="fill"></i><i class="mark" id="power-mark" hidden></i><i class="knob"></i>
@@ -54,17 +54,18 @@
     <svg class="flame lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1 3.6 5.6 6.2 5.6 11.4a5.6 5.6 0 0 1-11.2 0c0-2.2 1-3.9 2.3-5.2.2 1.6.9 2.7 1.9 3.2-.3-3.3.2-6.6 1.4-9.4z"/></svg>
   </div>
   <div class="console">
-    <button type="button" class="count" id="btn-hangar"><canvas id="count-ship" aria-hidden="true"></canvas><span id="probes-n"></span><small id="probes-word">launches left</small><span class="vh">. Open the hangar to change your rocket.</span></button>
+    <button type="button" class="count" id="btn-hangar"><canvas id="count-ship" aria-hidden="true"></canvas><span id="probes-n"></span><small id="probes-word">launches left</small><span class="vh">. Open My rocket to change how it looks.</span></button>
     <button type="button" id="launch" class="launch">Launch</button>
   </div>
 </footer>
 
 <div class="home" id="home" hidden>
   <canvas id="home-sky" aria-hidden="true"></canvas>
+  <button type="button" class="home-prize" id="home-prize" hidden><canvas id="home-prize-ship" aria-hidden="true"></canvas><span><strong id="home-prize-t"></strong> <span id="home-prize-s"></span></span></button>
   <div class="home-in">
     <header class="home-top">
       <div><h2 id="home-title">Flyby</h2><p id="home-sub"></p></div>
-      <button type="button" class="icon" id="home-help" aria-label="How to fly">
+      <button type="button" class="icon" id="home-help" aria-label="How to play">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="solid" cx="12" cy="12" r="10.2"/><path class="cut" d="M9.2 9.5a2.9 2.9 0 1 1 4.3 2.5c-.9.6-1.5 1.1-1.5 2.1"/><path class="cut" d="M12 17.4v.2"/></svg>
       </button>
     </header>
@@ -73,57 +74,18 @@
       <p class="home-big" id="home-big"></p>
       <p class="home-dim" id="home-dim"></p>
       <ul class="home-got" id="home-got" hidden></ul>
-      <button type="button" class="launch" id="home-play">Fly today’s tour</button>
-      <div class="home-row">
-        <button type="button" id="home-hangar"><strong>Hangar</strong><span id="home-hangar-n"></span></button>
-        <button type="button" id="home-board"><strong>Board</strong><span id="home-board-n"></span></button>
-        <button type="button" id="home-log"><strong>Logbook</strong><span id="home-log-n"></span></button>
-      </div>
-      <button type="button" class="home-prize" id="home-prize" hidden><canvas id="home-prize-ship" aria-hidden="true"></canvas><span><strong id="home-prize-t"></strong><span id="home-prize-s"></span></span></button>
+      <button type="button" class="launch" id="home-play">Play</button>
     </div>
   </div>
+  <button type="button" class="pin" id="home-hangar"><strong>My rocket</strong><span id="home-hangar-n"></span></button>
+  <button type="button" class="pin" id="home-board"><strong>Ranking</strong><span id="home-board-n"></span></button>
+  <button type="button" class="pin" id="home-log"><strong>Space facts</strong><span id="home-log-n"></span></button>
 </div>
 
-<div class="title-card" id="title-card" aria-hidden="true">
-  <div class="voyage">
-    <div class="streaks"><i style="left:6%;animation-duration:1.3s;animation-delay:-0.2s"></i><i style="left:14%;animation-duration:0.9s;animation-delay:-0.7s"></i><i style="left:23%;animation-duration:1.6s;animation-delay:-0.1s"></i><i style="left:31%;animation-duration:1.1s;animation-delay:-0.9s"></i><i style="left:39%;animation-duration:0.8s;animation-delay:-0.4s"></i><i style="left:47%;animation-duration:1.5s;animation-delay:-1.2s"></i><i style="left:55%;animation-duration:1s;animation-delay:-0.3s"></i><i style="left:63%;animation-duration:1.7s;animation-delay:-0.8s"></i><i style="left:71%;animation-duration:0.9s;animation-delay:-0.05s"></i><i style="left:79%;animation-duration:1.3s;animation-delay:-0.6s"></i><i style="left:87%;animation-duration:1.1s;animation-delay:-1.1s"></i><i style="left:94%;animation-duration:1.6s;animation-delay:-0.5s"></i></div>
-    <svg class="world" viewBox="0 0 120 120"><circle class="gold" cx="60" cy="60" r="44"/><path class="shade" d="M22 46q38 14 78-4M17 68q44 16 86-6M28 88q34 10 62-4"/><ellipse class="ring" cx="60" cy="60" rx="58" ry="13" transform="rotate(-18 60 60)"/></svg>
-    <div class="blip"><i></i><i></i><svg viewBox="-17 -17 34 34"><path stroke-width="1.6" stroke-linecap="round" fill="none" d="M-15 9L-4 2M5-3l10-8M3 4l6 9"/><circle r="6.5" cx="0" cy="0"/><rect x="-3" y="4" width="7" height="5" rx="1" transform="rotate(-32 0 6)" stroke="none"/></svg><span>Voyager 1</span></div>
-    <svg class="rock r1" viewBox="0 0 34 30"><path d="M6 4l12-3 12 7 3 12-9 9-14-2-9-10z"/></svg>
-    <svg class="rock r2" viewBox="0 0 34 30"><path d="M6 4l12-3 12 7 3 12-9 9-14-2-9-10z"/></svg>
-    <svg class="rock r3" viewBox="0 0 34 30"><path d="M6 4l12-3 12 7 3 12-9 9-14-2-9-10z"/></svg>
-    <svg class="cruiser" viewBox="60 170 120 150"><g class="craft">
-      <g class="burn"><path class="gold" d="M112 264q2 26 8 40q6-14 8-40z"/><path class="paper" d="M116 264q1 13 4 21q3-8 4-21z"/></g>
-      <path class="spot" d="M109 240l-11 26l11-6zM131 240l11 26l-11-6z"/>
-      <path class="paper" d="M120 186q10 12 11 32v46h-22v-46q1-20 11-32z"/>
-      <path class="spot" d="M120 186q8 9 10.3 24h-20.600q2.3-15 10.3-24z"/>
-      <circle class="dark" cx="120" cy="230" r="5.6"/><circle class="paper" cx="118.4" cy="228.4" r="1.7"/>
-    </g></svg>
-    <p class="line one">Somewhere far ahead, Voyager 1 has gone quiet.</p>
-    <p class="line two">This is your Grand Tour: eight systems a day. Wake their beacons and follow the signal.</p>
-    <p class="skip">Tap to skip</p>
-  </div>
-  <svg class="stage" viewBox="0 0 240 300">
-    <g class="orbits"><circle cx="120" cy="232" r="120"/><circle cx="120" cy="232" r="186"/><circle cx="120" cy="232" r="262"/><circle cx="120" cy="232" r="350"/></g>
-    <path class="trail" d="M120 170V-460"/>
-    <rect class="dark" x="48" y="172" width="144" height="26" rx="6"/>
-    <g class="ship">
-      <g class="burn"><path class="gold" d="M112 264q2 26 8 40q6-14 8-40z"/><path class="paper" d="M116 264q1 13 4 21q3-8 4-21z"/></g>
-      <path class="spot" d="M109 240l-11 26l11-6zM131 240l11 26l-11-6z"/>
-      <path class="paper" d="M120 186q10 12 11 32v46h-22v-46q1-20 11-32z"/>
-      <path class="spot" d="M120 186q8 9 10.3 24h-20.600q2.3-15 10.3-24z"/>
-      <circle class="dark" cx="120" cy="230" r="5.6"/><circle class="paper" cx="118.4" cy="228.4" r="1.7"/>
-    </g>
-    <g class="box">
-      <rect class="paper" x="40" y="182" width="160" height="104" rx="12"/>
-      <path class="dark" d="M40 262h160v12a12 12 0 0 1-12 12H52a12 12 0 0 1-12-12z"/>
-      <text class="word" x="120" y="238" text-anchor="middle">Flyby</text>
-      <text class="small" x="120" y="279" text-anchor="middle">No batteries required</text>
-      <g transform="translate(199 199) rotate(12)"><path class="spot" d="M0 -20L4 -15L10 -17.3L11 -11L17.3 -10L15 -4L20 -0L15 4L17.3 10L11 11L10 17.3L4 15L0 20L-4 15L-10 17.3L-11 11L-17.3 10L-15 4L-20 0L-15 -4L-17.3 -10L-11 -11L-10 -17.3L-4 -15z"/><text class="seal" y="-1" text-anchor="middle">8</text><text class="seal wee" y="8" text-anchor="middle">a day</text></g>
-    </g>
-    <g class="lid"><rect class="paper" x="34" y="160" width="172" height="28" rx="9"/><rect class="spot" x="34" y="170" width="172" height="8"/></g>
-  </svg>
-  <p class="day" id="title-day"></p>
+<div class="opening" id="opening" hidden>
+  <canvas id="opening-film" aria-hidden="true"></canvas>
+  <p class="opening-say" id="opening-say"></p>
+  <p class="opening-skip">Tap to skip</p>
 </div>
 
 <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -150,7 +112,7 @@
   <div class="join" id="board-join" hidden>
     <p class="rank" id="board-rank" role="status"></p>
     <form id="board-form" novalidate>
-      <label for="board-name">Your name on the board</label>
+      <label for="board-name">Your name in the ranking</label>
       <div class="row">
         <input id="board-name" type="text" maxlength="16" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send">
         <button type="submit" class="btn primary" id="board-send">Join</button>
@@ -160,9 +122,9 @@
     <button type="button" class="text" id="board-rename" hidden>Change name</button>
   </div>
   <div class="actions">
-    <button type="button" class="btn" id="btn-hangar-result" hidden>Open the hangar</button>
-    <button type="button" class="btn" id="btn-board" hidden>Today’s board</button>
-    <button type="button" class="btn primary" id="btn-dock">Back to the station</button>
+    <button type="button" class="btn" id="btn-hangar-result" hidden>My rocket</button>
+    <button type="button" class="btn" id="btn-board" hidden>Ranking</button>
+    <button type="button" class="btn primary" id="btn-dock">Back home</button>
   </div>
   <p class="next" id="result-next"></p>
 </section>
@@ -171,16 +133,29 @@
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
-  <h2 id="stats-title">Logbook</h2>
+  <h2 id="stats-title">Space facts</h2>
+  <div id="fact-view" hidden>
+    <button type="button" class="text" id="fact-back">All space facts</button>
+    <div class="fact-pic" id="fact-pic"></div>
+    <h3 id="fact-title"></h3>
+    <p class="note" id="fact-text"></p>
+    <a class="text more" id="fact-more" target="_blank" rel="noopener">More on Wikipedia</a>
+    <p class="note new" id="fact-got"></p>
+    <div class="actions"><button type="button" class="btn primary" id="fact-use"></button></div>
+  </div>
+  <div id="stats-list">
+  <p class="note lede">Every space fact you find gives your rocket a new part.</p>
+  <h3 id="log-title"></h3>
+  <div class="tiles facts" id="log-cards"></div>
+  <p class="note" id="log-more"></p>
+  <h3>Your flying so far</h3>
   <dl class="figures" id="stats-figures"></dl>
   <p class="note" id="stats-today"></p>
-  <h3 id="log-title"></h3>
-  <div class="cards" id="log-cards"></div>
-  <p class="note" id="log-more"></p>
   <div class="actions" id="stats-actions" hidden>
-    <button type="button" class="btn" id="btn-hangar-log">Hangar</button>
-    <button type="button" class="btn" id="btn-board-log" hidden>Today’s board</button>
+    <button type="button" class="btn" id="btn-hangar-log">My rocket</button>
+    <button type="button" class="btn" id="btn-board-log" hidden>Ranking</button>
     <button type="button" class="btn primary" id="btn-install" hidden>Install the app</button>
+  </div>
   </div>
 </section>
 
@@ -188,27 +163,43 @@
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
-  <h2 id="hangar-title">Hangar</h2>
-  <canvas class="dock" id="hangar-dock" aria-hidden="true"></canvas>
-  <p class="note lede">Your rocket docks here after each tour. You earn everything below by flying, and none of it changes how the rocket flies.</p>
-  <h3>Body</h3>
-  <div class="tiles" id="hangar-bodies"></div>
-  <h3>Paint</h3>
-  <div class="tiles" id="hangar-paints"></div>
-  <h3>Weekly prizes</h3>
-  <p class="note">Finish a week in the top 10 on the board and that week's paint is yours.</p>
-  <div class="tiles" id="hangar-prizes"></div>
-  <h3>Boosters</h3>
-  <div class="tiles" id="hangar-boosts"></div>
-  <h3>Trail</h3>
-  <div class="tiles" id="hangar-trails"></div>
-  <h3>When a ring links</h3>
-  <div class="tiles" id="hangar-rings"></div>
-  <h3>Leaving a system</h3>
-  <div class="tiles" id="hangar-exits"></div>
+  <h2 id="hangar-title">My rocket</h2>
+  <div class="stage"><canvas id="hangar-dock" aria-hidden="true"></canvas><p id="hangar-now"></p></div>
+  <div class="tabs" id="hangar-tabs" role="group" aria-label="What to change">
+    <button type="button" data-tab="body" aria-pressed="true">Body</button>
+    <button type="button" data-tab="paint" aria-pressed="false">Paint</button>
+    <button type="button" data-tab="boost" aria-pressed="false">Boosters</button>
+    <button type="button" data-tab="trail" aria-pressed="false">Trail</button>
+    <button type="button" data-tab="fx" aria-pressed="false">Effects</button>
+  </div>
+  <p class="from" id="hangar-from"></p>
+  <div class="hpanes" id="hangar-panes">
+  <div class="hpane" data-pane="body">
+    <div class="tiles" id="hangar-bodies"></div>
+  </div>
+  <div class="hpane" data-pane="paint" hidden>
+    <div class="tiles" id="hangar-paints"></div>
+    <h3>Weekly prizes</h3>
+    <p class="note">Be in the top 10 on Sunday and that week’s paint is yours.</p>
+    <div class="tiles" id="hangar-prizes"></div>
+  </div>
+  <div class="hpane" data-pane="boost" hidden>
+    <div class="tiles" id="hangar-boosts"></div>
+  </div>
+  <div class="hpane" data-pane="trail" hidden>
+    <div class="tiles" id="hangar-trails"></div>
+  </div>
+  <div class="hpane" data-pane="fx" hidden>
+    <h3>When you fly through a ring</h3>
+    <div class="tiles" id="hangar-rings"></div>
+    <h3>When you finish a level</h3>
+    <div class="tiles" id="hangar-exits"></div>
+  </div>
+  <p class="note">You win new parts by finding space facts. They don’t change how the rocket flies.</p>
   <div class="support" id="support" hidden>
     <p class="note">The supporter set is two paint jobs, a pair of boosters and a trail, for anyone who would like to chip in.</p>
     <div class="actions"><a class="btn primary" id="support-link" target="_blank" rel="noopener">Get the supporter set</a></div>
+  </div>
   </div>
 </section>
 
@@ -216,7 +207,7 @@
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
-  <h2 id="board-title">The board</h2>
+  <h2 id="board-title">Ranking</h2>
   <p class="sub" id="board-sub"></p>
   <div class="seg" role="group" aria-label="Which board">
     <button type="button" id="seg-day" aria-pressed="true">Today</button>
@@ -233,65 +224,34 @@
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
-  <h2 id="help-title">Flight manual</h2>
-  <p class="note lede">Voyager 1 has gone quiet. Your Grand Tour is eight systems a day: wake their beacons and a message gets home.</p>
+  <h2 id="help-title">How to play</h2>
+  <p class="note lede">Fly your rocket through every ring. There are 8 new levels every day.</p>
   <div class="demos">
     <figure class="demo d1">
-      <svg viewBox="0 0 160 104" aria-hidden="true">
-        <circle class="l dots" cx="52" cy="72" r="12" opacity=".55"/>
-        <g class="loop">
-          <path class="g pull" pathLength="1" d="M52 72L30 92" stroke-width="2.4"/>
-          <g transform="translate(52 72)"><g class="ship"><g transform="rotate(48)"><path class="fa" d="M-3 3l-3.5 7 3.5-1.5zM3 3l3.5 7-3.5-1.5z"/><path class="ff" d="M0-9q3.2 4 3.4 9.5v8h-6.8v-8q.2-5.5 3.4-9.5z"/><path class="fa" d="M0-9q2.4 3 3 6.500h-6q.6-3.5 3-6.500z"/><circle class="fi" cy="1.5" r="1.7"/><path class="fb flame" d="M-2.2 8.500q.6 7 2.2 10q1.6-3 2.2-10z"/></g></g></g>
-          <g transform="translate(52 72)"><g class="finger"><circle class="ff" r="8" opacity=".3"/><circle class="l" r="8" stroke-width="1.6"/></g></g>
-        </g>
-      </svg>
-      <figcaption><strong>Pull back, let go</strong>The further you pull, the harder the burn.</figcaption>
+      <canvas data-demo="1" aria-hidden="true"></canvas>
+      <figcaption><strong>Aim, burn, launch</strong>Drag to turn the rocket. Slide for a harder burn. Press Launch.</figcaption>
     </figure>
     <figure class="demo d2">
-      <svg viewBox="0 0 160 104" aria-hidden="true">
-        <circle class="l" cx="96" cy="54" r="22" opacity=".16"/><circle class="l" cx="96" cy="54" r="32" opacity=".1"/><circle class="fb" cx="96" cy="54" r="13"/><path class="band" d="M86 51q10 4 20-1M87 59q9 3 17-1"/><circle class="l" cx="30" cy="92" r="5" opacity=".5" stroke-width="1.2"/><circle class="g" cx="105.5" cy="26.7" r="9" stroke-width="1.6"/><circle class="fb" cx="105.5" cy="26.7" r="1.2"/>
-        <g class="loop">
-          <path class="g trail" pathLength="1" d="M30 92C36 44 92 6 176 38" stroke-width="1.6"/>
-          <g class="lit"><circle class="g" cx="105.5" cy="26.7" r="9" stroke-width="3"/><circle class="fb" cx="105.5" cy="26.7" r="3"/><circle class="g ripple" cx="105.5" cy="26.7" r="9" stroke-width="1.2"/></g>
-          <g class="ship"><path class="fa" d="M-3 3l-3.5 7 3.5-1.5zM3 3l3.5 7-3.5-1.5z"/><path class="ff" d="M0-9q3.2 4 3.4 9.5v8h-6.8v-8q.2-5.5 3.4-9.5z"/><path class="fa" d="M0-9q2.4 3 3 6.500h-6q.6-3.5 3-6.500z"/><circle class="fi" cy="1.5" r="1.7"/></g>
-        </g>
-      </svg>
-      <figcaption><strong>Thread every ring</strong>One flight has to wake them all.</figcaption>
+      <canvas data-demo="2" aria-hidden="true"></canvas>
+      <figcaption><strong>Fly through every ring</strong>Planets bend your path. Use them.</figcaption>
     </figure>
     <figure class="demo d3">
-      <svg viewBox="0 0 160 104" aria-hidden="true">
-        <circle class="l" cx="84" cy="62" r="21" opacity=".16"/><circle class="l" cx="84" cy="62" r="31" opacity=".1"/><circle class="fb" cx="84" cy="62" r="12"/><path class="band" d="M75 59q9 4 18-1M76 67q8 3 15-1"/><circle class="l" cx="30" cy="92" r="5" opacity=".5" stroke-width="1.2"/><circle class="g" cx="126" cy="40" r="9" stroke-width="1.6"/><circle class="fb" cx="126" cy="40" r="1.2"/>
-        <g class="loop">
-          <path class="l dots first" d="M30 92C33.6 76.9 39.8 63.3 51.2 51.5"/>
-          <path class="l flown" pathLength="1" d="M30 92C40 50 70 20 176 6" stroke-width="1.400"/>
-          <path class="l missed" d="M30 92C40 50 70 20 176 6" stroke-width="1.400"/>
-          <path class="l dots longer" d="M30 92C50 48 84 30 126 40"/>
-          <g class="ship"><path class="fa" d="M-3 3l-3.5 7 3.5-1.5zM3 3l3.5 7-3.5-1.5z"/><path class="ff" d="M0-9q3.2 4 3.4 9.5v8h-6.8v-8q.2-5.5 3.4-9.5z"/><path class="fa" d="M0-9q2.4 3 3 6.500h-6q.6-3.5 3-6.500z"/><circle class="fi" cy="1.5" r="1.7"/></g>
-        </g>
-      </svg>
-      <figcaption><strong>A miss stays on the chart</strong>And the dotted forecast gets longer.</figcaption>
+      <canvas data-demo="3" aria-hidden="true"></canvas>
+      <figcaption><strong>A miss stays on screen</strong>And the dotted line gets longer, so you see more of the path.</figcaption>
     </figure>
     <figure class="demo d4">
-      <svg viewBox="0 0 160 104" aria-hidden="true">
-        <path class="l" d="M28 76H132" stroke-width="5" opacity=".3"/>
-        <g class="loop">
-          <path class="l x0" d="M-4-4l8 8M4-4l-8 8" transform="translate(50 36)" stroke-width="2.6"/><path class="l x1" d="M-4-4l8 8M4-4l-8 8" transform="translate(80 36)" stroke-width="2.6"/><path class="l x2" d="M-4-4l8 8M4-4l-8 8" transform="translate(110 36)" stroke-width="2.6"/>
-          <path class="l fill" pathLength="1" d="M28 76H132" stroke-width="5"/>
-          <g transform="translate(104 76)"><rect class="fb mark" x="-2.5" y="-13" width="5" height="26" rx="2.5"/></g>
-          <g class="knob"><rect class="ff" x="-5" y="-9" width="10" height="18" rx="3.5"/><rect class="fi" x="-5" y="6" width="10" height="3" rx="1.5" opacity=".35"/></g>
-        </g>
-      </svg>
-      <figcaption><strong>Three misses, one hint</strong>A mark on the burn line shows a burn that works.</figcaption>
+      <canvas data-demo="4" aria-hidden="true"></canvas>
+      <figcaption><strong>Three misses, one hint</strong>A mark on the slider shows a burn that works.</figcaption>
     </figure>
   </div>
   <ul class="rules">
-    <li>After the burn there is no engine. Worlds pull the probe and bend its path, and closer means a sharper bend.</li>
-    <li>32 launches for all eight systems. A launch costs one.</li>
-    <li>Touch a world and the probe is gone.</li>
-    <li>From system 4: black holes, pulsars, warp gates, dust and solar wind.</li>
-    <li>Tap the rocket by your launch count to repaint it.</li>
+    <li>The boosters only fire at launch. After that the rocket has no engine. Planets pull on it and bend its path. The closer it passes, the sharper the turn. Real spacecraft steer this way.</li>
+    <li>You get 32 tries a day for all 8 levels.</li>
+    <li>Hit a planet and that try is over.</li>
+    <li>From level 4 you meet black holes, pulsars, warp gates, dust and solar wind.</li>
+    <li>Tap the small rocket at the bottom to change how yours looks.</li>
   </ul>
-  <p class="note" id="help-board" hidden>Finish a run and you can put it on the day's board under any name you like. Only that name, your launches and a random number that stands for this phone are sent.</p>
+  <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking under any name you like. Only that name, your tries and a random number that stands for this phone are sent.</p>
   <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
   <p class="note" id="help-ios" hidden>To keep Flyby on your home screen: tap Share, then Add to Home Screen.</p>
   <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Flyby rocket set. Hours of quiet fun. Made by DunneWorks.</p>
