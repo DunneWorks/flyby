@@ -206,3 +206,13 @@ body[data-coach] .home .launch { opacity: 1; animation: none; }
 .lib-keys .launch, .lib-keys .btn { width: 200px; }
 .lib-keys .pin { position: static; }
 .lib-keys .tabs { margin: 0; width: 260px; }
+
+/* German words are long: let the tight spots break them with a hyphen, as a German book would. */
+html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto; hyphens: auto; }
+
+/* The language key beside the help key on the home screen: it shows the language you can switch to. */
+.home-keys { display: flex; align-items: center; gap: 4px; }
+.lang { all: unset; box-sizing: border-box; cursor: pointer; min-width: 44px; height: 44px; display: grid; place-items: center; font: 600 15px/1 var(--text); letter-spacing: 0.04em; color: var(--fg); }
+.lang[hidden] { display: none; }
+.lang:active { transform: scale(0.9); }
+.lang:focus-visible { outline: 2px solid var(--b); outline-offset: -4px; border-radius: 22px; }

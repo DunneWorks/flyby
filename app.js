@@ -220,13 +220,14 @@
     paintBackdrop();
   }
 
-  var NAMES = { hole: 'a black hole', gates: 'warp gates', pulsar: 'a pulsar', dust: 'a dust cloud', wind: 'a solar wind' };
+  var NAMES = { hole: 'a black hole', gates: 'warp gates', pulsar: 'a pulsar', dust: 'a dust cloud', wind: 'a solar wind', giant: 'a gas giant' };
   var INTRO = {
     hole: 'Black hole. It pulls hard.',
     gates: 'Warp gates. In one, out the other.',
     pulsar: 'Pulsar. It pushes you away.',
     dust: 'Dust. It slows you down.',
-    wind: 'Solar wind. It blows you along the streaks.'
+    wind: 'Solar wind. It blows you along the streaks.',
+    giant: 'Gas giant. You crash in its rings.'
   };
   // What is new on this chart, in a line.
   function introText() {
@@ -336,7 +337,7 @@
   }
 
   function shotFrom(vx, vy, sim) {
-    return { vx: vx, vy: vy, got: sim.got, end: sim.end, endStep: sim.endStep, path: sim.path, crashBody: sim.crashBody, warps: sim.warps };
+    return { vx: vx, vy: vy, got: sim.got, end: sim.end, endStep: sim.endStep, path: sim.path, crashBody: sim.crashBody, ring: sim.ring, warps: sim.warps };
   }
   function probesText(n) { return n === 1 ? '1 try' : n + ' tries'; }
   function speedOf(v) { return Math.sqrt(v.vx * v.vx + v.vy * v.vy); }
@@ -561,14 +562,22 @@
       for (i = 0; i < level.bodies.length; i++) { b = level.bodies[i]; if (b.hole || b.pulsar) drawBody(g, b, e, now); }
       return;
     }
-    for (i = 0; i < level.bodies.length; i++) { b = level.bodies[i]; if (!b.hole && !b.pulsar) worlds.push(b); }
+    // A gas giant is drawn flat here: this painter's rings do not lie where the giant's do, and you crash in those.
+    for (i = 0; i < level.bodies.length; i++) { b = level.bodies[i]; if (!b.hole && !b.pulsar && !b.giant) worlds.push(b); }
     var lit = PLANETS && PLANETS.ok && worlds.length <= PLANETS.max && PLANETS.paint(g, worlds, e, now / 1000, px);
     for (i = 0; i < level.bodies.length; i++) {
       b = level.bodies[i];
-      if (b.hole || b.pulsar || !lit) drawBody(g, b, e, now);
+      if (b.hole || b.pulsar || b.giant || !lit) drawBody(g, b, e, now);
     }
   }
 
+  // One half of a gas giant's rings, exactly where the probe crashes in them: the far half goes under the world, the near half over it.
+  function ringHalf(g, b, e, near) {
+    g.save(); g.rotate(Math.atan2(b.ty, b.tx)); g.scale(1, b.tk);
+    g.beginPath(); g.arc(0, 0, b.r * C.RING_OUT, near ? 0 : Math.PI, near ? Math.PI : Math.PI * 2); g.arc(0, 0, b.r * C.RING_IN, near ? Math.PI : Math.PI * 2, near ? 0 : Math.PI, true); g.closePath();
+    g.fillStyle = rgba(e.fg, 0.82); g.fill();
+    g.restore();
+  }
   function drawBody(g, b, e, now) {
     if (b.hole) { drawHole(g, b, e, now); return; }
     if (b.pulsar) { drawPulsar(g, b, e, now); return; }
@@ -576,7 +585,8 @@
     var r = b.r;
     g.save();
     g.translate(b.x, b.y);
-    if (b.kind === 1) {                      // ringed: the far half of the ring first
+    if (b.giant) ringHalf(g, b, e, false);
+    else if (b.kind === 1) {                 // ringed: the far half of the ring first
       g.strokeStyle = e.fg; g.lineWidth = Math.max(1.6, r * 0.13);
       g.beginPath(); g.ellipse(0, 0, r * 1.75, r * 0.5, -0.4, Math.PI, Math.PI * 2); g.stroke();
     }
@@ -601,7 +611,8 @@
       g.strokeStyle = e.fg; g.lineWidth = 1.3;
       g.beginPath(); g.arc(0, 0, r - 0.65, 0, Math.PI * 2); g.stroke();
     }
-    if (b.kind === 1) {
+    if (b.giant) ringHalf(g, b, e, true);
+    else if (b.kind === 1) {
       g.strokeStyle = e.fg; g.lineWidth = Math.max(1.6, r * 0.13);
       g.beginPath(); g.ellipse(0, 0, r * 1.75, r * 0.5, -0.4, 0, Math.PI); g.stroke();
     }
@@ -616,7 +627,7 @@
     var worlds = [], wi, wb;
     for (wi = 0; wi < level.bodies.length; wi++) {
       wb = level.bodies[wi];
-      if (!wb.hole && !wb.pulsar) worlds.push({ x: v.ox + wb.x * v.s, y: v.oy + wb.y * v.s, r: wb.r * v.s, kind: wb.kind, tint: wb.tint });
+      if (!wb.hole && !wb.pulsar) worlds.push({ x: v.ox + wb.x * v.s, y: v.oy + wb.y * v.s, r: wb.r * v.s, kind: wb.kind, tint: wb.tint, giant: wb.giant, tx: wb.tx, ty: wb.ty, tk: wb.tk });
     }
     var real = !!(SPACE && SPACE.ok && worlds.length <= SPACE.max && SPACE.paint(g, v.w, v.h, g.canvas.width / v.w, worlds, C.hashString('sky' + level.seed), rgb01(e.bg).map(function (x) { return x * 0.74; })));
     if (real) skyWash(g, e, level.seed);
@@ -865,6 +876,13 @@
           var fade = (1 - f / (n + 40)) * Math.min(1, (f - 12) / 9, (n - f) / 9 + 0.35);
           g.fillStyle = rgba(e.fg, 0.35 + 0.6 * fade);
           g.beginPath(); g.arc(fx, fy, 1.6 * k, 0, Math.PI * 2); g.fill();
+        }
+        // Where the dotted line runs into a gas giant's rings, a small warm mark, so the crash is no surprise.
+        if (p.end === 'crash' && p.ring && p.endStep <= n) {
+          var wx = p.path[p.endStep * 2], wy = p.path[p.endStep * 2 + 1], beat = now ? 0.5 + 0.5 * Math.sin(now / 260) : 0.5;
+          g.strokeStyle = rgba(e.a, 0.55 + 0.4 * beat); g.lineWidth = 2 * k;
+          g.beginPath(); g.arc(wx, wy, (5.5 + 2.5 * beat) * k, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = rgba(e.a, 0.95); g.beginPath(); g.arc(wx, wy, 2.4 * k, 0, Math.PI * 2); g.fill();
         }
       }
       if (!sl || !sl.armed) {               // while the band is pulled, the band is the arrow
@@ -1281,7 +1299,7 @@
     shadow: 5, shield: 8, solar: 9, farside: 14, mirror: 15, moondust: 18, neptune: 20, jupiter: 23, eclipse: 25, tail: 29, mercury: 30, deep: 31, polar: 33, halley: 35,
     darts: 2, heavy: 13, tanks: 11, crumbs: 28, comet: 12, morse: 7, beads: 10, burst: 17, confetti: 26, stardust: 16, hoops: 21, needle: 24, capsule: 3 };
   // One fact a day, for finishing all 8. On a themed day it is a fact about that day's thing while there is one left; otherwise the next of the others.
-  var FACT_FEATURE = { 4: 'hole', 5: 'hole', 25: 'hole', 6: 'pulsar', 7: 'pulsar', 27: 'pulsar', 26: 'gates', 28: 'dust', 9: 'wind', 29: 'wind' };
+  var FACT_FEATURE = { 4: 'hole', 5: 'hole', 25: 'hole', 6: 'pulsar', 7: 'pulsar', 27: 'pulsar', 26: 'gates', 28: 'dust', 9: 'wind', 29: 'wind', 21: 'giant', 22: 'giant', 23: 'giant' };
   var KIND_WORD = { paint: 'paint', boost: 'boosters', trail: 'trail', ring: 'ring effect', exit: 'finish effect', body: 'body' };
   var PART_OF = [];
   function hasFact(n) { return !!(store.stories && store.stories[n]); }
@@ -1324,7 +1342,7 @@
   // What to do to find a fact you don't have yet, and how near it is (0 is nearest).
   var DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function themeLine() { var th = C.themeOf(game.key); return th ? 'Today is a ' + FEATURE_LEVEL[th] + ' day.' : 'Today mixes everything.'; }
-  var FEATURE_LEVEL = { hole: 'black hole', pulsar: 'pulsar', gates: 'warp gate', dust: 'dust cloud', wind: 'solar wind' };
+  var FEATURE_LEVEL = { hole: 'black hole', pulsar: 'pulsar', gates: 'warp gate', dust: 'dust cloud', wind: 'solar wind', giant: 'gas giant' };
   function factAway(n) {
     var f = FACT_FEATURE[n], i, k = 0;
     if (f) return nextFeatureFact(f) === n ? (C.themeOf(game.key) === f ? 0 : 2) : 3;
@@ -2069,7 +2087,7 @@
       if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) showResult(); }, reduceMotion ? 300 : 2300);
     } else {
       var what = sim.end === 'lost' ? 'Drifted off' : (sim.end === 'fuel' ? 'Out of fuel'
-        : (game.level.bodies[sim.crashBody].hole ? 'Into the black hole' : 'Crashed'));
+        : (game.level.bodies[sim.crashBody].hole ? 'Into the black hole' : (sim.ring ? 'Crashed in the giant\u2019s rings' : 'Crashed')));
       if (game.shots.length === HINT_AFTER) syncPower();
       if (sim.end === 'crash') {
         if (!reduceMotion) {
@@ -3047,13 +3065,24 @@
       var pw = el.offsetWidth, ph = el.offsetHeight;
       var L = Math.round(Math.max(10, Math.min(G.w - pw - 10, x - pw * ax)));
       var T = Math.round(Math.max(top, Math.min(low - ph, y - (at === 'top' ? 0 : ph))));
-      el.style.transform = 'translate(' + L + 'px,' + T + 'px)';
-      homePins.push({ x: L + pw / 2, y: at === 'top' ? T : T + ph, to: to });
+      var pin = { el: el, L: L, T: T, w: pw, h: ph, at: at, to: to };
+      set.push(pin); return pin;
     }
+    var set = [];
     homePins = [];
-    put('home-hangar', G.cx - 60 * S, G.cy + 116 * S, 0.5, 'rocket', 'top');   // under the station, clear of the panels and the planet
+    var A = put('home-hangar', G.cx - 60 * S, G.cy + 116 * S, 0.5, 'rocket', 'top');   // under the station, clear of the panels and the planet
     put('home-board', G.cx - 150 * S, G.cy - 92 * S, 0, 'ring');
-    put('home-log', G.planet.x - 6 * S, G.planet.y + G.planet.r * 1.25 + 8, 0.5, 'planet', 'top');
+    var B = put('home-log', G.planet.x - 6 * S, G.planet.y + G.planet.r * 1.25 + 8, 0.5, 'planet', 'top');
+    // Two labels must never lie on each other, however long their words are (German runs longer than English).
+    // The planet's label goes lower if there is room; otherwise the rocket's label moves up, clear of it.
+    if (A && B && A.L < B.L + B.w + 8 && B.L < A.L + A.w + 8 && A.T < B.T + B.h + 8 && B.T < A.T + A.h + 8) {
+      B.T = Math.min(low - B.h, Math.max(B.T, A.T + A.h + 8));
+      if (B.T < A.T + A.h + 8) A.T = Math.max(top, B.T - A.h - 8);
+    }
+    set.forEach(function (p) {
+      p.el.style.transform = 'translate(' + p.L + 'px,' + p.T + 'px)';
+      homePins.push({ x: p.L + p.w / 2, y: p.at === 'top' ? p.T : p.T + p.h, to: p.to });
+    });
   }
   function easeInOut(m) { return m < 0.5 ? 4 * m * m * m : 1 - Math.pow(-2 * m + 2, 3) / 2; }
   function drawHome(now) {

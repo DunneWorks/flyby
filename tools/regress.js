@@ -1,0 +1,107 @@
+/* Layout and wording checks for the test copy (node tools/play-server.cjs).
+ *
+ * Why: German words are longer than English ones and phones come in many sizes, so a
+ * screen that looks right on one phone in English can break on another in German.
+ * These checks look at the screen that is open right now and list what is wrong.
+ *
+ * Use, in the browser console of the test copy:
+ *   await import('/tools/regress.js'); __regress.audit()   // problems on this screen, [] when clean
+ *   __regress.errors                                        // script errors since it was loaded
+ * It only reads the page. It never plays, saves or sends anything.
+ */
+(function () {
+  if (window.__regress) return;
+  var errors = [];
+  window.addEventListener('error', function (e) { errors.push(String(e.message) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.addEventListener('unhandledrejection', function (e) { errors.push('promise: ' + String(e.reason)); });
+  function shown(el) {
+    if (!el.getClientRects().length) return false;
+    var s = getComputedStyle(el);
+    return s.visibility !== 'hidden' && +s.opacity > 0.05;
+  }
+  function name(el) { return (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ')[0] : '')) + ' "' + (el.textContent || '').trim().slice(0, 28) + '"'; }
+  function hit(a, b, gap) { return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap; }
+  function audit() {
+    var out = [], W = window.innerWidth, H = window.innerHeight;
+    // the top open layer: a sheet if one is open, else home if shown, else the level
+    var sheet = document.querySelector('.sheet:not([hidden])'), home = document.getElementById('home');
+    var root = sheet || (home && !home.hidden ? home : document.body);
+    var all = root.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (!shown(el) || el.tagName === 'CANVAS' || el.closest('svg')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 3 || r.height < 3 || el.closest('.vh')) continue;   // .vh is text for screen readers only
+      var own = false;
+      for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) own = true;
+      if (own && (r.right > W + 1 || r.left < -1)) out.push('off the side: ' + name(el) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+      if (own && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible') out.push('text cut off: ' + name(el));
+      if (/^(BUTTON|A)$/.test(el.tagName) && el.matches('.btn, .pin, .launch, [role=tab], .seg button')) {
+        var lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2;
+        var rg = document.createRange(); rg.selectNodeContents(el);
+        var rows = {}, rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) if (rs[k].width > 1) rows[Math.round(rs[k].top / (lh * 0.6))] = 1;
+        if (Object.keys(rows).length > 1 && !el.querySelector('br, strong, small')) out.push('button text on two lines: ' + name(el));
+        if (!sheet && (r.bottom > H + 1)) out.push('button below the screen: ' + name(el));
+      }
+    }
+    // home: labels apart from each other and from the words below
+    if (root === home) {
+      var pins = [].slice.call(home.querySelectorAll('.pin')).filter(shown), big = document.getElementById('home-big'), sub = document.getElementById('home-sub');
+      for (var a = 0; a < pins.length; a++) {
+        var ra = pins[a].getBoundingClientRect();
+        for (var b = a + 1; b < pins.length; b++) if (hit(ra, pins[b].getBoundingClientRect(), 2)) out.push('labels overlap: ' + name(pins[a]) + ' and ' + name(pins[b]));
+        if (big && hit(ra, big.getBoundingClientRect(), 0)) out.push('label on the headline: ' + name(pins[a]));
+        if (sub && hit(ra, sub.getBoundingClientRect(), 0)) out.push('label on the date line: ' + name(pins[a]));
+      }
+    }
+    return out.filter(function (x, n, l) { return l.indexOf(x) === n; });
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function $(id) { return document.getElementById(id); }
+  async function shut() { [].forEach.call(document.querySelectorAll('.sheet:not([hidden]) [data-close]'), function (b) { b.click(); }); await sleep(1500); }   // the view flies back for 0.7 s and takes no taps meanwhile
+  function note(rep, key) { var a = audit(); if (a.length) rep[key] = a; }
+  // Opens every page that hangs off the home screen and checks each one. Start on the home screen.
+  async function walkHome() {
+    var rep = {}, i, tabs;
+    note(rep, 'home');
+    $('home-hangar').click(); await sleep(2700);
+    if ($('sheet-hangar').hidden) rep.hangar = ['My rocket did not open'];
+    tabs = document.querySelectorAll('#hangar-tabs button');
+    for (i = 0; i < tabs.length; i++) { tabs[i].click(); await sleep(350); note(rep, 'my rocket, tab ' + (i + 1)); }
+    await shut();
+    $('home-log').click(); await sleep(2300);
+    if ($('sheet-stats').hidden) rep.facts = ['Space facts did not open'];
+    note(rep, 'space facts');
+    var got = document.querySelector('#log-cards .tile:not(.locked)');
+    if (got) { got.click(); await sleep(500); note(rep, 'one fact'); }
+    await shut();
+    $('home-help').click(); await sleep(800);
+    if ($('sheet-help').hidden) rep.help = ['How to play did not open'];
+    note(rep, 'how to play');
+    await shut();
+    return finish(rep);
+  }
+  // Checks the result page of a finished day. Start on the home screen of a day that is done.
+  async function walkResult() {
+    var rep = {};
+    $('home-play').click(); await sleep(1500);
+    if ($('sheet-result').hidden) rep.result = ['the result did not open'];
+    note(rep, 'result');
+    await shut();
+    return finish(rep);
+  }
+  // Checks the level screen at levels 1, 4 and 8. Start inside a level, in the test copy.
+  async function walkLevels() {
+    var rep = {}, F = window.__flyby, n, list = [1, 4, 8];
+    for (n = 0; n < list.length; n++) { F.goTo(list[n]); await sleep(1300); note(rep, 'level ' + list[n]); }
+    return finish(rep);
+  }
+  function finish(rep) {
+    if (errors.length) rep.errors = errors.slice();
+    var miss = window.FlybyLang && window.FlybyLang.missed ? window.FlybyLang.missed() : [];
+    if (miss.length) rep['left in English'] = miss;
+    return rep;
+  }
+  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels };
+})();

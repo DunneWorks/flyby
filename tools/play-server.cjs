@@ -16,7 +16,9 @@ http.createServer(function (req, res) {
   if (p === '/app.js') {
     // a test run must never post to the live ranking, so the test copy has no ranking address
     const s = body.toString('utf8').replace(/var BOARD_URL = '[^']*';/, "var BOARD_URL = '';"), at = s.lastIndexOf('})();');
-    body = Buffer.from(s.slice(0, at) + '  window.__flyby = { game: game, store: store, launch: launch, C: C,\n' +
+    body = Buffer.from(s.slice(0, at) + '  window.__flyby = { game: game, store: store, launch: launch, C: C, view: view,\n' +
+      // goTo(n) opens level n of the day straight away, without playing the ones before it
+      '    goTo: function (n) { game.rec.stage = n - 1; store.cache = null; nextSystem(); },\n' +
       // leaveAt(ms) stops the home picture and draws the rocket leaving the station as it is ms after Play was pressed
       '    leaveAt: function (ms) { cancelAnimationFrame(homeRaf); homeRaf = 1e9; homeLeave = { t0: 0 }; drawHome(ms); } };\n' + s.slice(at));
   }

@@ -169,6 +169,8 @@
     else if (b.kind === 2) look = [1, 0, 5][t];
     else if (b.kind === 3) look = t === 1 ? 4 : 3;
     else look = [2, 3, 5][t];
+    // A gas giant brings its own rings (core.js): the way they run and how flat they look are part of the level, because the probe crashes in them.
+    if (b.giant) return { look: look, seed: 1 + seed * 9, tilt: Math.atan2(-b.ty, b.tx), ring: true, inc: Math.asin(b.tk) };   // the painter counts the tilt the other way round from the chart, whose y runs down
     return { look: look, seed: 1 + seed * 9, tilt: (seed - 0.5) * 0.9, ring: b.kind === 1, inc: 0.26 + frac(seed * 7.3) * 0.2 };
   }
 

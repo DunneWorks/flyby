@@ -20,12 +20,13 @@
   var PULSAR_R = 8;                // a pulsar: it pushes instead of pulling
   var DUST_K = 1 - 0.7 * DT;       // speed kept per step inside a dust cloud
   var WIND_A = 85;                 // a solar wind's push, units per second squared
+  var RING_IN = 1.24, RING_OUT = 2.275;   // a gas giant's rings, in the giant's own radii: a band the probe crashes in
   var PROBE_R = 3;
   var VMIN = 40, VMAX = 95;        // launch speed range: the band where flights bend usefully
   var PAD_Y = 545;
   var STAGES = 8;                  // systems in a daily run
   var PROBES = 32;                 // probes for the whole run: four a system
-  var GEN = 9;                     // bump when generation changes, so saved systems are rebuilt
+  var GEN = 10;                    // bump when generation changes, so saved systems are rebuilt
 
   // One degree of rotation, as literals (see the note at the top).
   var COS1 = 0.9998476951563913, SIN1 = 0.01745240643728351;
@@ -51,7 +52,25 @@
    * end: 'win' (every beacon in one flight), 'crash', 'lost', 'fuel'.
    * warps lists the steps at which the probe jumped through a warp gate.
    * A pulsar is a body with negative mu, so it repels. Zones are discs that
-   * act on a probe inside them: dust slows it, wind pushes it one way. */
+   * act on a probe inside them: dust slows it, wind pushes it one way.
+   * A gas giant is a body with rings the probe crashes in: ring is then true. */
+  // Where a point sits in a giant's rings, squared and in the giant's radii.
+  // The rings are a circle seen at an angle, so on the chart they are an oval:
+  // (tx, ty) is the way its long side runs and tk how flat it is. No
+  // trigonometry, so every device gets the same answer.
+  function ringRho2(b, x, y) {
+    var dx = x - b.x, dy = y - b.y, u = dx * b.tx + dy * b.ty, v = (dy * b.tx - dx * b.ty) / b.tk;
+    return (u * u + v * v) / (b.r * b.r);
+  }
+  // Is a disc of radius m at (x, y) wholly clear of a giant's rings? Checked at
+  // its middle and at eight points round its edge.
+  var ROUND = [1, 0, 0.7071, 0.7071, 0, 1, -0.7071, 0.7071, -1, 0, -0.7071, -0.7071, 0, -1, 0.7071, -0.7071];
+  function clearOfRings(b, x, y, m) {
+    var lo = RING_IN * RING_IN, hi = RING_OUT * RING_OUT, q = ringRho2(b, x, y), i;
+    if (q > lo && q < hi) return false;
+    for (i = 0; i < 16; i += 2) { q = ringRho2(b, x + ROUND[i] * m, y + ROUND[i + 1] * m); if (q > lo && q < hi) return false; }
+    return true;
+  }
   function simulate(level, vx, vy, record, limit) {
     var bodies = level.bodies, beacons = level.beacons || [], gates = level.gates, zones = level.zones;
     var nb = bodies.length, nq = beacons.length, nz = zones ? zones.length : 0;
@@ -61,7 +80,8 @@
     for (j = 0; j < nq; j++) hits.push(-1);
     if (path) { path[0] = x; path[1] = y; }
     var steps = limit && limit < MAX_STEPS ? limit : MAX_STEPS;
-    var end = 'fuel', endStep = steps, crashBody = -1;
+    var end = 'fuel', endStep = steps, crashBody = -1, ring = false;
+    var rIn2 = RING_IN * RING_IN, rOut2 = RING_OUT * RING_OUT;
     var br = level.beaconR || BEACON_R, br2 = br * br, gr2 = GATE_R * GATE_R;
     var inGate = false;
 
@@ -73,6 +93,7 @@
         var d2 = dx * dx + dy * dy;
         var d = Math.sqrt(d2);
         if (d < b.r + PROBE_R) { hit = j; break; }
+        if (b.giant) { var rr = ringRho2(b, x, y); if (rr > rIn2 && rr < rOut2) { hit = j; ring = true; break; } }
         var k = b.mu / (d2 * d);
         ax += dx * k; ay += dy * k;
       }
@@ -117,7 +138,7 @@
         end = 'lost'; endStep = i; break;
       }
     }
-    return { path: path, hits: hits, got: got, end: end, endStep: endStep, crashBody: crashBody, warps: warps };
+    return { path: path, hits: hits, got: got, end: end, endStep: endStep, crashBody: crashBody, ring: ring, warps: warps };
   }
 
   function clampSpeed(vx, vy) {
@@ -138,10 +159,10 @@
    * the main dial of the day's climb: each system shows less than the one
    * before. features lists the phenomena in the system, and the solution has
    * to make use of each. */
-  var FEATURES = ['hole', 'gates', 'pulsar', 'dust', 'wind'];
+  var FEATURES = ['hole', 'gates', 'pulsar', 'dust', 'wind', 'giant'];
 
   // Each day has a theme: one phenomenon that the day is about. A week, Monday
-  // to Sunday, is a fresh shuffle of the five phenomena and two mixed days, so
+  // to Sunday, is a fresh shuffle of the six phenomena and one mixed day, so
   // no two weeks run in the same order and no weekday belongs to one thing.
   function dayIndex(day) {             // days since 1 January 1970, which was a Thursday
     var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(day || '');
@@ -149,7 +170,7 @@
   }
   function weekOrder(w) {
     var rng = mulberry32(hashString('week' + GEN + ':' + w));
-    var f = FEATURES.concat([null, null]), i, j, t;
+    var f = FEATURES.concat([null]), i, j, t;
     for (i = f.length - 1; i > 0; i--) { j = Math.floor(rng() * (i + 1)); t = f[i]; f[i] = f[j]; f[j] = t; }
     return f;
   }
@@ -165,8 +186,7 @@
   // A themed day: levels 4 to 6 have the theme alone and the last two pair it
   // with a guest, a different one each. On about half of those days a visitor
   // takes level 5 or 6, another phenomenon on its own, so a day is never just
-  // five of the same. A mixed day has all five between levels 4 and 7, and the
-  // last level pairs two of them again.
+  // five of the same. A mixed day has all six between levels 4 and 8.
   function planDay(day) {
     var rng = mulberry32(hashString('plan' + GEN + ':' + day));
     var f = FEATURES.slice(), i, j, t, theme = themeOf(day);
@@ -177,8 +197,7 @@
       if (v < 0.5) plan[v < 0.25 ? 5 : 6] = [f[2]];
       return plan;
     }
-    var a = Math.floor(rng() * 5), b = (a + 1 + Math.floor(rng() * 4)) % 5;
-    return { 4: [f[0]], 5: [f[1]], 6: [f[2]], 7: [f[3], f[4]], 8: [f[a], f[b]] };
+    return { 4: [f[0]], 5: [f[1]], 6: [f[2]], 7: [f[3], f[4]], 8: [f[5], f[Math.floor(rng() * 5)]] };
   }
 
   function tierForStage(n, day) {
@@ -202,9 +221,22 @@
     return Math.sqrt(dx * dx + dy * dy) >= min;
   }
 
-  function placeBodies(rng, pad, tier, hole, pulsar) {
+  // How much room a body takes on the chart: a gas giant's rings count.
+  function reach(b) { return b.giant ? b.r * RING_OUT : b.r; }
+
+  function placeBodies(rng, pad, tier, hole, pulsar, giant) {
     var n = tier.minBodies + Math.floor(rng() * (tier.maxBodies - tier.minBodies + 1));
     var bodies = [], tries, j, ok;
+    if (giant) {
+      // A gas giant: wider than any other world, a pull to match, and rings
+      // the probe crashes in. It takes up the room of a world or two.
+      var gr = 33 + rng() * 5, gx = 95 + rng() * 170, gy = 170 + rng() * 190;
+      var gtx = 0.72 + rng() * 0.28, gty = Math.sqrt(1 - gtx * gtx) * (rng() < 0.5 ? -1 : 1);
+      var gk = 0.3 + rng() * 0.12, gmu = 1500 * gr * gr * (1.25 + 0.35 * rng());
+      if (!far(gx, gy, pad, gr * RING_OUT + 80)) return null;
+      bodies.push({ x: gx, y: gy, r: gr, mu: gmu, kind: 1, tint: Math.floor(rng() * 3), giant: true, tx: gtx, ty: gty, tk: gk });
+      n = hole || pulsar ? 1 : (n > 1 ? 2 : n + 1);
+    }
     for (tries = 0; bodies.length < n && tries < 200; tries++) {
       var r = 13 + rng() * 17;
       var x = 45 + rng() * 270;
@@ -213,8 +245,8 @@
       var kind = Math.floor(rng() * 4);
       var tint = Math.floor(rng() * 3);
       ok = far(x, y, pad, r + 125);
-      for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], r + bodies[j].r + 72);
-      if (ok) bodies.push({ x: x, y: y, r: r, mu: mu, kind: kind, tint: tint });
+      for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], r + reach(bodies[j]) + (bodies[j].giant ? 34 : 72));
+      if (ok) bodies.push({ x: x, y: y, r: r, mu: mu, kind: kind === 1 ? 2 : kind, tint: tint });   // only a gas giant has rings, so rings always mean the same thing
     }
     if (bodies.length !== n) return null;
     if (hole) {
@@ -224,7 +256,7 @@
         var hx = 60 + rng() * 240, hy = 110 + rng() * 290;
         var hmu = 1500 * 33 * 33 * (0.9 + 0.25 * rng());
         ok = far(hx, hy, pad, 170);
-        for (j = 0; ok && j < bodies.length; j++) ok = far(hx, hy, bodies[j], bodies[j].r + 100);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(hx, hy, bodies[j], reach(bodies[j]) + (bodies[j].giant ? 50 : 100));
         if (ok) bodies.push({ x: hx, y: hy, r: HOLE_R, mu: hmu, kind: 0, tint: 0, hole: true });
       }
       if (!ok) return null;
@@ -236,7 +268,7 @@
         var px = 60 + rng() * 240, py = 110 + rng() * 300;
         var pmu = -1500 * 24 * 24 * (0.85 + 0.3 * rng());
         ok = far(px, py, pad, 150);
-        for (j = 0; ok && j < bodies.length; j++) ok = far(px, py, bodies[j], bodies[j].r + 78);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(px, py, bodies[j], reach(bodies[j]) + (bodies[j].giant ? 44 : 78));
         if (ok) bodies.push({ x: px, y: py, r: PULSAR_R, mu: pmu, kind: 0, tint: 0, pulsar: true });
       }
       if (!ok) return null;
@@ -256,7 +288,7 @@
         do { nx = rng() * 2 - 1; ny = rng() * 2 - 1; m2 = nx * nx + ny * ny; } while (m2 > 1 || m2 < 0.05);
         var m = Math.sqrt(m2), j;
         ok = far(x, y, pad, r + 75);
-        for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], r + bodies[j].r + 10);
+        for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], r + reach(bodies[j]) + 10);
         for (j = 0; ok && j < zones.length; j++) ok = far(x, y, zones[j], r + zones[j].r + 12);
         if (ok) zones.push({ type: types[t], x: x, y: y, r: r, nx: nx / m, ny: ny / m });
       }
@@ -275,7 +307,7 @@
       var m = Math.sqrt(m2);
       var ok = far(x, y, pad, 100);
       var j;
-      for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], (bodies[j].hole || bodies[j].pulsar ? 40 : bodies[j].r + 26) + GATE_R);
+      for (j = 0; ok && j < bodies.length; j++) ok = far(x, y, bodies[j], (bodies[j].hole || bodies[j].pulsar ? 40 : reach(bodies[j]) + 26) + GATE_R);
       for (j = 0; ok && j < zones.length; j++) ok = far(x, y, zones[j], zones[j].r + GATE_R + 8);
       if (ok && gates.length) ok = far(x, y, gates[0], 135);
       if (ok) gates.push({ x: x, y: y, nx: nx / m, ny: ny / m });
@@ -326,6 +358,20 @@
       }
       if (near > 72 * 72) return null;
     }
+    // And a gas giant: the flight has to go over or under it, or round the tip
+    // of its rings. So it has to cross the line the rings lie along, out past
+    // the giant itself and no further than a little way beyond the rings.
+    for (j = 0; j < bodies.length; j++) {
+      if (!bodies[j].giant) continue;
+      var gb = bodies[j], used = false, side = 0;
+      for (i = 1; i <= iEnd && !used; i += 2) {
+        var gdx = p[i * 2] - gb.x, gdy = p[i * 2 + 1] - gb.y, gv = gdy * gb.tx - gdx * gb.ty, gu = gdx * gb.tx + gdy * gb.ty;
+        var sgn = gv > 0 ? 1 : -1;
+        if (side && sgn !== side && (gu < 0 ? -gu : gu) < gb.r * (RING_OUT + 0.9)) used = true;
+        side = sgn;
+      }
+      if (!used) return null;
+    }
 
     // Arc length and total turning along the flight, without trigonometry:
     // for tiny steps the turn angle equals its sine, the normalised cross
@@ -363,6 +409,7 @@
         var bx = p[at * 2], by = p[at * 2 + 1];
         ok = far(bx, by, pad, 110);
         for (j = 0; ok && j < bodies.length; j++) ok = far(bx, by, bodies[j], bodies[j].r + tier.r + (bodies[j].pulsar ? 16 : 8));
+        for (j = 0; ok && j < bodies.length; j++) if (bodies[j].giant) ok = clearOfRings(bodies[j], bx, by, tier.r + 4);
         for (j = 0; ok && gates && j < 2; j++) ok = far(bx, by, gates[j], tier.r + GATE_R + 8);
         for (j = 0; ok && j < bs.length; j++) ok = far(bx, by, bs[j], tier.r * 2 + 44);
         if (ok) bs.push({ x: bx, y: by });
@@ -466,7 +513,7 @@
     var rng = mulberry32(hashString('flyby' + GEN + ':' + seed));
     // What this system is made of.
     var feats = tier.features || [];
-    var hole = feats.indexOf('hole') >= 0, gated = feats.indexOf('gates') >= 0, pulsar = feats.indexOf('pulsar') >= 0;
+    var hole = feats.indexOf('hole') >= 0, gated = feats.indexOf('gates') >= 0, pulsar = feats.indexOf('pulsar') >= 0, giant = feats.indexOf('giant') >= 0;
     var zoneTypes = [];
     if (feats.indexOf('dust') >= 0) zoneTypes.push('dust');
     if (feats.indexOf('wind') >= 0) zoneTypes.push('wind');
@@ -485,7 +532,7 @@
       var anyBand = round >= 120;
 
       var pad = { x: 70 + rng() * 220, y: PAD_Y };
-      var bodies = placeBodies(rng, pad, tier, hole, pulsar);
+      var bodies = placeBodies(rng, pad, tier, hole, pulsar, giant);
       if (!bodies) continue;
       var zones = placeZones(rng, pad, bodies, zoneTypes);
       if (!zones) continue;
@@ -553,7 +600,7 @@
 
   var api = {
     W: W, H: H, DT: DT, MAX_T: MAX_T, MAX_STEPS: MAX_STEPS, MARGIN: MARGIN,
-    BEACON_R: BEACON_R, GATE_R: GATE_R, HOLE_R: HOLE_R, PULSAR_R: PULSAR_R, PROBE_R: PROBE_R, VMIN: VMIN, VMAX: VMAX,
+    BEACON_R: BEACON_R, GATE_R: GATE_R, RING_IN: RING_IN, RING_OUT: RING_OUT, ringRho2: ringRho2, HOLE_R: HOLE_R, PULSAR_R: PULSAR_R, PROBE_R: PROBE_R, VMIN: VMIN, VMAX: VMAX,
     STAGES: STAGES, PROBES: PROBES, GEN: GEN, FEATURES: FEATURES, themeOf: themeOf, planDay: planDay, tierForStage: tierForStage,
     hashString: hashString, mulberry32: mulberry32,
     simulate: simulate, clampSpeed: clampSpeed, generate: generate, estimate: estimate, potential: potential
