@@ -598,6 +598,8 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin-top: 12px; }
 .tile { display: grid; gap: 2px; align-content: start; text-align: left; }
+.support { margin-top: 26px; }
+.support a.btn { display: grid; place-items: center; text-decoration: none; }
 .tile canvas { width: 100%; height: auto; aspect-ratio: 88 / 68; border-radius: 12px; margin-bottom: 6px; }
 .tile strong { font-size: 15px; font-weight: 700; line-height: 1.2; }
 .tile span { font-size: 14px; line-height: 1.25; color: color-mix(in srgb, var(--ink) 82%, var(--fg)); }

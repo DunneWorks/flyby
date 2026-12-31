@@ -56,7 +56,8 @@
     if (!s.days) s.days = {};
     if (!s.stats) s.stats = blankStats();
     if (!s.look) s.look = { paint: 'classic', trail: 'line' };
-    if (!s.seen) s.seen = ['classic', 'line'];
+    if (!s.look.boost) s.look.boost = 'twin';
+    if (!s.seen) s.seen = ['classic', 'line', 'twin'];
     return s;
   }
   function saveStore() {
@@ -808,8 +809,10 @@
         g.save();
         g.strokeStyle = e.fg; g.lineWidth = 2.6;
         if (trail === 'crumbs') { g.lineWidth = 3.8; g.lineCap = 'round'; g.setLineDash([0.1, 7.5]); }
+        if (trail === 'ribbon') { g.strokeStyle = e.a; g.lineWidth = 5.6; }
         tracePath(g, live.sim.path, 0, live.step, 2, live.sim.warps);
         g.stroke();
+        if (trail === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.6; g.stroke(); }
         g.restore();
       }
       if (won) {
@@ -847,10 +850,15 @@
     g.lineTo(-6.4, -2.8); g.lineTo(-6.4, 2.8); g.lineTo(2.4, 2.8);
     g.bezierCurveTo(5.2, 2.8, 7.6, 1.5, 9.2, 0);
   }
-  function boosterShape(g, x, y) {
+  // B: half-length, half-width and the kind of tip.
+  function boosterShape(g, x, y, B) {
+    var L = B.len, w = B.wid;
     g.beginPath();
-    g.moveTo(x + 3.4, y); g.quadraticCurveTo(x + 2.6, y - 1.2, x + 1.2, y - 1.2); g.lineTo(x - 3, y - 1.2);
-    g.lineTo(x - 3, y + 1.2); g.lineTo(x + 1.2, y + 1.2); g.quadraticCurveTo(x + 2.6, y + 1.2, x + 3.4, y);
+    g.moveTo(x + L, y);
+    if (B.tip === 'point') g.lineTo(x + L - 2.6, y - w); else g.quadraticCurveTo(x + L - 0.8, y - w, x + L - 2.2, y - w);
+    g.lineTo(x - L + 0.4, y - w); g.lineTo(x - L + 0.4, y + w);
+    if (B.tip === 'point') { g.lineTo(x + L - 2.6, y + w); g.lineTo(x + L, y); }
+    else { g.lineTo(x + L - 2.2, y + w); g.quadraticCurveTo(x + L - 0.8, y + w, x + L, y); }
     g.fill();
   }
   function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size) {
@@ -883,10 +891,12 @@
     g.moveTo(-2.6, 2.8); g.lineTo(-8.4, 5.4); g.lineTo(-6.4, 2.8);
     g.fill();
     if (boosters) {
-      g.fillStyle = e[P.fin];
-      boosterShape(g, -3.2, -4.2); boosterShape(g, -3.2, 4.2);
+      var B = boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters, off = 3 + B.wid;
+      g.fillStyle = e[B.col || P.fin];
+      boosterShape(g, -3.2, -off, B); boosterShape(g, -3.2, off, B);
+      if (B.band) { g.fillStyle = e[B.band]; g.fillRect(-3.9, -off - B.wid, 1.1, B.wid * 2); g.fillRect(-3.9, off - B.wid, 1.1, B.wid * 2); }
       g.fillStyle = e.ink;
-      g.fillRect(-7, -5.2, 0.8, 2); g.fillRect(-7, 3.2, 0.8, 2);
+      g.fillRect(-3.6 - B.len, -off - B.wid * 0.83, 0.8, B.wid * 1.66); g.fillRect(-3.6 - B.len, off - B.wid * 0.83, 0.8, B.wid * 1.66);
     }
     g.fillStyle = e[P.hull];
     hullPath(g); g.fill();
@@ -909,32 +919,48 @@
     g.restore();
   }
 
-  // ---------- The hangar: paint jobs and trails, earned by flying ----------
-  // None of it changes how the rocket flies.
+  // ---------- The hangar: paint jobs, boosters and trails, earned by flying ----------
+  // None of it changes how the rocket flies. The supporter set (pack) is the
+  // one thing that is bought: it shows only once SUPPORT_URL is a payment
+  // page, and that page sends the buyer back to ?thanks=flyby.
+  var SUPPORT_URL = '';
+  game.support = SUPPORT_URL;
+  function backer() { return !!store.supporter; }
   var PAINTS = [
     { id: 'classic', name: 'Factory', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', how: '', ok: function () { return true; } },
     { id: 'sunday', name: 'Sunday best', hull: 'fg', nose: 'b', fin: 'b', win: 'ink', how: 'Link all eight systems in one day.', ok: function (s) { return s.cleared >= 1; } },
     { id: 'racer', name: 'Racer', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', stripes: 'a', how: 'Clear three days in a row.', ok: function (s) { return s.best >= 3; } },
     { id: 'pilot', name: 'Test pilot', hull: 'fg', nose: 'ink', fin: 'ink', win: 'ink', checks: 'ink', how: 'Clear five days.', ok: function (s) { return s.cleared >= 5; } },
     { id: 'night', name: 'Night flight', hull: 'ink', nose: 'b', fin: 'fg', win: 'b', edge: 'fg', how: 'Link all eight with 20 probes or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 20; } },
-    { id: 'candy', name: 'Candy', hull: 'a', nose: 'fg', fin: 'b', win: 'ink', stripes: 'fg', how: 'Clear seven days in a row.', ok: function (s) { return s.best >= 7; } }
+    { id: 'candy', name: 'Candy', hull: 'a', nose: 'fg', fin: 'b', win: 'ink', stripes: 'fg', how: 'Clear seven days in a row.', ok: function (s) { return s.best >= 7; } },
+    { id: 'brass', name: 'Brass band', pack: true, hull: 'b', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
+    { id: 'hotrod', name: 'Hot rod', pack: true, hull: 'a', nose: 'ink', fin: 'ink', win: 'ink', checks: 'fg', how: 'Supporter set', ok: backer }
+  ];
+  var BOOSTS = [
+    { id: 'twin', name: 'Twin', len: 3.4, wid: 1.2, how: '', ok: function () { return true; } },
+    { id: 'darts', name: 'Darts', len: 4.6, wid: 0.95, tip: 'point', how: 'Fly on three different days.', ok: function (s) { return s.played >= 3; } },
+    { id: 'heavy', name: 'Heavy lifters', len: 4.1, wid: 1.7, band: 'fg', how: 'Clear two days.', ok: function (s) { return s.cleared >= 2; } },
+    { id: 'tanks', name: 'Gold tanks', len: 3.6, wid: 1.35, col: 'b', band: 'ink', how: 'Link all eight with 24 probes or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 24; } },
+    { id: 'white', name: 'Whitewalls', pack: true, len: 3.9, wid: 1.45, col: 'fg', band: 'a', how: 'Supporter set', ok: backer }
   ];
   var TRAILS = [
     { id: 'line', name: 'Line', how: '', ok: function () { return true; } },
     { id: 'crumbs', name: 'Breadcrumbs', how: 'Fly on two different days.', ok: function (s) { return s.played >= 2; } },
-    { id: 'comet', name: 'Comet', how: 'Clear three days.', ok: function (s) { return s.cleared >= 3; } }
+    { id: 'comet', name: 'Comet', how: 'Clear three days.', ok: function (s) { return s.cleared >= 3; } },
+    { id: 'ribbon', name: 'Ribbon', pack: true, how: 'Supporter set', ok: backer }
   ];
+  var LOOKS = { paint: PAINTS, boost: BOOSTS, trail: TRAILS };
   function byId(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return list[0];
   }
   // What is flying now: the saved choice, as long as it is still earned.
   function lookNow(kind) {
-    var item = byId(kind === 'paint' ? PAINTS : TRAILS, store.look[kind]);
-    return item.ok(store.stats) ? item.id : (kind === 'paint' ? 'classic' : 'line');
+    var item = byId(LOOKS[kind], store.look[kind]);
+    return item.ok(store.stats) ? item.id : LOOKS[kind][0].id;
   }
   function earned() {
-    var out = [], all = PAINTS.concat(TRAILS);
+    var out = [], all = PAINTS.concat(BOOSTS, TRAILS);
     for (var i = 0; i < all.length; i++) if (all[i].ok(store.stats)) out.push(all[i]);
     return out;
   }
@@ -957,7 +983,9 @@
     g.lineCap = 'round';
     g.strokeStyle = e.fg; g.lineWidth = 2.6;
     if (id === 'crumbs') { g.lineWidth = 3.8; g.setLineDash([0.1, 7.5]); }
+    if (id === 'ribbon') { g.strokeStyle = e.a; g.lineWidth = 5.6; }
     g.beginPath(); g.moveTo(8, 58); g.quadraticCurveTo(44, 56, 60, 24); g.stroke();
+    if (id === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.6; g.stroke(); }
     g.setLineDash([]);
     if (id === 'comet') {
       g.strokeStyle = e.b; g.lineWidth = 5.4;
@@ -970,6 +998,7 @@
     root.textContent = '';
     var flying = lookNow(kind);
     list.forEach(function (item) {
+      if (item.pack && !game.support && !backer()) return;
       var ok = item.ok(store.stats), on = flying === item.id, e = game.ed;
       var b = document.createElement('button');
       b.type = 'button';
@@ -978,6 +1007,7 @@
       if (ok) b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.appendChild(tileCanvas(function (g) {
         if (kind === 'paint') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, true, 0, item, 3);
+        else if (kind === 'boost') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, item, 0, null, 3);
         else trailSample(g, e, item.id);
       }));
       var name = document.createElement('strong'); name.textContent = item.name;
@@ -992,7 +1022,10 @@
   }
   function paintHangar() {
     fillTiles($('hangar-paints'), PAINTS, 'paint');
+    fillTiles($('hangar-boosts'), BOOSTS, 'boost');
     fillTiles($('hangar-trails'), TRAILS, 'trail');
+    $('support').hidden = !game.support || backer();
+    if (game.support) $('support-link').href = game.support;
   }
   function showHangar() {
     paintHangar();
@@ -1011,7 +1044,7 @@
     var g = c.getContext('2d');
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, 40, 40);
-    drawProbe(g, game.ed, 19, 21, 0.74, -0.67, 3.2, false, 0, null, 2.1);
+    drawProbe(g, game.ed, 19, 21, 0.74, -0.67, 3.2, true, 0, null, 2);
   }
 
   function drawFx(g, e, now) {
@@ -1034,14 +1067,14 @@
       } else if (f.type === 'boost') {
         // Shed just after lift-off: they carry on a little, tumble and fade.
         for (var side = -1; side <= 1; side += 2) {
-          var along = 12 + 18 * k, out = 7.7 + 16 * k;
+          var shed = byId(BOOSTS, lookNow('boost')), along = 12 + 18 * k, out = (3 + shed.wid) * PROBE_K + 16 * k;
           g.save();
           g.translate(f.x + f.ux * along - f.uy * out * side, f.y + f.uy * along + f.ux * out * side);
           g.rotate(Math.atan2(f.uy, f.ux) + side * t * 2.6);
           g.globalAlpha = 1 - t * t;
           g.scale(PROBE_K, PROBE_K);
-          g.fillStyle = e[byId(PAINTS, lookNow('paint')).fin];
-          boosterShape(g, 0, 0);
+          g.fillStyle = e[shed.col || byId(PAINTS, lookNow('paint')).fin];
+          boosterShape(g, 0, 0, shed);
           g.restore();
         }
       } else if (f.type === 'burst') {
@@ -2029,6 +2062,12 @@
     cardTimer = setTimeout(dropCard, quick ? 1000 : (reduceMotion ? 1000 : 9300));
   }
   runCard(!!(store.coached || store.stats.played));
+  if (/[?&]thanks=flyby(&|$)/.test(location.search)) {
+    store.supporter = true; saveStore();
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* the address just keeps its tail */ }
+    hangarBadge();
+    setTimeout(function () { toast('Thank you. The supporter set is in your hangar.'); }, 1400);
+  }
   $('btn-opening').addEventListener('click', function () {
     closeSheet(true);
     dropCard();
