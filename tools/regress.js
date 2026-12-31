@@ -161,7 +161,7 @@
     var states = {
       'new day': { big: '8 new levels are ready', dim: 'Yesterday is over. Today is a new set.', key: 'Play' },
       'first day': { big: '8 new levels today', dim: 'Today mixes everything.', key: 'Play' },
-      'started': { big: 'Level 8 of 8', dim: 'Today is a black hole day. You\u2019ve played 128 days in a row. Your best: 32 tries.', key: 'Keep playing', n: '12 new', rank: 'You\u2019re 100th', log: '36 of 36', tt: 'Next stop: The edge', ts: '164 of 164 badges' },
+      'started': { big: 'Level 8 of 8', dim: 'Today is a black hole day. You\u2019ve played 128 days in a row. Your best: 32 tries.', key: 'Keep playing', n: '12 new', rank: 'You\u2019re 100th', log: '36 of 36', tt: 'Next stop: The edge', ts: 'Trip 12 \u00B7 24 of 24 badges' },
       'won': { big: 'Done for today!', dim: 'You finished all 8 levels in 32 tries. New levels in 23 h 59 min.', key: 'See today\u2019s result',
         got: ['New space fact: Dust from elsewhere (Breadcrumbs trail)', 'New for your rocket: Sunday best, Night flight and 3 more'], n: '3 new', tt: 'All 12 places reached', ts: 'Open your album',
         prize: 'you\u2019re 10th. Stay in the top 10 until Sunday and win the Pennant paint. 6 days left.' },
@@ -187,6 +187,22 @@
     window.dispatchEvent(new Event('resize'));
     return await finish(rep);
   }
+  // Checks the ending's last picture and its card. Needs a save that has found Voyager (store.trip.end); start on the home screen.
+  async function walkEnding() {
+    var rep = {};
+    $('home-trip').click(); await sleep(2600);
+    note(rep, 'album');
+    if ($('album-far').disabled) { rep.ending = ['Voyager has not been found in this save, so the film cannot be opened from the album']; await shut(); return await finish(rep); }
+    $('album-far').click(); await sleep(900);
+    if ($('ending').hidden) rep.ending = ['the ending did not open'];
+    $('ending-film').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(1500);
+    if ($('ending-card').hidden) rep.card = ['a tap did not bring up the card'];
+    note(rep, 'ending card');
+    $('ending-go').click(); await sleep(500);
+    if (!$('ending').hidden) rep.close = ['the ending did not close'];
+    await shut();
+    return await finish(rep);
+  }
   // Every walk ends by looking once more at the screen it came back to. A page that closes fills the home screen again,
   // and that is where the German words once came in after the measuring, leaving a label on the headline.
   async function finish(rep) {
@@ -197,5 +213,5 @@
     if (miss.length) rep['left in English'] = miss;
     return rep;
   }
-  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, playDay: playDay, played: '' };
+  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, playDay: playDay, played: '' };
 })();

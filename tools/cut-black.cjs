@@ -1,6 +1,7 @@
 // Cuts a picture on pure black out of its background: black that touches the edge of the picture, or any
 // sizeable black patch (the gaps inside the ring and the struts), becomes clear. Small dark spots stay.
-const fs = require('fs'), W = 1024, H = 1024, b = fs.readFileSync(process.argv[2]);
+// Use: node tools/cut-black.cjs in.rgba out.rgba [width height]  (raw RGBA in and out; 1024 x 1024 unless told otherwise)
+const fs = require('fs'), W = +process.argv[4] || 1024, H = +process.argv[5] || 1024, b = fs.readFileSync(process.argv[2]);
 const mx = i => Math.max(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]);
 const dark = new Uint8Array(W * H), comp = new Int32Array(W * H).fill(-1), clear = new Uint8Array(W * H);
 for (let i = 0; i < W * H; i++) dark[i] = mx(i) < 7 ? 1 : 0;

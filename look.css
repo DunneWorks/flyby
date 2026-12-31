@@ -300,3 +300,31 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 }
 /* A toast sits at left 50%, so the browser gave it only half the screen and every message broke into two or three lines. */
 .toast { width: max-content; }
+
+/* The ending film: the same full-screen stage as the opening, above every page, with a card at the end. */
+.ending { position: fixed; inset: 0; z-index: 40; background: var(--bg); }
+.ending[hidden] { display: none; }
+.ending canvas#ending-film { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ending .opening-say { bottom: 16%; }
+.ending.late .opening-skip { display: none; }
+.ending-card { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 18px); transform: translateX(-50%); box-sizing: border-box; width: min(100% - 28px, 420px); padding: 18px 18px 16px; border-radius: 18px; background: var(--fg); color: var(--ink); box-shadow: 0 14px 40px rgba(0, 0, 30, 0.35); animation: ending-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ending-card[hidden] { display: none; }
+@keyframes ending-up { from { opacity: 0; transform: translate(-50%, 18px); } }
+@media (prefers-reduced-motion: reduce) { .ending-card { animation: none; } }
+.ending-card h2 { margin: 0; text-wrap: balance; font: 600 clamp(22px, 6.4vw, 27px)/1.1 var(--text); letter-spacing: -0.01em; }
+.ending-line { margin: 8px 0 0; font: 500 16px/1.3 var(--text); }
+.ending-prize { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px 8px 8px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, var(--fg)); }
+.ending-prize canvas { flex: none; width: 66px; height: 51px; border-radius: 10px; }
+.ending-prize span { display: grid; gap: 3px; min-width: 0; }
+.ending-prize strong { font: 600 16px/1.15 var(--text); }
+.ending-prize small { font: 500 13.5px/1.2 var(--text); opacity: 0.85; }
+.ending-next { margin: 12px 0 0; font: 500 14px/1.3 var(--text); opacity: 0.85; }
+.ending-card .launch { display: block; width: 100%; margin-top: 14px; }
+@media (max-height: 600px) { .ending-card { padding: 14px 16px 12px; } .ending-line { margin-top: 6px; font-size: 15px; } .ending-prize { margin-top: 10px; } .ending-next { margin-top: 8px; } .ending-card .launch { margin-top: 10px; } }
+/* Voyager's line under the album: where the trip ends, and the film again once it has been seen. */
+.trip.paper.far .trip-pic { display: block; width: 52px; height: 40px; }
+.trip.far canvas { display: block; width: 52px; height: 40px; border-radius: 8px; }
+.trip.far.locked { cursor: default; }
+.trip.far.locked::after { content: none; }
+.trip.far.locked canvas { opacity: 0.55; }
+

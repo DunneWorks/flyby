@@ -132,15 +132,32 @@
     if (!Array.isArray(t.leg) || t.leg.length !== 2) t.leg = [0, 0];
     if (!t.days || typeof t.days !== 'object') t.days = {};
     if (t.got.length > PLACES.length) t.got.length = PLACES.length;
-    for (k = 0; k < keys.length; k++) {
+    // After the last place the trip starts again (t.lap counts the trips finished). The album keeps its badges;
+    // a place reached again with a better rim gets that rim, never a worse one. t.pos is the next place of the
+    // trip under way and t.lf its fuel. That gives a finished player a goal that lasts: twelve gold rims.
+    if (t.end && !/^\d{4}-\d{2}-\d{2}$/.test(t.end)) delete t.end;
+    if (t.got.length < PLACES.length) { t.lap = 0; t.pos = 0; t.lf = 0; delete t.end; }
+    else {
+      if (!(t.lap >= 1) || t.lap !== Math.floor(t.lap)) { t.lap = 1; t.pos = 0; t.lf = 0; }
+      if (!(t.pos >= 0 && t.pos < PLACES.length) || t.pos !== Math.floor(t.pos)) t.pos = 0;
+      if (typeof t.lf !== 'number' || !(t.lf >= 0)) t.lf = t.pos ? PLACES[t.pos - 1].at : 0;
+    }
+    var held = false;
+    for (k = 0; k < keys.length && !held; k++) {
       var rec0 = store.days[keys[k]], used = (rec0 && Array.isArray(rec0.used)) ? rec0.used : [], mask = t.days[keys[k]] || 0;
       for (i = 0; i < used.length && i < STAGES; i++) {
         if (used[i] > 3 || used[i] < 1 || (mask & (1 << i))) continue;
+        // The next trip waits until Voyager has been found: badges earned in between are kept and counted then.
+        if (t.lap && !t.end) { held = true; break; }
         mask |= 1 << i; t.fuel++; t.leg[0]++; if (used[i] === 1) t.leg[1]++;
-        var next = PLACES[t.got.length];
-        if (next && t.fuel >= next.at) {
-          t.got.push(t.leg[1] * 3 >= t.leg[0] * 2 ? 3 : (t.leg[1] * 3 >= t.leg[0] ? 2 : 1));
-          t.leg = [0, 0]; reached.push(t.got.length - 1);
+        if (t.lap) t.lf++;
+        var pos = t.lap ? t.pos : t.got.length, next = PLACES[pos];
+        if (next && (t.lap ? t.lf : t.fuel) >= next.at) {
+          var rim = t.leg[1] * 3 >= t.leg[0] * 2 ? 3 : (t.leg[1] * 3 >= t.leg[0] ? 2 : 1);
+          if (!t.lap) t.got.push(rim);
+          else { if (rim > t.got[pos]) t.got[pos] = rim; t.pos++; }
+          t.leg = [0, 0]; reached.push(pos);
+          if (pos === PLACES.length - 1) { t.lap = (t.lap || 0) + 1; t.pos = 0; t.lf = 0; }
         }
       }
       if (mask) t.days[keys[k]] = mask;
@@ -152,13 +169,16 @@
   function badgesOf(rec) { var n = 0, u = (rec && rec.used) || []; for (var i = 0; i < u.length; i++) if (u[i] >= 1 && u[i] <= 3) n++; return n; }
   // Where the trip stands: the next place, how much fuel the leg needs and how much of it is there.
   function tripNow() {
-    var t = store.trip, n = t.got.length, next = PLACES[n], from = n ? PLACES[n - 1].at : 0;
-    return { n: n, next: next, have: next ? t.fuel - from : 0, need: next ? next.at - from : 0, left: next ? next.at - t.fuel : 0 };
+    var t = store.trip, lap = t.lap || 0, n = lap ? t.pos : t.got.length, fuel = lap ? t.lf : t.fuel, next = PLACES[n], from = n ? PLACES[n - 1].at : 0;
+    return { n: n, lap: lap, next: next, have: next ? fuel - from : 0, need: next ? next.at - from : 0, left: next ? next.at - fuel : 0 };
   }
   function tripLine() {
     var w = tripNow();
-    return w.next ? 'Next stop: ' + w.next.name + '. ' + (w.left === 1 ? '1 more badge.' : w.left + ' more badges.') : 'You have reached all 12 places.';
+    return w.next ? (w.lap ? 'Trip ' + (w.lap + 1) + '. ' : '') + 'Next stop: ' + w.next.name + '. ' + (w.left === 1 ? '1 more badge.' : w.left + ' more badges.') : 'You have reached all 12 places.';
   }
+  // The trip is over when the last place is reached. What waits there is Voyager 1 (see the ending film).
+  function tripDone() { return store.trip.got.length >= PLACES.length; }
+  function endingDue() { return tripDone() && !store.trip.end; }
   // A place's tin badge as a picture: one cell of art/places.webp, with the rim tinted.
   function placeBadge(i, metal) {
     return '<span class="pb' + (metal ? ' ' + METAL[metal] : '') + '" style="background-position:' + (i % 4) * 33.3333 + '% ' + Math.floor(i / 4) * 50 + '%"><i></i></span>';
@@ -1283,6 +1303,7 @@
     { id: 'deep', name: 'Deep space', hull: '#2B1E57', nose: '#C8B8FF', fin: '#C8B8FF', win: 'b', edge: '#C8B8FF' },
     { id: 'polar', name: 'Polar', hull: '#FFFFFF', nose: '#2B8FD6', fin: '#D8412C', win: 'ink', stripes: '#2B8FD6' },
     { id: 'halley', name: 'Halley', hull: '#F5F0E1', nose: '#6B3FA0', fin: '#6B3FA0', win: 'ink', stripes: '#F2A900' },
+    { id: 'record', name: 'Golden record', end: true, hull: '#E3B341', nose: '#1C2230', fin: '#F5F0E1', win: 'ink', stripes: '#9A6B14', how: 'Find Voyager 1.', ok: function () { return !!(store.trip && store.trip.end); } },
     { id: 'brass', name: 'Brass band', pack: true, hull: 'b', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
     { id: 'hotrod', name: 'Hot rod', pack: true, hull: 'a', nose: 'ink', fin: 'ink', win: 'ink', checks: 'fg', how: 'Supporter set', ok: backer }
   ];
@@ -1766,7 +1787,7 @@
         var go = document.createElement('button'); go.type = 'button'; go.className = 'text'; go.textContent = 'Read it';
         go.addEventListener('click', function () { showStats(); showFact(item.fact); });
         line.appendChild(go);
-      } else line.appendChild(document.createTextNode(item.prize ? ': a weekly prize.' : (item.pack ? ': from the supporter set.' : ': the ' + KIND_WORD[kind] + ' you start with.')));
+      } else line.appendChild(document.createTextNode(item.end ? ': for finding Voyager 1.' : item.prize ? ': a weekly prize.' : (item.pack ? ': from the supporter set.' : ': the ' + KIND_WORD[kind] + ' you start with.')));
       box.appendChild(line);
     });
   }
@@ -2767,16 +2788,24 @@
     $('album-bar').style.width = (w.next ? Math.round(w.have / w.need * 100) : 100) + '%';
     page.textContent = '';
     for (i = 0; i < PLACES.length; i++) {
-      var b = document.createElement('button'), got = i < t.got.length, next = i === t.got.length;
+      var b = document.createElement('button'), got = i < t.got.length, next = i === w.n;
       b.type = 'button'; b.className = 'slot' + (got ? ' got' : '') + (next ? ' next' : '') + (i === albumPick ? ' on' : '');
       b.style.left = ALBUM_X[i % 3] + '%'; b.style.top = ALBUM_Y[Math.floor(i / 3)] + '%';
       b.setAttribute('data-place', i);
       b.setAttribute('aria-pressed', i === albumPick ? 'true' : 'false');
       b.innerHTML = (got ? placeBadge(i, t.got[i]) : '<span class="pb none"></span>') + '<strong></strong><small></small>';
       b.querySelector('strong').textContent = PLACES[i].name;
-      b.querySelector('small').textContent = got ? METAL_WORD[t.got[i]] : (next ? w.left + ' more' : '');
+      b.querySelector('small').textContent = next ? w.left + ' more' : (got ? METAL_WORD[t.got[i]] : '');
       page.appendChild(b);
     }
+    // under the page: where the trip ends. Locked it names the goal; found, it plays the ending film again.
+    var far = $('album-far'), fc = $('album-far-pic'), fd = Math.min(window.devicePixelRatio || 1, 3), fg2 = fc.getContext('2d'), found = !!t.end;
+    fc.width = 52 * fd; fc.height = 40 * fd; fg2.setTransform(fd, 0, 0, fd, 0, 0); fg2.fillStyle = game.ed.bg; fg2.fillRect(0, 0, 52, 40);
+    drawVoyager(fg2, game.ed, 33, 19, 0.185, 0);
+    far.classList.toggle('locked', !found); far.disabled = !found;
+    $('album-far-t').textContent = found ? 'You found Voyager 1' : 'Past the edge: Voyager 1';
+    $('album-lap').hidden = !w.lap;
+    $('album-far-s').textContent = found ? 'Found on ' + dayLabel(dayFromKey(t.end)) + '. Tap to watch again.' : 'Reach all 12 places to find it.';
     // badges collected at a place sit on the page's top band, right of the red line's start
     var held = SPECIALS.filter(function (sp) { return store.special && store.special[sp.key]; });
     held.forEach(function (sp, n) {
@@ -2807,12 +2836,16 @@
   }
   var METAL_WORD = ['', 'Bronze', 'Silver', 'Gold'];
   var RIM_LINE = ['', 'You got there with a bronze rim.', 'You got there with a silver rim.', 'You got there with a gold rim.'];
-  function showAlbum(pick, back) { albumPick = typeof pick === 'number' ? pick : (store.trip.got.length ? store.trip.got.length - 1 : -1); paintAlbum(); showSheet('sheet-album', back); }
+  function showAlbum(pick, back) {
+    var w = tripNow(), last = w.lap ? (w.n ? w.n - 1 : PLACES.length - 1) : store.trip.got.length - 1;
+    albumPick = typeof pick === 'number' ? pick : last; paintAlbum(); showSheet('sheet-album', back);
+  }
   $('album-page').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.slot'); if (!b) return;
     albumPick = +b.getAttribute('data-place'); paintAlbum(); buzz(8);
   });
   $('home-trip').addEventListener('click', function () { showAlbum(); });
+  $('album-far').addEventListener('click', function () { if (store.trip.end) playEnding(); });
   $('result-trip').addEventListener('click', function () { showAlbum(undefined, true); });
 
   function showBoard() {
@@ -3183,10 +3216,10 @@
     var list = $('home-got'); list.textContent = ''; list.hidden = !got.length;
     got.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; list.appendChild(li); });
     var w = tripNow(), shown = w.next ? w.n : PLACES.length - 1;
-    $('home-trip-pic').innerHTML = placeBadge(shown, w.next ? 0 : store.trip.got[shown]);
+    $('home-trip-pic').innerHTML = placeBadge(shown, w.next ? (w.lap ? store.trip.got[shown] : 0) : store.trip.got[shown]);
     $('home-trip').classList.toggle('all', !w.next);
     $('home-trip-t').textContent = w.next ? 'Next stop: ' + w.next.name : 'All 12 places reached';
-    $('home-trip-s').textContent = w.next ? w.have + ' of ' + w.need + ' badges' : 'Open your album';
+    $('home-trip-s').textContent = w.next ? (w.lap ? 'Trip ' + (w.lap + 1) + ' \u00B7 ' : '') + w.have + ' of ' + w.need + ' badges' : 'Open your album';
     $('home-trip-bar').style.width = (w.next ? Math.round(w.have / w.need * 100) : 100) + '%';
     var nf = freshLooks().length;
     $('home-hangar').classList.toggle('fresh', nf > 0);
@@ -3542,6 +3575,147 @@
     requestAnimationFrame(filmLoop);
   }
   if (elOpen) elOpen.addEventListener('pointerdown', endOpening);
+
+  // ---------- The ending: past the last place, the rocket catches up with Voyager 1 ----------
+  // Why: the trip had twelve places and then simply stopped. A journey needs an arrival. Voyager 1 really is
+  // out there, past the edge of the Sun's reach, still flying and still calling home, so that is what waits.
+  // The film plays once, the first time the game is on a quiet screen after the last place was reached.
+  // It gives the Golden record paint and can be watched again from the album.
+  var elEnd = $('ending'), elEndSay = $('ending-say'), endFilm = null;
+  var END_A = 3800, END_B = 7800, END_C = 12600;
+  // Voyager 1 is the owner's painted tin model (art/voyager.webp, cut out of its black ground with tools/cut-black.cjs).
+  // x, y is the middle of its body. Until the picture has loaded, or if it never does, a light line drawing stands in:
+  // the big dish, the long boom, the power unit, the gold record.
+  var voyArt = new Image(), voyOk = false;
+  voyArt.onload = function () { voyOk = true; if (openSheet && openSheet.id === 'sheet-album') paintAlbum(); };
+  voyArt.src = 'art/voyager.webp';
+  function drawVoyager(g, e, x, y, k, tt) {
+    var gold = '#E9BC4A', bob = Math.sin(tt * 0.5) * 0.03;
+    g.save(); g.translate(x, y); g.rotate(voyOk ? bob : -0.22 + bob); g.scale(k, k);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    var glow = g.createRadialGradient(0, 0, 4, 0, 0, 150);
+    glow.addColorStop(0, 'rgba(255, 226, 150, 0.30)'); glow.addColorStop(1, 'rgba(255, 226, 150, 0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 150, 0, Math.PI * 2); g.fill();
+    if (voyOk) {
+      // 270 units wide; the body's middle lies 62% across and 48% down the picture
+      var vw = 270, vh = vw * voyArt.naturalHeight / voyArt.naturalWidth;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(voyArt, -0.622 * vw, -0.48 * vh, vw, vh);
+      g.restore(); return;
+    }
+    // the long boom: a light lattice, three times as long as the dish is wide
+    g.strokeStyle = rgba(e.fg, 0.9); g.lineWidth = 1.3;
+    var i, bx = -150, by = 58;
+    g.beginPath(); g.moveTo(-14, 12); g.lineTo(bx, by); g.moveTo(-10, 20); g.lineTo(bx, by);
+    for (i = 1; i < 9; i++) { var u = i / 9, v = (i + 0.5) / 9; g.moveTo(-14 + (bx + 14) * u, 12 + (by - 12) * u); g.lineTo(-10 + (bx + 10) * v, 20 + (by - 20) * v); }
+    g.stroke();
+    // the power unit on its arm, and the instruments opposite
+    g.lineWidth = 3.2; g.beginPath(); g.moveTo(10, 18); g.lineTo(62, 52); g.stroke();
+    g.fillStyle = rgba(e.fg, 0.95);
+    for (i = 0; i < 3; i++) { g.save(); g.translate(40 + i * 15, 38 + i * 10); g.rotate(0.58); g.fillRect(-7, -5, 13, 10); g.restore(); }
+    g.lineWidth = 2.4; g.beginPath(); g.moveTo(-6, 16); g.lineTo(-46, 46); g.stroke();
+    g.fillRect(-58, 40, 16, 12);
+    // two thin aerials
+    g.lineWidth = 1; g.strokeStyle = rgba(e.fg, 0.7);
+    g.beginPath(); g.moveTo(4, 22); g.lineTo(44, 104); g.moveTo(-2, 22); g.lineTo(-50, 96); g.stroke();
+    // the body, with the gold record on its side
+    g.fillStyle = e.ink; g.strokeStyle = e.fg; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-22, 8); g.lineTo(22, 8); g.lineTo(17, 26); g.lineTo(-17, 26); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = gold; g.beginPath(); g.arc(0, 17, 6.4, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(90, 60, 10, 0.7)'; g.lineWidth = 0.8; g.beginPath(); g.arc(0, 17, 3.6, 0, Math.PI * 2); g.stroke();
+    // the dish, seen a little from below
+    g.fillStyle = e.fg; g.beginPath(); g.ellipse(0, -4, 52, 19, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(20, 22, 60, 0.16)'; g.beginPath(); g.ellipse(0, -1, 44, 13, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = e.fg; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-18, -8); g.lineTo(0, -34); g.lineTo(18, -8); g.stroke();
+    g.fillStyle = gold; g.beginPath(); g.arc(0, -35, 4, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  function endSay(text, a) {
+    if (elEndSay.textContent !== text) elEndSay.textContent = text;
+    elEndSay.style.opacity = a.toFixed(3);
+    elEndSay.style.transform = 'translateY(' + ((1 - a) * 10).toFixed(1) + 'px)';
+  }
+  function endCard() {
+    var c = $('ending-prize-pic'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d'), paint = byId(PAINTS, 'record');
+    c.width = 88 * d; c.height = 68 * d; g.setTransform(d, 0, 0, d, 0, 0);
+    g.fillStyle = game.ed.bg; g.fillRect(0, 0, 88, 68);
+    drawProbe(g, game.ed, 40, 38, 0.94, -0.34, 4, true, 0, paint, 2.9);
+    $('ending-next').textContent = 'Trip ' + ((store.trip.lap || 1) + 1) + ' has started. Fly to each place again for a better rim.';
+    $('ending-card').hidden = false; elEnd.classList.add('late');
+    setTimeout(function () { try { $('ending-go').focus({ preventScroll: true }); } catch (err) { /* no focus, no harm */ } }, 60);
+  }
+  function playEnding() {
+    if (endFilm || !elEnd) return;
+    var w = window.innerWidth, h = window.innerHeight, d = Math.min(window.devicePixelRatio || 1, 2), c = $('ending-film');
+    c.width = Math.round(w * d); c.height = Math.round(h * d);
+    endFilm = { w: w, h: h, d: d, t0: performance.now(), rang: {}, sky: filmSky(5, w, h, d, []), card: false };
+    if (!store.trip.end) { store.trip.end = dayKey(new Date()); tripCount(); saveStore(); hangarBadge(); }
+    $('ending-card').hidden = true; elEnd.classList.remove('late'); elEnd.hidden = false; elEndSay.style.opacity = 0;
+    if (reduceMotion) endFilm.t0 -= END_C + 2000;
+    requestAnimationFrame(endLoop);
+  }
+  function closeEnding() {
+    if (!endFilm) return;
+    endFilm = null; elEnd.hidden = true;
+    if (homeOn) { fillHome(); paintHome(); }
+    if (openSheet && openSheet.id === 'sheet-album') paintAlbum();
+  }
+  function endLoop(now) {
+    if (!endFilm) return;
+    var F = endFilm, g = $('ending-film').getContext('2d'), e = game.ed, w = F.w, h = F.h, d = F.d, K = Math.min(w, h) / 390, t = now - F.t0, tt = now / 1000, i;
+    g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); g.lineCap = 'round';
+    // far out the sky is the same sky, only quieter: it is dimmed while the rocket is alone and warms up again at the end
+    var warm = easeInOut(span(t, END_B, END_B + 1800));
+    g.drawImage(F.sky, 0, 0, w, h);
+    g.fillStyle = 'rgba(6, 6, 30, ' + (0.42 * (1 - warm)).toFixed(3) + ')'; g.fillRect(0, 0, w, h);
+    // where the call comes from, then where Voyager is
+    // the card at the end fills the lower part of the screen, so the whole film is staged in the room above it
+    var ay = Math.max(h * 0.42, h - 330), vx = w * 0.62, vy = ay * 0.5;
+    if (t < END_B) {
+      // 1: alone. The rocket drifts with its engine off, as it does in every level.
+      var f1 = span(t, 0, END_B), rx = -0.1 * w + f1 * 0.52 * w, ry = ay * (1 - 0.12 * f1), ux = 0.98, uy = -0.19;
+      g.strokeStyle = rgba(e.fg, 0.5); g.lineWidth = 2.4; trailStyle(g, e, lookNow('trail'));
+      g.beginPath(); g.moveTo(rx - ux * 120 * K, ry - uy * 120 * K); g.lineTo(rx, ry); g.stroke(); g.setLineDash([]);
+      drawProbe(g, e, rx, ry, ux, uy, 0, true, now, null, 2.6 * K);
+      if (t < END_A) endSay('Past the edge, there is almost nothing.', Math.min(span(t, 500, 1100), 1 - span(t, END_A - 500, END_A - 80)));
+      else {
+        // 2: a call. Rings spread from a point far ahead, like the ring a level's goal sends out.
+        if (!F.rang.a) { F.rang.a = 1; sound('beacon', 1); }
+        if (!F.rang.b && t > END_A + 1500) { F.rang.b = 1; sound('beacon', 2); }
+        for (i = 0; i < 3; i++) {
+          var ph = ((t - END_A) / 1500 - i * 0.33) % 1; if (ph < 0) continue;
+          g.strokeStyle = rgba('#FFE39A', 0.75 * (1 - ph)); g.lineWidth = 2; g.beginPath(); g.arc(vx, vy, (6 + ph * 70) * K, 0, Math.PI * 2); g.stroke();
+        }
+        g.fillStyle = '#FFE39A'; g.beginPath(); g.arc(vx, vy, 2.6 * K, 0, Math.PI * 2); g.fill();
+        endSay('But something out here is still calling home.', Math.min(span(t, END_A + 300, END_A + 900), 1 - span(t, END_B - 500, END_B - 80)));
+      }
+    } else {
+      // 3: Voyager grows out of the point of light, and the rocket comes up beside it
+      if (!F.rang.c) { F.rang.c = 1; sound('beacon', 3); }
+      var f3 = easeInOut(span(t, END_B, END_B + 2600)), grow = 0.12 + 0.88 * f3, vk = Math.min(1.25, w / 330, ay / 300) * K * grow;
+      drawVoyager(g, e, vx, vy + Math.sin(tt * 0.7) * 4 * K, vk, tt);
+      var f4 = 1 - Math.pow(1 - span(t, END_B + 400, END_B + 3600), 2.2);
+      var qx = (0.42 - 0.13 * f4) * w, qy = ay * (0.88 - 0.03 * f4) + Math.sin(f4 * Math.PI) * 0.03 * ay + Math.sin(tt * 0.8 + 1) * 4 * K * f4;
+      drawProbe(g, e, qx, qy, 0.9, -0.44, 0, true, now, null, (2.6 + 1.2 * f4) * K);
+      if (t < END_C) endSay('Voyager 1. Flying since 1977.', Math.min(span(t, END_B + 1300, END_B + 1900), 1 - span(t, END_C - 500, END_C - 80)));
+      else { endSay('', 0); if (!F.card) { F.card = true; endCard(); } }
+    }
+    requestAnimationFrame(endLoop);
+  }
+  if (elEnd) {
+    // a tap during the film goes straight to the last picture and its card; the card itself closes with its key
+    elEnd.addEventListener('pointerdown', function (ev) {
+      if (!endFilm || endFilm.card || (ev.target.closest && ev.target.closest('.ending-card'))) return;
+      endFilm.t0 = performance.now() - END_C - 400;
+    });
+    $('ending-go').addEventListener('click', closeEnding);
+  }
+  // Plays the ending when it is due and nothing else is going on. Asked for after a result opens and on the home screen.
+  function maybeEnding() {
+    if (!endingDue() || endFilm || film || game.state === 'fly' || cam.mode !== 'idle') return false;
+    playEnding(); return true;
+  }
+  setInterval(function () { if (endingDue() && !document.hidden && (homeOn || (openSheet && openSheet.id === 'sheet-result')) && !(elOpen && !elOpen.hidden)) maybeEnding(); }, 1200);
 
   // ---------- The library: every space object, rocket part, button and colour set on one page ----------
   // Open the game with ?library in the address. Everything here is drawn by the game's own code,

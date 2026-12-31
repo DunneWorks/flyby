@@ -90,6 +90,19 @@
   <p class="opening-skip">Tap to skip</p>
 </div>
 
+<div class="ending" id="ending" hidden>
+  <canvas id="ending-film" aria-hidden="true"></canvas>
+  <p class="opening-say" id="ending-say"></p>
+  <p class="opening-skip">Tap to skip</p>
+  <div class="ending-card" id="ending-card" role="dialog" aria-modal="true" aria-labelledby="ending-title" hidden>
+    <h2 id="ending-title">You caught up with Voyager&nbsp;1.</h2>
+    <p class="ending-line">Nothing people have made is farther from home.</p>
+    <div class="ending-prize"><canvas id="ending-prize-pic" aria-hidden="true"></canvas><span><strong>Golden record</strong><small>A new paint for your rocket.</small></span></div>
+    <p class="ending-next" id="ending-next"></p>
+    <button type="button" class="launch" id="ending-go">Keep flying</button>
+  </div>
+</div>
+
 <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
   <filter id="sew" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="1" seed="2" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="1.1"/></filter>
   <filter id="inkstamp" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.9 1.62" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
@@ -214,11 +227,13 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
   <h2 id="album-title">Album</h2>
-  <p class="note lede">Every badge is fuel. Fuel takes your rocket to real places.</p>
+  <p class="note lede">Every badge is fuel. Fuel takes your rocket to real places, out to where Voyager 1 flies.</p>
   <p class="note new" id="album-next"></p>
   <div class="trip-bar wide"><i id="album-bar"></i></div>
   <div class="album" id="album-page"></div>
   <p class="note" id="album-fact" role="status"></p>
+  <button type="button" class="trip paper far" id="album-far"><span class="trip-pic"><canvas id="album-far-pic" aria-hidden="true"></canvas></span><span class="trip-w"><strong id="album-far-t"></strong><small id="album-far-s"></small></span></button>
+  <p class="note cap" id="album-lap" hidden>On a later trip, a better rim replaces the old one. A worse one changes nothing.</p>
   <p class="note cap">The rim shows how you flew there. Gold: two thirds of the badges on the way were first tries. Silver: one third. Bronze: fewer.</p>
 </section>
 
