@@ -158,7 +158,7 @@
     'Saturn’s main rings are about 280,000 kilometres across. In most places they are only about ten metres thick.': 'Saturns Hauptringe sind etwa 280 000 Kilometer breit. An den meisten Stellen sind sie nur rund zehn Meter dick.',
     'Titan is the only moon with thick air, and it has lakes of liquid methane. The Huygens probe landed there in January 2005.': 'Titan ist der einzige Mond mit dichter Luft, und er hat Seen aus flüssigem Methan. Die Sonde Huygens landete dort im Januar 2005.',
     'Uranus lies on its side, tipped over by 98 degrees. One trip round the Sun takes it 84 years.': 'Uranus liegt auf der Seite, um 98 Grad gekippt. Für eine Runde um die Sonne braucht er 84 Jahre.',
-    'Neptune has the fastest winds we know of on any planet, about 2,000 kilometres an hour.': 'Neptun hat die schnellsten Winde, die wir von einem Planeten kennen: etwa 2000 Kilometer pro Stunde.',
+    'Neptune has the fastest winds in the solar system, about 2,000 kilometres an hour.': 'Neptun hat die schnellsten Winde im Sonnensystem, etwa 2000 Kilometer pro Stunde.',
     'Pluto has a heart-shaped plain of frozen nitrogen about 1,000 kilometres across. New Horizons photographed it in July 2015.': 'Pluto hat eine herzförmige Ebene aus gefrorenem Stickstoff, etwa 1000 Kilometer breit. New Horizons fotografierte sie im Juli 2015.',
     'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.': 'Etwa 18 Milliarden Kilometer draussen weicht der Wind der Sonne dem Gas zwischen den Sternen. Voyager 1 überquerte diese Grenze im August 2012.',
     'Flyby flies upright.': 'Flyby fliegt hochkant.', 'Turn your phone.': 'Dreh dein Handy.'

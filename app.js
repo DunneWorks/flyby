@@ -113,7 +113,7 @@
     { name: 'Saturn', to: 'Saturn', at: 72, fact: 'Saturn\u2019s main rings are about 280,000 kilometres across. In most places they are only about ten metres thick.' },
     { name: 'Titan', to: 'Titan', at: 86, fact: 'Titan is the only moon with thick air, and it has lakes of liquid methane. The Huygens probe landed there in January 2005.' },
     { name: 'Uranus', to: 'Uranus', at: 102, fact: 'Uranus lies on its side, tipped over by 98 degrees. One trip round the Sun takes it 84 years.' },
-    { name: 'Neptune', to: 'Neptune', at: 120, fact: 'Neptune has the fastest winds we know of on any planet, about 2,000 kilometres an hour.' },
+    { name: 'Neptune', to: 'Neptune', at: 120, fact: 'Neptune has the fastest winds in the solar system, about 2,000 kilometres an hour.' },
     { name: 'Pluto', to: 'Pluto', at: 140, fact: 'Pluto has a heart-shaped plain of frozen nitrogen about 1,000 kilometres across. New Horizons photographed it in July 2015.' },
     { name: 'The edge', to: 'the edge of the Sun\u2019s reach', at: 164, fact: 'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.' }
   ];
@@ -2154,7 +2154,7 @@
       var hops = tripCount();
       if (hops.length) {
         rec.hops = (rec.hops || []).concat(hops);
-        setTimeout(function () { toast('You reached ' + PLACES[hops[hops.length - 1]].to + '!', 4200); }, found >= 0 ? 6000 : 1500);
+        setTimeout(function () { var k = hops[hops.length - 1]; toast('You reached ' + PLACES[k].to + '!', 4600, placeBadge(k, store.trip.got[k])); }, found >= 0 ? 6000 : 1500);
       }
       if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); }
       else {
@@ -2802,9 +2802,12 @@
   $('help-board').hidden = !BOARD;
 
   var toastTimer = 0;
-  function toast(t, ms) {
+  function toast(t, ms, pic) {
     var el = $('toast');
-    el.textContent = t;
+    el.textContent = '';
+    el.classList.toggle('pic', !!pic);
+    if (pic) { var p = document.createElement('span'); p.className = 'toast-pic'; p.innerHTML = pic; el.appendChild(p); }
+    var w = document.createElement('span'); w.textContent = t; el.appendChild(w);
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2200);

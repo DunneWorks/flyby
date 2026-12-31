@@ -260,3 +260,6 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .slot.sp { width: 10.4%; margin-top: -5.2cqw; }
 .slot.sp .pb { width: 100%; --pb: 10.4cqw; }
 .slot.sp.on .pb { outline: 2px solid #B8322A; outline-offset: 2px; }
+/* A toast with a picture: the badge of the place just reached. */
+.toast.pic { display: flex; align-items: center; gap: 12px; text-align: left; padding-left: 10px; }
+.toast-pic { flex: none; width: 54px; --pb: 54px; }
