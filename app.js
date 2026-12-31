@@ -617,6 +617,7 @@
       if (!wb.hole && !wb.pulsar) worlds.push({ x: v.ox + wb.x * v.s, y: v.oy + wb.y * v.s, r: wb.r * v.s, kind: wb.kind, tint: wb.tint });
     }
     var real = !!(SPACE && SPACE.ok && worlds.length <= SPACE.max && SPACE.paint(g, v.w, v.h, g.canvas.width / v.w, worlds, C.hashString('sky' + level.seed), rgb01(e.bg).map(function (x) { return x * 0.74; })));
+    if (real) skyWash(g, e, level.seed);
     if (v === view) game.sky = real;
     g.translate(v.ox, v.oy);
     g.scale(v.s, v.s);
@@ -650,6 +651,32 @@
     g.restore();
   }
 
+  // Space is not one flat colour: a warm glow in one corner, a pale one opposite, and a deeper floor.
+  function skyWash(g, e, seed) {
+    var cw = g.canvas.width, ch = g.canvas.height, r = Math.max(cw, ch), s = Math.abs(seed | 0);
+    var ax = cw * (0.12 + 0.76 * ((s % 7) / 6)), ay = ch * (s % 2 ? 0.16 : 0.8), bx = cw - ax, by = ch - ay;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'screen';
+    if (ART.clouds) {
+      // painted clouds of light, turned a different way for each system
+      g.save(); g.globalAlpha = 0.72; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+      if (s % 2) { g.translate(cw, 0); g.scale(-1, 1); }
+      if (s % 3 === 0) { g.translate(0, ch); g.scale(1, -1); }
+      g.drawImage(ART.clouds, 0, 0, cw, ch);
+      g.restore();
+    }
+    var w1 = g.createRadialGradient(ax, ay, 0, ax, ay, r * 0.7);
+    w1.addColorStop(0, rgba(e.a, ART.clouds ? 0.14 : 0.34)); w1.addColorStop(0.45, rgba(e.a, ART.clouds ? 0.04 : 0.1)); w1.addColorStop(1, rgba(e.a, 0));
+    g.fillStyle = w1; g.fillRect(0, 0, cw, ch);
+    var w2 = g.createRadialGradient(bx, by, 0, bx, by, r * 0.62);
+    w2.addColorStop(0, rgba(e.b, 0.2)); w2.addColorStop(1, rgba(e.b, 0));
+    g.fillStyle = w2; g.fillRect(0, 0, cw, ch);
+    g.globalCompositeOperation = 'multiply';
+    var w3 = g.createLinearGradient(0, 0, 0, ch);
+    w3.addColorStop(0, rgba(e.ink, 0)); w3.addColorStop(0.55, rgba(e.ink, 0.08)); w3.addColorStop(1, rgba(e.ink, 0.5));
+    g.fillStyle = w3; g.fillRect(0, 0, cw, ch);
+    g.restore();
+  }
   function paintBackdrop() {
     if (!game.level || !view.w) return;
     backdrop.width = canvas.width; backdrop.height = canvas.height;
@@ -922,6 +949,82 @@
     else { g.lineTo(x + L - 2.2, y + w); g.quadraticCurveTo(x + L - 0.8, y + w, x + L, y); }
     g.fill();
   }
+  // ---------- Painted art: one photo of a tin rocket and one of a booster, repainted for every paint job ----------
+  // The photos are cream with red parts. Each pixel is sorted into hull, nose, fin, porthole rim, glass or bare
+  // metal, and the painted parts take the paint job's colour while keeping the photo's light and shade.
+  var ART = {}, artTint = {}, artCount = 0;
+  function loadArt(name, src, wide) {
+    var im = new Image();
+    im.onload = function () {
+      var c = document.createElement('canvas'); c.width = wide; c.height = Math.round(wide * im.height / im.width);
+      var cg = c.getContext('2d', { willReadFrequently: true }); cg.drawImage(im, 0, 0, c.width, c.height);
+      ART[name] = name === 'clouds' ? c : { w: c.width, h: c.height, px: cg.getImageData(0, 0, c.width, c.height) };
+      artTint = {}; artCount = 0;
+      paintBackdrop(); paintCountShip();
+      if (homeOn) { fillHome(); paintHome(); }
+      if (openSheet && openSheet.id === 'sheet-hangar') paintHangar();
+      requestFrame();
+    };
+    im.src = src;
+  }
+  function tintArt(name, key, paintPx) {
+    var a = ART[name], c = document.createElement('canvas'), cg, out, s = a.px.data, d, n = a.w * a.h, i;
+    c.width = a.w; c.height = a.h; cg = c.getContext('2d'); out = cg.createImageData(a.w, a.h); d = out.data;
+    for (i = 0; i < n; i++) {
+      if (s[i * 4 + 3] < 4) continue;
+      paintPx(s[i * 4], s[i * 4 + 1], s[i * 4 + 2], (i % a.w) / a.w, ((i / a.w) | 0) / a.h, d, i * 4);
+      d[i * 4 + 3] = s[i * 4 + 3];
+    }
+    cg.putImageData(out, 0, 0);
+    if (++artCount > 90) { artTint = {}; artCount = 1; }
+    return (artTint[key] = c);
+  }
+  // One painted pixel: colour T, as bright as the photo was there (f), with the photo's shine (hl) kept white.
+  function tinPx(d, o, T, f, hl, v) {
+    for (var k = 0; k < 3; k++) {
+      var base = T[k] * Math.min(f, 1) + (f > 1 ? (255 - T[k]) * Math.min(1, (f - 1) * 2.5) : 0);
+      d[o + k] = base + (v - base) * hl;
+    }
+  }
+  function paintRgb(e, key) { return rgb01(pc(e, key)).map(function (x) { return x * 255; }); }
+  function isRed(r, g, b) { return r > g * 1.25 && r > b * 1.25 && r - Math.max(g, b) > 28; }
+  function shine(r, g, b) { var mx = Math.max(r, g, b); return Math.max(0, Math.min(1, (0.6 - (mx ? (mx - Math.min(r, g, b)) / mx : 0)) / 0.4)); }
+  function rocketSprite(e, P) {
+    var key = 'r|' + P.id + '|' + e.fg + e.a + e.b + e.ink;
+    if (artTint[key]) return artTint[key];
+    var hull = paintRgb(e, P.hull), nose = paintRgb(e, P.nose), fin = paintRgb(e, P.fin), rim = P.hull === 'fg' ? fin : paintRgb(e, 'fg');
+    var stripe = P.stripes ? paintRgb(e, P.stripes) : null, check = P.checks ? paintRgb(e, P.checks) : null, glass = P.win === 'ink' ? null : paintRgb(e, P.win);
+    return tintArt('rocket', key, function (r, g, b, fx, fy, d, o) {
+      var lum = 0.3 * r + 0.59 * g + 0.11 * b, red = isRed(r, g, b), T;
+      if (fx > 0.845 || red) {
+        T = fx > 0.8 ? nose : (fx < 0.37 ? fin : rim);
+        tinPx(d, o, T, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
+      } else if (b > r + 12 && b >= g && fx > 0.5 && fx < 0.7) {
+        if (glass) tinPx(d, o, glass, 0.5 + lum / 150, 0, lum); else { d[o] = r; d[o + 1] = g; d[o + 2] = b; }
+      } else if (fx < 0.105) {
+        d[o] = r; d[o + 1] = g; d[o + 2] = b;                       // the engine bell stays bare metal
+      } else {
+        T = hull;
+        if (stripe && ((fx > 0.385 && fx < 0.41) || (fx > 0.43 && fx < 0.455))) T = stripe;
+        if (check && fx > 0.385 && fx < 0.469 && (Math.floor((fx - 0.385) / 0.028) + Math.floor(fy / 0.0774)) % 2 === 0) T = check;
+        tinPx(d, o, T, lum / 226, 0, lum);
+      }
+    });
+  }
+  function boosterSprite(e, B, P) {
+    var colKey = B.col || P.fin, key = 'b|' + colKey + '|' + (B.band || '') + '|' + e.fg + e.a + e.b + e.ink;
+    if (artTint[key]) return artTint[key];
+    var col = paintRgb(e, colKey), band = B.band ? paintRgb(e, B.band) : null;
+    return tintArt('booster', key, function (r, g, b, fx, fy, d, o) {
+      var lum = 0.3 * r + 0.59 * g + 0.11 * b;
+      if (fx < 0.115 && !isRed(r, g, b)) { d[o] = r; d[o + 1] = g; d[o + 2] = b; return; }
+      tinPx(d, o, band && fx > 0.2 && fx < 0.3 ? band : col, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
+    });
+  }
+  loadArt('rocket', 'art/rocket.webp', 440);
+  loadArt('booster', 'art/booster.webp', 200);
+  loadArt('clouds', 'art/clouds.webp', 256);
+
   function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size) {
     if (heldProbes && g === waxG) { heldProbes.push([e, x, y, ux, uy, flame, boosters, now, paint, size]); return; }
     var P = paint || byId(PAINTS, lookNow('paint')), i, j;
@@ -950,6 +1053,17 @@
       g.moveTo(-6.4, -1); g.quadraticCurveTo(-6.4 - f2 * 0.26, -1.25, -6.4 - f2 * 0.46, 0); g.quadraticCurveTo(-6.4 - f2 * 0.26, 1.25, -6.4, 1);
       g.fill();
       g.translate(1.2, 0);
+    }
+    if (ART.rocket) {
+      // The painted rocket, with its boosters over the fins.
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(rocketSprite(e, P), -8.4, -3.72, 20.6, 7.45);
+      if (boosters && ART.booster) {
+        var Bp = boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters, offp = 2.5 + Bp.wid, bs = boosterSprite(e, Bp, P), sd;
+        for (sd = -1; sd <= 1; sd += 2) g.drawImage(bs, -4.3 - Bp.len, sd * offp - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1);
+      }
+      g.restore();
+      return;
     }
     // Swept fins, the engine bell, the two boosters, then the hull with its painted nose,
     // a seam, an engine band and a porthole. Each round part is shaded like pressed tin.
@@ -1024,6 +1138,19 @@
     { id: 'brass', name: 'Brass band', pack: true, hull: 'b', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
     { id: 'hotrod', name: 'Hot rod', pack: true, hull: 'a', nose: 'ink', fin: 'ink', win: 'ink', checks: 'fg', how: 'Supporter set', ok: backer }
   ];
+  // One of these is the prize each week, in turn, for finishing that week in the top 10.
+  function wonPrize(id) { return function () { return !!store.prizes && store.prizes.indexOf(id) >= 0; }; }
+  var PRIZES = [
+    { id: 'wk-pennant', name: 'Pennant', hull: '#F5F0E1', nose: '#FFC83A', fin: '#FFC83A', win: 'ink', stripes: '#D8412C' },
+    { id: 'wk-ice', name: 'Ice comet', hull: '#DDF3FF', nose: '#17699C', fin: '#5AC8F0', win: 'ink', stripes: '#17699C' },
+    { id: 'wk-ember', name: 'Ember', hull: '#1C2230', nose: '#FF5B38', fin: '#FF5B38', win: 'b', edge: '#FF5B38' },
+    { id: 'wk-orchid', name: 'Orchid', hull: '#E9D5FF', nose: '#5A2A82', fin: '#5A2A82', win: 'ink', checks: '#5A2A82' },
+    { id: 'wk-lime', name: 'Lime racer', hull: '#D9F26B', nose: '#0F6B5E', fin: '#0F6B5E', win: 'ink', stripes: '#0F6B5E' },
+    { id: 'wk-royal', name: 'Royal', hull: '#2340C4', nose: '#FFC83A', fin: '#FFC83A', win: 'b', stripes: '#FFC83A' }
+  ];
+  PRIZES.forEach(function (p) { p.prize = true; p.how = 'Top 10 in its week.'; p.ok = wonPrize(p.id); });
+  var SHOP = PAINTS.slice();
+  PAINTS = PAINTS.concat(PRIZES);
   var BOOSTS = [
     { id: 'twin', name: 'Twin', len: 3.4, wid: 1.2, how: '', ok: function () { return true; } },
     { id: 'darts', name: 'Darts', len: 4.6, wid: 0.95, tip: 'point', how: 'Fly on three different days.', ok: function (s) { return s.played >= 3; } },
@@ -1179,6 +1306,83 @@
     });
   }
   // The hangar is a station in orbit past the last system. The rocket docks there at the end of a tour.
+  // The station, drawn around 0,0 and about 300 wide: a wheel, a hub with lit windows, solar wings,
+  // and an arm with the player's own rocket on the end of it.
+  // The painted station (art/station.webp). Until it has loaded, or if it is missing, the drawn one below is used.
+  var stationArt = new Image(), stationOk = false;
+  stationArt.onload = function () { stationOk = true; if (homeOn) paintHome(); if (openSheet && openSheet.id === 'sheet-hangar') paintDock(); };
+  stationArt.src = 'art/station.webp';
+  function drawStation(g, e) {
+    var i, halo = g.createRadialGradient(0, 0, 10, 0, 0, 190);
+    halo.addColorStop(0, rgba(e.fg, 0.16)); halo.addColorStop(1, rgba(e.fg, 0));
+    g.fillStyle = halo; g.beginPath(); g.arc(0, 0, 190, 0, Math.PI * 2); g.fill();
+    if (stationOk) {
+      // the rocket first, so the claw at the end of the arm closes over its tail
+      drawProbe(g, e, 139, -116, 0.87, -0.5, 0, true, 0, null, 3);
+      g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.shadowColor = 'rgba(0,0,24,0.4)'; g.shadowBlur = 24; g.shadowOffsetY = 12;
+      g.drawImage(stationArt, -150, -125, 300, 250);
+      g.restore();
+      return;
+    }
+    g.save(); g.rotate(-0.2); g.lineCap = 'round'; g.lineJoin = 'round';
+    function ring(a0, a1, far) {
+      g.strokeStyle = rgba(e.ink, 0.8); g.lineWidth = 17; g.beginPath(); g.ellipse(0, 0, 104, 39, 0, a0, a1); g.stroke();
+      g.strokeStyle = e.fg; g.lineWidth = 12; g.beginPath(); g.ellipse(0, 0, 104, 39, 0, a0, a1); g.stroke();
+      if (far) { g.strokeStyle = rgba(e.ink, 0.34); g.lineWidth = 12; g.beginPath(); g.ellipse(0, 0, 104, 39, 0, a0, a1); g.stroke(); return; }
+      g.strokeStyle = e.a; g.lineWidth = 12; g.lineCap = 'butt'; g.setLineDash([12, 46]);
+      g.beginPath(); g.ellipse(0, 0, 104, 39, 0, a0 + 0.16, a1); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = 'rgba(0,0,0,0.24)'; g.lineWidth = 4; g.beginPath(); g.ellipse(0, 4, 104, 39, 0, a0 + 0.05, a1 - 0.05); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -3.6, 104, 39, 0, a0 + 0.05, a1 - 0.05); g.stroke();
+      g.lineCap = 'round'; g.strokeStyle = rgba(e.ink, 0.8); g.lineWidth = 3; g.setLineDash([0.1, 11.5]);
+      g.beginPath(); g.ellipse(0, 0.4, 104, 39, 0, a0 + 0.1, a1 - 0.1); g.stroke(); g.setLineDash([]);
+    }
+    ring(Math.PI, Math.PI * 2, true);
+    g.strokeStyle = rgba(e.fg, 0.75); g.lineWidth = 3;
+    [[-96, -15], [96, -15], [-60, 31], [60, 31]].forEach(function (p) { g.beginPath(); g.moveTo(0, 0); g.lineTo(p[0], p[1]); g.stroke(); });
+    // solar wings on a truss under the wheel
+    g.strokeStyle = rgba(e.ink, 0.9); g.lineWidth = 4; g.beginPath(); g.moveTo(-92, 70); g.lineTo(92, 70); g.stroke();
+    [-1, 1].forEach(function (sd) {
+      var x0 = sd < 0 ? -94 : 30, sun = g.createLinearGradient(x0, 56, x0 + 64, 84);
+      sun.addColorStop(0, '#3D66E0'); sun.addColorStop(0.5, '#1B2F86'); sun.addColorStop(1, '#101B52');
+      g.fillStyle = e.ink; g.fillRect(x0 - 2, 55, 68, 30);
+      g.fillStyle = sun; g.fillRect(x0, 57, 64, 26);
+      g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1;
+      for (i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x0 + i * 64 / 6, 57); g.lineTo(x0 + i * 64 / 6, 83); g.stroke(); }
+      g.beginPath(); g.moveTo(x0, 70); g.lineTo(x0 + 64, 70); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(x0, 57); g.lineTo(x0 + 26, 57); g.lineTo(x0 + 8, 83); g.lineTo(x0, 83); g.fill();
+    });
+    // the hub: a tin cylinder, lit from the left
+    g.strokeStyle = e.ink; g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, -62); g.lineTo(0, -92); g.stroke();
+    g.beginPath(); g.arc(0, -84, 7, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+    g.fillStyle = e.a; g.shadowColor = e.a; g.shadowBlur = 10; g.beginPath(); g.arc(0, -94, 2.8, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = e.ink; g.beginPath(); g.roundRect(-21, -64, 42, 128, 9); g.fill();
+    g.fillStyle = e.fg; g.beginPath(); g.roundRect(-18, -61, 36, 122, 7); g.fill();
+    g.save(); g.beginPath(); g.roundRect(-18, -61, 36, 122, 7); g.clip();
+    g.fillStyle = e.a; g.fillRect(-18, -61, 36, 15); g.fillRect(-18, 46, 36, 15);
+    g.fillStyle = rgba(e.ink, 0.85); g.fillRect(-18, -44, 36, 1.6); g.fillRect(-18, 43, 36, 1.6); g.fillRect(-18, -1, 36, 1.2);
+    var tin = g.createLinearGradient(-18, 0, 18, 0);
+    tin.addColorStop(0, 'rgba(0,0,0,0.1)'); tin.addColorStop(0.22, 'rgba(255,255,255,0.5)'); tin.addColorStop(0.46, 'rgba(255,255,255,0)');
+    tin.addColorStop(0.7, 'rgba(0,0,0,0.12)'); tin.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = tin; g.fillRect(-18, -61, 36, 122);
+    g.restore();
+    [-26, -12, 14, 28].forEach(function (y) {
+      g.fillStyle = e.ink; g.beginPath(); g.arc(-3, y, 5.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = e.b; g.shadowColor = e.b; g.shadowBlur = 9; g.beginPath(); g.arc(-3, y, 3.6, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(-4.2, y - 1.2, 1.1, 0, Math.PI * 2); g.fill();
+    });
+    ring(0, Math.PI, false);
+    // the arm, and the rocket nose-in on its clamp
+    g.strokeStyle = e.ink; g.lineWidth = 9; g.beginPath(); g.moveTo(20, -52); g.lineTo(150, -52); g.stroke();
+    g.strokeStyle = e.fg; g.lineWidth = 5; g.beginPath(); g.moveTo(20, -52); g.lineTo(150, -52); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(22, -50.4); g.lineTo(148, -50.4); g.stroke();
+    g.strokeStyle = rgba(e.ink, 0.7); g.lineWidth = 1.4;
+    for (i = 0; i < 6; i++) { g.beginPath(); g.moveTo(40 + i * 19, -54.5); g.lineTo(40 + i * 19, -49.5); g.stroke(); }
+    g.fillStyle = e.ink; g.beginPath(); g.roundRect(146, -59, 9, 14, 2); g.fill();
+    g.fillStyle = e.b; g.shadowColor = e.b; g.shadowBlur = 8; g.beginPath(); g.arc(150.5, -52, 2.2, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+    drawProbe(g, e, 188, -52, -1, 0, 0, true, 0, null, 3);
+    g.restore();
+  }
   function paintDock() {
     var c = $('hangar-dock'); if (!c) return;
     var d = Math.min(window.devicePixelRatio || 1, 3), w = c.clientWidth || 330, h = 132, g = c.getContext('2d'), e = game.ed, i;
@@ -1191,34 +1395,14 @@
       var sx = (i * 97.3) % w, sy = (i * 53.7) % h, sr = i % 7 === 0 ? 1.3 : 0.7;
       g.fillStyle = rgba(e.fg, i % 3 ? 0.45 : 0.85); g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
     }
-    var cx = w * 0.4, cy = h * 0.52;
-    g.save(); g.translate(cx, cy); g.rotate(-0.22);
-    // the wheel: far half, spokes, hub, near half
-    g.lineCap = 'round';
-    g.strokeStyle = rgba(e.ink, 0.55); g.lineWidth = 9; g.beginPath(); g.ellipse(0, 0, 62, 24, 0, Math.PI, Math.PI * 2); g.stroke();
-    g.strokeStyle = e.fg; g.lineWidth = 6.5; g.beginPath(); g.ellipse(0, 0, 62, 24, 0, Math.PI, Math.PI * 2); g.stroke();
-    g.strokeStyle = rgba(e.fg, 0.8); g.lineWidth = 2.2;
-    [[-58, -8], [58, -8], [-36, 19], [36, 19]].forEach(function (p) { g.beginPath(); g.moveTo(0, 0); g.lineTo(p[0], p[1]); g.stroke(); });
-    g.fillStyle = e.ink; g.fillRect(-12, -30, 24, 60);
-    g.fillStyle = e.fg; g.fillRect(-10, -28, 20, 56);
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(2, -28, 8, 56);
-    g.fillStyle = e.a; g.fillRect(-10, -28, 20, 7); g.fillRect(-10, 21, 20, 7);
-    g.fillStyle = e.b; for (i = -1; i <= 1; i++) { g.beginPath(); g.arc(-3, i * 11, 2.4, 0, Math.PI * 2); g.fill(); }
-    g.strokeStyle = rgba(e.ink, 0.55); g.lineWidth = 9; g.beginPath(); g.ellipse(0, 0, 62, 24, 0, 0, Math.PI); g.stroke();
-    g.strokeStyle = e.fg; g.lineWidth = 6.5; g.beginPath(); g.ellipse(0, 0, 62, 24, 0, 0, Math.PI); g.stroke();
-    g.strokeStyle = e.a; g.lineWidth = 6.5; g.setLineDash([7, 34]); g.beginPath(); g.ellipse(0, 0, 62, 24, 0, 0.2, Math.PI); g.stroke(); g.setLineDash([]);
-    // the docking arm, out to the right
-    g.strokeStyle = e.ink; g.lineWidth = 6; g.beginPath(); g.moveTo(10, -34); g.lineTo(96, -34); g.stroke();
-    g.strokeStyle = e.fg; g.lineWidth = 3.6; g.beginPath(); g.moveTo(10, -34); g.lineTo(96, -34); g.stroke();
-    g.fillStyle = e.b; g.beginPath(); g.arc(98, -34, 3.2, 0, Math.PI * 2); g.fill();
-    g.restore();
-    // the rocket, nose in at the end of the arm
-    var ax = cx + 98 * Math.cos(-0.22) + 34 * Math.sin(-0.22) + 32, ay = cy + 98 * Math.sin(-0.22) - 34 * Math.cos(-0.22) - 7;
-    drawProbe(g, e, ax, ay, -Math.cos(0.22), Math.sin(0.22), 0, true, 0, null, 2.6);
+    var cx = w * 0.4, cy = h * 0.55;
+    g.save(); g.translate(cx, cy); g.scale(0.5, 0.5); drawStation(g, e); g.restore();
   }
   function paintHangar() {
     paintDock();
-    fillTiles($('hangar-paints'), PAINTS, 'paint');
+    fillTiles($('hangar-paints'), SHOP, 'paint');
+    fillTiles($('hangar-prizes'), PRIZES, 'paint');
+    $('hangar-prizes').previousElementSibling.hidden = $('hangar-prizes').previousElementSibling.previousElementSibling.hidden = $('hangar-prizes').hidden = !BOARD;
     fillTiles($('hangar-boosts'), BOOSTS, 'boost');
     fillTiles($('hangar-trails'), TRAILS, 'trail');
     fillTiles($('hangar-rings'), RINGS, 'ring');
@@ -1822,7 +2006,7 @@
 
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && openSheet) { closeSheet(); return; }
-    if (openSheet || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (openSheet || homeOn || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     var big = ev.shiftKey ? 8 : 1;
     var vx = game.aim.vx, vy = game.aim.vy;
     var sp = Math.sqrt(vx * vx + vy * vy);
@@ -1867,6 +2051,8 @@
     var done = function () { if (openSheet !== el) el.hidden = true; if (!openSheet) scrim.hidden = true; };
     if (instant) done(); else setTimeout(done, reduceMotion ? 10 : 480);
     requestFrame();
+    if (el.id === 'sheet-result' && game.rec && game.rec.done && !homeOn) showHome();
+    else if (homeOn) { fillHome(); paintHome(); }
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
   scrim.addEventListener('click', function () { closeSheet(); });
@@ -1932,20 +2118,8 @@
     var st = store.stats;
     figures($('result-figures'), [['Streak', st.streak], ['Best streak', st.best], ['Fewest launches', st.bestRun || '\u2013']]);
     var story = STORIES.length ? STORIES[storyIndex()] : null;
-    $('story-title').hidden = $('story-text').hidden = !story;
-    if (story) {
-      $('story-title').textContent = 'From home: ' + story.t;
-      $('story-text').textContent = won ? story.s
-        : 'The line stayed dark tonight, and this message with it. It will be sent again in ' + STORIES.length + ' days.';
-    }
-    var plate = $('story-plate');
-    plate.hidden = !(story && won);
-    plate.innerHTML = plate.hidden ? '' : storyPlate(PLATES[storyIndex() % PLATES.length]);
-    $('story-why').hidden = plate.hidden;
-    $('story-why').textContent = plate.hidden ? '' : WHY[WHY_OF.charAt(storyIndex() % WHY_OF.length)];
-    var more = $('story-more');
-    more.hidden = !(story && won && story.u);
-    if (!more.hidden) more.href = story.u;
+    $('result-story').hidden = !(story && won);
+    $('result-story').textContent = story && won ? 'New in the logbook: ' + story.t + '.' : '';
     var fresh = freshLooks(), names = [];
     for (var f = 0; f < fresh.length; f++) names.push(fresh[f].name);
     $('result-new').hidden = $('btn-hangar-result').hidden = !names.length;
@@ -1954,7 +2128,6 @@
     paintJoin();
     if (canSend(rec) && store.name && rec.sent !== true) sendRun();
     else if (BOARD && rec.sent === true && !board) loadBoard();
-    $('btn-poster').hidden = !canSharePoster();
     clearInterval(countdownTimer);
     var next = $('result-next');
     var tick = function () {
@@ -1972,7 +2145,22 @@
   function showStats() {
     var st = store.stats;
     var pairs = [['Runs', st.played], ['Cleared', st.cleared], ['Streak', st.streak], ['Fewest launches', st.bestRun || '\u2013']];
-    if (STORIES.length) pairs.push(['Messages home', storiesRead()]);
+    var box = $('log-cards'), got = Object.keys(store.stories || {}).map(Number).sort(function (a, b) { return a - b; });
+    box.textContent = '';
+    $('log-title').textContent = 'Stories from home: ' + got.length + ' of ' + STORIES.length;
+    got.forEach(function (ix) {
+      var s = STORIES[ix]; if (!s) return;
+      var card = document.createElement('article'), pic = document.createElement('div'), name = document.createElement('h4'), text = document.createElement('p');
+      card.className = 'card'; pic.className = 'plate'; text.className = 'note';
+      pic.innerHTML = storyPlate(PLATES[ix % PLATES.length]);
+      name.textContent = s.t; text.textContent = s.s;
+      card.appendChild(pic); card.appendChild(name); card.appendChild(text);
+      if (s.u) { var more = document.createElement('a'); more.className = 'text more'; more.target = '_blank'; more.rel = 'noopener'; more.href = s.u; more.textContent = 'More on Wikipedia'; card.appendChild(more); }
+      box.appendChild(card);
+    });
+    $('log-more').textContent = got.length >= STORIES.length ? 'You have them all.'
+      : (got.length ? (STORIES.length - got.length) + ' more to bring home. Link all eight systems in a day to get the next one.'
+        : 'Link all eight systems in a day and you bring a story home.');
     figures($('stats-figures'), pairs);
     var rec = store.days[dayKey(new Date())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
@@ -1986,22 +2174,12 @@
     showSheet('sheet-stats');
   }
 
-  $('btn-stats').addEventListener('click', showStats);
+  $('btn-home').addEventListener('click', function () { showHome(); });
+  $('btn-dock').addEventListener('click', function () { closeSheet(); });
   $('btn-hangar').addEventListener('click', showHangar);
   $('btn-hangar-log').addEventListener('click', showHangar);
   $('btn-hangar-result').addEventListener('click', showHangar);
   $('btn-help').addEventListener('click', function () { showSheet('sheet-help'); });
-
-  // ---------- Sharing ----------
-
-  function shareText() {
-    var rec = game.rec, won = rec.done === 'won', tally = runTally();
-    var row = tally.join('\u00B7');
-    if (!won) row = row.replace(/\d+$/, 'x');
-    var story = STORIES.length ? ' \u00B7 ' + STORIES[storyIndex()].t : '';
-    return 'Flyby No. ' + dayNumber(game.date) + story + '\n' + (won ? STAGES + '/' + STAGES + ' with ' + probesText(usedSoFar()) : rec.stage + '/' + STAGES) +
-      '\n' + row + '\n' + location.origin + location.pathname;
-  }
 
   // ---------- The shared board ----------
   // A finished run can go on the day's board under a name the player picks.
@@ -2080,6 +2258,7 @@
       boardBusy = false;
       if (key === game.key) board = b;
       paintJoin(); paintBoard();
+      if (homeOn) fillHome();
     }, function () {
       boardBusy = false;
       boardErr = 'The board can\u2019t be reached right now.';
@@ -2179,68 +2358,6 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
   }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { toast('Result copied'); });
-    }
-    return Promise.reject(new Error('no clipboard'));
-  }
-
-  $('btn-share').addEventListener('click', function () {
-    var text = shareText();
-    var touch = matchMedia('(pointer: coarse)').matches;
-    var p = touch && navigator.share ? navigator.share({ text: text }) : copyText(text);
-    p.catch(function (err) {
-      if (err && err.name === 'AbortError') return;
-      copyText(text).catch(function () { toast('Could not share from this browser'); });
-    });
-  });
-
-  function canSharePoster() {
-    try {
-      if (!navigator.canShare || !window.File) return false;
-      return navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'flyby.jpg', { type: 'image/jpeg' })] });
-    } catch (e) { return false; }
-  }
-
-  // The chart on screen as a 1080 x 1920 print, title block along the foot.
-  function makePoster() {
-    var c = document.createElement('canvas');
-    c.width = 1080; c.height = 1920;
-    var g = c.getContext('2d'), e = game.ed;
-    var v = { s: 3, ox: 0, oy: 0, w: 1080, h: 1920 };
-    drawBackdrop(g, v, game.level, e, 0, 0, W, 640);
-    g.save();
-    g.scale(3, 3);
-    drawBodies(g, game.level, e, 0, 3);
-    drawPlay(g, e, { aim: false, flight: null });
-    g.restore();
-    g.fillStyle = e.fg;
-    g.fillRect(0, 1740, 1080, 180);
-    g.fillStyle = e.ink;
-    g.textBaseline = 'alphabetic';
-    g.font = '600 78px Jost, sans-serif';
-    g.fillText('Flyby', 60, 1858);
-    g.font = '500 34px Jost, Futura, sans-serif';
-    g.textAlign = 'right';
-    var won = game.rec.done === 'won';
-    var line = 'No. ' + dayNumber(game.date) + '  \u00B7  ' + dayLabel(game.date) + '  \u00B7  ' +
-      (won ? '8 of 8 with ' + probesText(usedSoFar()) : game.rec.stage + ' of ' + STAGES + ' linked');
-    g.fillText(line, 1020, 1850);
-    return c;
-  }
-
-  $('btn-poster').addEventListener('click', function () {
-    var c = makePoster();
-    c.toBlob(function (blob) {
-      if (!blob) { toast('Could not draw the chart'); return; }
-      var file = new File([blob], 'flyby.jpg', { type: 'image/jpeg' });
-      navigator.share({ files: [file] }).catch(function (err) {
-        if (!err || err.name !== 'AbortError') toast('Could not share from this browser');
-      });
-    }, 'image/jpeg', 0.9);
-  });
 
   // ---------- Sound and touch ----------
 
@@ -2457,9 +2574,125 @@
   });
   if (document.fonts && document.fonts.load) document.fonts.load('600 78px Jost');
 
+  // ---------- Home: the station. You start here, and you dock here when the tour is done. ----------
+  var elHome = $('home'), homeOn = false, homeTimer = 0;
+  function mondayOf(d) { var m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; }
+  function prizeFor(d) {
+    var m = mondayOf(d), n = PRIZES.length, wk = Math.round((Date.UTC(m.getFullYear(), m.getMonth(), m.getDate()) - Date.UTC(2026, 11, 28)) / 6048e5);
+    return PRIZES[((wk % n) + n) % n];
+  }
+  function untilMidnight() {
+    var now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+    var m = Math.max(1, Math.ceil((mid - now) / 60000)), hh = Math.floor(m / 60);
+    return hh ? hh + ' h ' + (m % 60) + ' min' : m + ' min';
+  }
+  function fillHome() {
+    var rec = game.rec, done = rec.done, st = store.stats, started = rec.stage > 0 || rec.shots.length > 0, now = new Date();
+    var stale = dayKey(now) !== game.key;
+    $('home-title').textContent = done && !stale ? 'Docked' : 'Flyby';
+    $('home-sub').textContent = 'Grand Tour No. ' + dayNumber(stale ? now : game.date) + ' \u00B7 ' + dayLabel(stale ? now : game.date);
+    var big, dim, key, got = [];
+    if (stale) { big = 'A new tour is ready.'; dim = 'Eight new systems.'; key = 'Fly today\u2019s tour'; }
+    else if (done) {
+      big = 'Next tour in ' + untilMidnight();
+      dim = done === 'won' ? 'All eight linked with ' + probesText(usedSoFar()) + '.' : 'Out of launches at system ' + (rec.stage + 1) + '.';
+      key = 'Today\u2019s report';
+      var tally = runTally(), sewn = 0, gold = 0, i;
+      for (i = 0; i < tally.length; i++) if ((done === 'won' || i < tally.length - 1) && tally[i] <= 3) { sewn++; if (tally[i] === 1) gold++; }
+      if (sewn) got.push(sewn + (sewn === 1 ? ' patch' : ' patches') + (gold ? ', ' + gold + ' gold' : ''));
+      var fresh = freshLooks(), names = [];
+      for (i = 0; i < fresh.length; i++) names.push(fresh[i].name);
+      if (names.length) got.push('New in the hangar: ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : ''));
+      if (done === 'won' && STORIES.length) got.push('New in the logbook: ' + STORIES[storyIndex()].t);
+    } else {
+      big = started ? 'System ' + game.stage + ' of ' + STAGES + '.' : 'Eight systems today.';
+      dim = (st.streak > 1 ? st.streak + ' days in a row' : 'A new tour every day') + (st.bestRun ? ' \u00B7 best ' + st.bestRun + ' launches' : '');
+      key = started ? 'Carry on' : 'Fly today\u2019s tour';
+    }
+    $('home-big').textContent = big; $('home-dim').textContent = dim; $('home-play').textContent = key;
+    var list = $('home-got'); list.textContent = ''; list.hidden = !got.length;
+    got.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+    var nf = freshLooks().length;
+    $('home-hangar').classList.toggle('fresh', nf > 0);
+    $('home-hangar-n').textContent = nf ? nf + ' new' : earned().length + ' parts';
+    var you = board && board.week && board.week.you;
+    $('home-board').hidden = !BOARD;
+    $('home-board-n').textContent = you ? ordinal(you.rank) + ' this week' : 'This week';
+    $('home-log-n').textContent = storiesRead() + ' of ' + STORIES.length + ' stories';
+    var strip = $('home-prize'); strip.hidden = !BOARD;
+    if (BOARD) {
+      var p = prizeFor(now), left = 6 - ((now.getDay() + 6) % 7), when = left ? left + (left === 1 ? ' day left.' : ' days left.') : 'It ends tonight.';
+      $('home-prize-t').textContent = you ? 'You\u2019re ' + ordinal(you.rank) + ' this week' : 'This week\u2019s prize';
+      $('home-prize-s').textContent = p.ok() ? 'You already own the ' + p.name + ' paint.'
+        : (you && you.rank <= 10 ? 'Stay in the top 10 to win the ' + p.name + ' paint. ' + when
+          : 'Top 10 on Sunday win the ' + p.name + ' paint. ' + when);
+      var c = $('home-prize-ship'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d');
+      c.width = 64 * d; c.height = 44 * d; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, 64, 44);
+      drawProbe(g, game.ed, 30, 24, 0.94, -0.34, 4, true, 0, p, 2.3);
+    }
+  }
+  function paintHome() {
+    if (!homeOn) return;
+    var c = $('home-sky'), w = window.innerWidth, h = window.innerHeight, d = Math.min(window.devicePixelRatio || 1, 2.5), g = c.getContext('2d'), e = game.ed;
+    c.width = Math.round(w * d); c.height = Math.round(h * d);
+    var box = $('home-scene').getBoundingClientRect();
+    var S = Math.max(0.45, Math.min(1.3, box.width / 400, box.height / 300));
+    var cx = box.left + box.width * 0.42, cy = box.top + box.height * 0.5;
+    var worlds = [{ x: cx + 168 * S, y: cy + 118 * S, r: 28 * S, kind: 1, tint: 0 }, { x: box.left + box.width * 0.86, y: box.top + 34, r: 10 * S, kind: 3, tint: 1 }];
+    var real = !!(SPACE && SPACE.ok && SPACE.paint(g, w, h, d, worlds, 41, rgb01(e.bg).map(function (x) { return x * 0.74; })));
+    if (real) skyWash(g, e, 5);
+    else { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = e.bg; g.fillRect(0, 0, c.width, c.height); }
+    g.setTransform(d, 0, 0, d, 0, 0);
+    if (box.height > 96) { g.save(); g.translate(cx, cy); g.scale(S, S); drawStation(g, e); g.restore(); }
+  }
+  function showHome() {
+    homeOn = true; elHome.hidden = false;
+    document.querySelector('.top').inert = document.querySelector('.bottom').inert = true;
+    fillHome(); paintHome();
+    clearInterval(homeTimer); homeTimer = setInterval(fillHome, 20000);
+    if (BOARD && store.id && !board) loadBoard();
+  }
+  function hideHome() {
+    homeOn = false; elHome.hidden = true; clearInterval(homeTimer);
+    document.querySelector('.top').inert = document.querySelector('.bottom').inert = false;
+    requestFrame();
+  }
+  // Last week's place on the board, asked once a week: the top 10 take that week's paint.
+  function checkPrize() {
+    if (!BOARD || !store.id) return;
+    var sun = mondayOf(new Date()); sun.setDate(sun.getDate() - 1);
+    var k = dayKey(sun);
+    if (store.prizeSeen === k) return;
+    boardCall('/board', { day: k, id: store.id }).then(function (b) {
+      var you = b && b.week && b.week.you, p = prizeFor(sun);
+      store.prizeSeen = k;
+      if (you && you.rank <= 10 && !p.ok()) {
+        store.prizes = store.prizes || []; store.prizes.push(p.id);
+        toast('You finished ' + ordinal(you.rank) + ' last week. The ' + p.name + ' paint is in your hangar.');
+      }
+      saveStore(); hangarBadge(); if (homeOn) fillHome();
+    }, function () { /* asked again next time */ });
+  }
+  $('home-play').addEventListener('click', function () {
+    if (dayKey(new Date()) !== game.key) { location.reload(); return; }
+    if (game.rec.done) showResult(); else hideHome();
+  });
+  $('home-hangar').addEventListener('click', showHangar);
+  $('home-board').addEventListener('click', showBoard);
+  $('home-log').addEventListener('click', showStats);
+  $('home-help').addEventListener('click', function () { showSheet('sheet-help'); });
+  $('home-prize').addEventListener('click', function () { boardWhich = 'week'; showBoard(); });
+  window.addEventListener('resize', function () { if (homeOn) paintHome(); });
+
+  // For testers: opening the game with ?reset in the address clears today's run, so it can be flown again.
+  if (/[?&]reset(=|&|$)/.test(location.search)) {
+    delete store.days[dayKey(new Date())]; saveStore();
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* the address just keeps its tail */ }
+  }
   syncSound();
   startDaily();
   layout();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
-  if (game.state === 'over') setTimeout(function () { if (!openSheet && game.state === 'over') showResult(); }, 600);
+  showHome();
+  checkPrize();
 })();
