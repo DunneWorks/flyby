@@ -103,15 +103,18 @@
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
-  <h2 id="result-title"></h2>
-  <p class="sub" id="result-sub"></p>
+  <div class="result-head">
+    <h2 id="result-title"></h2>
+    <p class="sub" id="result-sub"></p>
+    <div class="stamp" id="result-stamp"></div>
+  </div>
   <div class="plate" id="result-tour"></div>
   <p class="note cap" id="tour-note"></p>
   <button type="button" class="trip paper" id="result-trip"><span class="trip-pic" id="result-trip-pic"></span><span class="trip-w"><strong id="result-trip-t"></strong><small id="result-trip-s"></small></span></button>
-  <div class="bars" id="result-bars" role="img" hidden></div>
-  <div class="figrow"><dl class="figures" id="result-figures"></dl><div class="stamp" id="result-stamp"></div></div>
-  <p class="note new" id="result-story" hidden></p>
+  <div id="result-facts"></div>
   <p class="note new" id="result-new" hidden></p>
+  <div class="bars" id="result-bars" role="img" hidden></div>
+  <div class="figrow"><dl class="figures" id="result-figures"></dl></div>
   <div class="join" id="board-join" hidden>
     <p class="rank" id="board-rank" role="status"></p>
     <form id="board-form" novalidate>

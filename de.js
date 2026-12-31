@@ -147,6 +147,7 @@
     'You got there with a bronze rim.': 'Du bist mit Bronzerand angekommen.', 'You got there with a silver rim.': 'Du bist mit Silberrand angekommen.', 'You got there with a gold rim.': 'Du bist mit Goldrand angekommen.',
     'Bronze': 'Bronze', 'Silver': 'Silber', 'Gold': 'Gold',
     'Station guest': 'Gast der Station', 'A badge for guests of the station. You cannot earn it by playing.': 'Ein Abzeichen für Gäste der Station. Im Spiel kannst du es nicht verdienen.',
+    'New space fact.': 'Neuer Fakt.',
     'Special badge collected!': 'Sonderabzeichen gesammelt!', 'You already have this badge.': 'Dieses Abzeichen hast du schon.', 'This badge code is not known.': 'Diesen Abzeichen-Code gibt es nicht.',
     'The Moon': 'Der Mond', 'Mars': 'Mars', 'Ceres': 'Ceres', 'Io': 'Io', 'Europa': 'Europa', 'Saturn': 'Saturn', 'Titan': 'Titan', 'Uranus': 'Uranus', 'Pluto': 'Pluto', 'The edge': 'Der Rand',
     'The Moon is 384,400 kilometres away. The Apollo crews took three days to get there.': 'Der Mond ist 384 400 Kilometer entfernt. Die Apollo-Crews brauchten drei Tage bis dorthin.',

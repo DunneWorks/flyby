@@ -2398,8 +2398,11 @@
   var openSheet = null, lastFocus = null, countdownTimer = 0;
   var scrim = $('scrim');
 
-  function showSheet(id) {
-    if (openSheet) closeSheet(true);
+  // `back` is true for a page opened from the result: closing it shows the result again.
+  var returnTo = false;
+  function showSheet(id, back) {
+    if (openSheet) { returnTo = false; closeSheet(true); }
+    returnTo = !!back;
     var el = $(id);
     lastFocus = document.activeElement;
     el.hidden = false; scrim.hidden = false;
@@ -2410,8 +2413,9 @@
     el.focus({ preventScroll: true });   // not a button: Space must not trigger one by accident
   }
   function closeSheet(instant) {
-    var el = openSheet;
+    var el = openSheet, back = returnTo && !instant;
     if (!el) return;
+    returnTo = false;
     openSheet = null;
     clearInterval(countdownTimer);
     el.classList.remove('open'); scrim.classList.remove('open');
@@ -2420,6 +2424,7 @@
     requestFrame();
     if (el.id === 'sheet-result' && game.rec && game.rec.done && !homeOn) showHome();
     else if (homeOn) { fillHome(); paintHome(); }
+    if (back && game.rec && game.rec.done) { showResult(); return; }
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
   scrim.addEventListener('click', function () { closeSheet(); });
@@ -2489,9 +2494,19 @@
     var st = store.stats;
     figures($('result-figures'), [['Days in a row', st.streak], ['Most in a row', st.best], ['Fewest tries', st.bestRun || '\u2013']]);
     var todays = game.rec.facts || [];
-    $('result-story').hidden = !todays.length;
-    $('result-story').textContent = todays.length === 1 ? factLine(todays[0])
-      : 'You found ' + todays.length + ' space facts today. Your rocket got: ' + todays.map(function (n) { return partShort(PART_OF[n]); }).join(', ') + '.';
+    // Each fact found today is a card: the part it gave, the fact's name, and a tap opens the fact.
+    var box = $('result-facts'); box.textContent = '';
+    todays.forEach(function (n) {
+      var p = PART_OF[n], st = STORIES[n]; if (!p || !st) return;
+      var b = document.createElement('button'), pic = document.createElement('span'), w = document.createElement('span'),
+        t = document.createElement('strong'), u = document.createElement('small');
+      b.type = 'button'; b.className = 'trip paper hop fact';
+      pic.className = 'trip-pic'; pic.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, p.kind, p.item); }, 2));
+      w.className = 'trip-w'; t.textContent = st.t; u.textContent = 'New space fact. Your rocket got: ' + partShort(p) + '.';
+      w.appendChild(t); w.appendChild(u); b.appendChild(pic); b.appendChild(w);
+      b.addEventListener('click', function () { showStats(true); showFact(n); });
+      box.appendChild(b);
+    });
     var fresh = freshLooks(), names = [];
     for (var f = 0; f < fresh.length; f++) if (todays.indexOf(fresh[f].fact) < 0) names.push(fresh[f].name);
     $('result-new').hidden = !names.length;
@@ -2535,7 +2550,7 @@
     $('sheet-stats').scrollTop = 0;
   }
   $('fact-back').addEventListener('click', function () { $('fact-view').hidden = true; $('stats-list').hidden = false; });
-  function showStats() {
+  function showStats(back) {
     var st = store.stats;
     var pairs = [['Days played', st.played], ['Days finished', st.cleared], ['Days in a row', st.streak], ['Fewest tries', st.bestRun || '\u2013']];
     var box = $('log-cards'), e = game.ed, have = [], todo = [], i;
@@ -2566,7 +2581,7 @@
     $('btn-install').hidden = !installEvent;
     $('btn-board-log').hidden = !BOARD;
     $('stats-actions').hidden = false;
-    showSheet('sheet-stats');
+    showSheet('sheet-stats', back);
   }
 
   $('btn-home').addEventListener('click', function () { showHome(); });
@@ -2781,13 +2796,13 @@
   }
   var METAL_WORD = ['', 'Bronze', 'Silver', 'Gold'];
   var RIM_LINE = ['', 'You got there with a bronze rim.', 'You got there with a silver rim.', 'You got there with a gold rim.'];
-  function showAlbum(pick) { albumPick = typeof pick === 'number' ? pick : (store.trip.got.length ? store.trip.got.length - 1 : -1); paintAlbum(); showSheet('sheet-album'); }
+  function showAlbum(pick, back) { albumPick = typeof pick === 'number' ? pick : (store.trip.got.length ? store.trip.got.length - 1 : -1); paintAlbum(); showSheet('sheet-album', back); }
   $('album-page').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.slot'); if (!b) return;
     albumPick = +b.getAttribute('data-place'); paintAlbum(); buzz(8);
   });
   $('home-trip').addEventListener('click', function () { showAlbum(); });
-  $('result-trip').addEventListener('click', function () { showAlbum(); });
+  $('result-trip').addEventListener('click', function () { showAlbum(undefined, true); });
 
   function showBoard() {
     showSheet('sheet-board');

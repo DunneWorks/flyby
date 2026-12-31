@@ -26,6 +26,18 @@
     // the top open layer: a sheet if one is open, else home if shown, else the level
     var sheet = document.querySelector('.sheet:not([hidden])'), home = document.getElementById('home');
     var root = sheet || (home && !home.hidden ? home : document.body);
+    // the ink stamp on the result floats over the page: it must not lie on the title, the date or the badges
+    var stamp = document.getElementById('result-stamp');
+    if (sheet && sheet.id === 'sheet-result' && stamp && stamp.firstChild) {
+      var sr = stamp.getBoundingClientRect(), pad = 6;   // the rotated box and the line box both hold some air
+      ['result-title', 'result-sub'].forEach(function (id) {
+        var rg = document.createRange(); rg.selectNodeContents(document.getElementById(id));
+        var rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) if (rs[k].right > sr.left + pad && rs[k].left < sr.right - pad && rs[k].bottom > sr.top + pad && rs[k].top < sr.bottom - pad) { out.push('the stamp lies on #' + id); break; }
+      });
+      var tour = document.getElementById('result-tour').getBoundingClientRect();
+      if (sr.bottom > tour.top + 10) out.push('the stamp lies on the badges');
+    }
     var all = root.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
@@ -101,11 +113,35 @@
     for (n = 0; n < list.length; n++) { F.goTo(list[n]); await sleep(1300); note(rep, 'level ' + list[n]); }
     return finish(rep);
   }
+  // Plays today's levels with the level maker's own solution until the result opens. Start on the home screen
+  // or inside a level, in the test copy. `miss` is a list of level numbers to fail once first (for a silver day),
+  // or 'all' to miss every try and see the day lost.
+  // Runs in the background: read __regress.played ('playing', 'done' or 'stuck') to see where it is.
+  function playDay(miss) {
+    var F = window.__flyby, t0 = Date.now(), failed = {};
+    window.__regress.played = 'playing';
+    if (!$('home').hidden) { $('home-play').click(); setTimeout(function () { if (!$('home').hidden) $('home-play').click(); }, 400); }
+    var iv = setInterval(function () {
+      if (!$('sheet-result').hidden) { clearInterval(iv); window.__regress.played = 'done'; return; }
+      if (Date.now() - t0 > 240000) { clearInterval(iv); window.__regress.played = 'stuck'; return; }
+      if (!$('home').hidden) return;
+      var g = F.game;
+      if (g.state === 'cleared' || g.state === 'over') { $('launch').click(); return; }
+      if (g.state !== 'aim') return;
+      var L = g.level, so = L.solution, n = g.stage;
+      if (miss === 'all') {            // straight into the first planet at full burn: the quickest way to lose a try
+        var b = L.bodies[0], dx = b.x - L.pad.x, dy = b.y - L.pad.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        g.aim = { vx: dx / d * F.C.VMAX, vy: dy / d * F.C.VMAX };
+      } else if (miss && miss.indexOf(n) >= 0 && !failed[n]) { failed[n] = 1; g.aim = { vx: -so.vx, vy: -so.vy }; }
+      else g.aim = { vx: so.vx, vy: so.vy };
+      F.launch();
+    }, 700);
+  }
   function finish(rep) {
     if (errors.length) rep.errors = errors.slice();
     var miss = window.FlybyLang && window.FlybyLang.missed ? window.FlybyLang.missed() : [];
     if (miss.length) rep['left in English'] = miss;
     return rep;
   }
-  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels };
+  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, playDay: playDay, played: '' };
 })();
