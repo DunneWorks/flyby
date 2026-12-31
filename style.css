@@ -676,6 +676,8 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .title-card .lid { transform-box: fill-box; transform-origin: 50% 50%; animation: lid 700ms cubic-bezier(0.2, 0.8, 0.3, 1) 480ms forwards; }
 .title-card .ship { animation: ship 1050ms cubic-bezier(0.6, 0, 0.9, 0.5) 820ms forwards; }
 .title-card .burn { transform-box: fill-box; transform-origin: 50% 0%; animation: burn 90ms ease-in-out infinite alternate; }
+/* The engine lights as the rocket leaves, not while it sits in the box. */
+.title-card .ship .burn { opacity: 0; animation: burn 90ms ease-in-out infinite alternate, fade-in 80ms linear 800ms forwards; }
 .title-card .trail { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.1 11; fill: none; opacity: 0; animation: trail 500ms linear 1150ms forwards; }
 .title-card .box { animation: kick 380ms var(--ease) 820ms; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes lid { 60% { opacity: 1; } to { transform: translate(-96px, -210px) rotate(-64deg); opacity: 0; } }
@@ -807,6 +809,40 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .rules li { position: relative; padding-left: 18px; }
 .rules li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 8px; height: 8px; border-radius: 2px; background: var(--a); }
 
+/* ---------- Mission charts: the day's tour and a plate for each story ---------- */
+
+.plate { margin: 18px 0 6px; }
+.plate[hidden], .bars[hidden] { display: none; }
+.plate svg { display: block; width: 100%; height: auto; border-radius: 14px; background: var(--bg); }
+.plate .ring { fill: none; stroke: color-mix(in srgb, var(--fg) 24%, var(--bg)); stroke-width: 1.2; }
+.plate .done { fill: none; stroke: var(--b); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: plate-draw 1200ms var(--ease) both; }
+@keyframes plate-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.plate .rest { fill: none; stroke: color-mix(in srgb, var(--fg) 62%, var(--bg)); stroke-width: 2; stroke-dasharray: 5 5; }
+.plate .tip { fill: color-mix(in srgb, var(--fg) 62%, var(--bg)); }
+.plate .tip.won { fill: var(--b); }
+.plate .home, .plate .pg { fill: var(--b); }
+.plate .ring2 { fill: none; stroke: var(--b); stroke-width: 1.6; }
+.plate .stop, .plate .pf { fill: var(--fg); }
+.plate .pa { fill: var(--a); }
+.plate .stop.lost { fill: var(--ink); stroke: var(--fg); stroke-width: 1.6; }
+.plate .num.lost { fill: var(--fg); }
+.plate .wait { fill: var(--bg); stroke: color-mix(in srgb, var(--fg) 70%, var(--bg)); stroke-width: 1.6; }
+.plate .num, .plate .far { font-family: var(--display); font-size: 12px; fill: var(--ink); }
+.plate .far { fill: var(--fg); }
+.plate .pi { fill: var(--ink); }
+.plate .pm { fill: color-mix(in srgb, var(--fg) 58%, var(--bg)); }
+.plate .pc { fill: var(--ink); opacity: 0.16; }
+.plate .pl { fill: none; stroke: var(--fg); stroke-linecap: round; }
+.plate .pd { fill: none; stroke: color-mix(in srgb, var(--fg) 62%, var(--bg)); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 0.1 5; }
+.plate .ps { fill: none; stroke: color-mix(in srgb, var(--b) 62%, var(--ink)); stroke-width: 6; stroke-linecap: round; }
+.plate .rb { fill: none; stroke: var(--fg); stroke-width: 8; }
+.plate .ray { fill: none; stroke: var(--b); stroke-width: 2.6; stroke-linecap: round; }
+.plate .hg { fill: none; stroke: var(--b); stroke-width: 12; }
+.plate .hf { fill: none; stroke: var(--fg); stroke-width: 5; stroke-linecap: round; }
+.plate .ct { fill: color-mix(in srgb, var(--fg) 50%, var(--bg)); }
+.plate .ga { fill: none; stroke: color-mix(in srgb, var(--fg) 55%, var(--bg)); stroke-width: 7; stroke-linecap: round; }
+.title-card .orbits { fill: none; stroke: color-mix(in srgb, var(--fg) 13%, var(--bg)); stroke-width: 1.5; }
+
 /* ---------- First run: one thing at a time ---------- */
 
 body[data-coach="aim"] .power,
@@ -848,6 +884,7 @@ body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite
   .title-card { animation-delay: 900ms; animation-duration: 1ms; }
   .title-card .voyage { display: none; }
   .demo .loop, .demo .loop * { animation: none; }
+  .plate .done { animation: none; }
   .d1 .pull { stroke-dashoffset: 0; }
   .d1 .finger { transform: translate(-22px, 20px); }
   .d2 .trail { stroke-dashoffset: 0; }

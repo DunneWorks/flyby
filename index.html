@@ -74,10 +74,11 @@
       <circle class="dark" cx="120" cy="230" r="5.6"/><circle class="paper" cx="118.4" cy="228.4" r="1.7"/>
     </g></svg>
     <p class="line one">Somewhere far ahead, Voyager 1 has gone quiet.</p>
-    <p class="line two">Eight systems a day lie on the way. Wake their beacons, and follow the signal.</p>
+    <p class="line two">This is your Grand Tour: eight systems a day. Wake their beacons and follow the signal.</p>
     <p class="skip">Tap to skip</p>
   </div>
   <svg class="stage" viewBox="0 0 240 300">
+    <g class="orbits"><circle cx="120" cy="232" r="120"/><circle cx="120" cy="232" r="186"/><circle cx="120" cy="232" r="262"/><circle cx="120" cy="232" r="350"/></g>
     <path class="trail" d="M120 170V-460"/>
     <rect class="dark" x="48" y="172" width="144" height="26" rx="6"/>
     <g class="ship">
@@ -107,9 +108,11 @@
   </button>
   <h2 id="result-title"></h2>
   <p class="sub" id="result-sub"></p>
-  <div class="bars" id="result-bars" role="img"></div>
+  <div class="plate" id="result-tour"></div>
+  <div class="bars" id="result-bars" role="img" hidden></div>
   <dl class="figures" id="result-figures"></dl>
   <h3 id="story-title"></h3>
+  <div class="plate" id="story-plate" hidden></div>
   <p class="note" id="story-text"></p>
   <a class="text more" id="story-more" target="_blank" rel="noopener" hidden>Read the whole story on Wikipedia</a>
   <p class="note new" id="result-new" hidden></p>
@@ -188,7 +191,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
   <h2 id="help-title">Flight manual</h2>
-  <p class="note lede">Voyager 1 has gone quiet. Wake the beacons of eight systems a day and a message gets home.</p>
+  <p class="note lede">Voyager 1 has gone quiet. Your Grand Tour is eight systems a day: wake their beacons and a message gets home.</p>
   <div class="demos">
     <figure class="demo d1">
       <svg viewBox="0 0 160 104" aria-hidden="true">

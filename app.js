@@ -1047,6 +1047,90 @@
     drawProbe(g, game.ed, 19, 21, 0.74, -0.67, 3.2, true, 0, null, 2);
   }
 
+  // ---------- Mission charts ----------
+  // The day drawn as a tour chart (orbit rings, a route out from home, a stop
+  // for each system) and a drawn plate for each story. All of it is the
+  // game's own drawing.
+  function rd(v) { return Math.round(v * 10) / 10; }
+  function routePoints() {
+    var pts = [], i, u, r, th;
+    for (i = 0; i <= 120; i++) {
+      u = i / 120; r = 14 + 64 * u; th = (-50 - 300 * (1 - u)) * Math.PI / 180;
+      pts.push([100 + r * Math.cos(th), 100 + r * Math.sin(th)]);
+    }
+    var a = pts[pts.length - 1];
+    for (i = 1; i <= 60; i++) {
+      u = i / 60;
+      pts.push([(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * (a[0] + 80) + u * u * 300, (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * (a[1] + 48) + u * u * 112]);
+    }
+    return pts;
+  }
+  // tally: probes at each system reached, or null for a plain route.
+  function routeChart(n, tally, won, label) {
+    var pts = routePoints(), len = [0], at = [], i, j;
+    for (i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    for (i = 0; i < n; i++) { j = 1; while (len[j] < len[len.length - 1] * (0.1 + 0.78 * i / (n - 1))) j++; at.push(j); }
+    function seg(from, to) {
+      var s = 'M' + rd(pts[from][0]) + ' ' + rd(pts[from][1]);
+      for (var k = from + 1; k <= to; k++) s += 'L' + rd(pts[k][0]) + ' ' + rd(pts[k][1]);
+      return s;
+    }
+    var all = !tally || won, last = all ? pts.length - 1 : at[Math.max(0, tally.length - 1)];
+    var s = '<svg viewBox="0 0 320 ' + (tally ? 190 : 150) + '" role="img" aria-label="' + label + '">';
+    [26, 52, 80, 128, 176].forEach(function (r) { s += '<circle class="ring" cx="100" cy="100" r="' + r + '"/>'; });
+    if (!all) s += '<path class="rest" d="' + seg(last, pts.length - 1) + '"/>';
+    s += '<path class="done" pathLength="1" d="' + seg(0, last) + '"/>';
+    s += '<path class="tip' + (all ? ' won' : '') + '" d="M304 113.4L292.1 114.1L295.1 105.5z"/>';
+    s += '<circle class="home" cx="100" cy="100" r="4.5"/><circle class="ring2" cx="100" cy="100" r="8.5"/>';
+    if (tally) s += '<text class="far" x="312" y="134" text-anchor="end">Voyager 1</text>';
+    for (i = 0; i < n; i++) {
+      var p = pts[at[i]], c = ' cx="' + rd(p[0]) + '" cy="' + rd(p[1]) + '"';
+      if (!tally) s += '<circle class="stop"' + c + ' r="5"/>';
+      else if (i < tally.length) {
+        s += '<circle class="stop' + (!won && i === tally.length - 1 ? ' lost' : '') + '"' + c + ' r="10"/>';
+        s += '<text class="num' + (!won && i === tally.length - 1 ? ' lost' : '') + '" x="' + rd(p[0]) + '" y="' + rd(p[1] + 4.2) + '" text-anchor="middle">' + tally[i] + '</text>';
+      } else s += '<circle class="wait"' + c + ' r="5.5"/>';
+    }
+    return s + '</svg>';
+  }
+  var PLATES = ('probe route route moon hole hole star star star probe probe ringed comet giant moon probe star galaxy moon star star ringed ' +
+    'star star probe hole hole star comet comet route galaxy giant route star comet').split(' ');
+  function storyPlate(kind) {
+    var open = '<svg viewBox="0 0 320 150" aria-hidden="true">', s = '', i;
+    if (kind === 'route') return routeChart(4, null, true, '').replace(' role="img" aria-label=""', ' aria-hidden="true"').replace('viewBox="0 0 320 150"', 'viewBox="0 20 320 150"');
+    if (kind === 'ringed') {
+      s = '<g transform="rotate(-22 160 75)"><path class="rb" d="M86 75A74 17 0 0 1 234 75"/><circle class="pg" cx="160" cy="75" r="36"/>' +
+        '<path class="ps" d="M127 62h66M125 76h70M130 90h60"/><path class="rb" d="M86 75A74 17 0 0 0 234 75"/></g>' +
+        '<circle class="pf" cx="52" cy="96" r="3"/><circle class="pf" cx="34" cy="124" r="2.2"/><circle class="pf" cx="262" cy="34" r="2.2"/>';
+    } else if (kind === 'giant') {
+      s = '<clipPath id="plate-clip"><circle cx="204" cy="74" r="52"/></clipPath><circle class="pg" cx="204" cy="74" r="52"/>' +
+        '<g clip-path="url(#plate-clip)"><path class="ps" d="M146 46h116M146 66h116M146 100h116"/><ellipse class="pa" cx="224" cy="86" rx="14" ry="7.5"/></g>' +
+        '<circle class="pa" cx="60" cy="42" r="6"/><circle class="pf" cx="116" cy="96" r="10"/><circle class="pm" cx="78" cy="118" r="15"/><circle class="pf" cx="30" cy="88" r="4"/>';
+    } else if (kind === 'probe') {
+      s = '<path class="pl" stroke-width="2.6" d="M128 82L220 118M108 62L56 28"/><rect class="pm" x="212" y="110" width="24" height="11" rx="3" transform="rotate(21 224 115)"/>' +
+        '<rect class="pm" x="102" y="78" width="36" height="20" rx="4"/><circle class="pf" cx="120" cy="70" r="26"/><circle class="pl" cx="120" cy="70" r="16" stroke-width="1.4" style="stroke:var(--ink);opacity:.25"/>' +
+        '<circle class="pg" cx="120" cy="70" r="4"/><path class="pd" d="M162.9 34A56 56 0 0 1 175.1 79.7M181.3 18.6A80 80 0 0 1 198.8 83.9M199.7 3.2A104 104 0 0 1 222.4 88.1"/>' +
+        '<circle class="home" cx="286" cy="50" r="4.5"/><circle class="ring2" cx="286" cy="50" r="8.5"/>';
+    } else if (kind === 'star') {
+      s = '<circle class="ring" cx="84" cy="75" r="110"/><circle class="ring" cx="84" cy="75" r="170"/><path class="pd" d="M132 75H240"/><circle class="pg" cx="84" cy="75" r="30"/>';
+      for (i = 0; i < 12; i++) { var c = Math.cos(i * Math.PI / 6), n = Math.sin(i * Math.PI / 6); s += '<path class="ray" d="M' + rd(84 + c * 37) + ' ' + rd(75 + n * 37) + 'L' + rd(84 + c * (i % 2 ? 43 : 47)) + ' ' + rd(75 + n * (i % 2 ? 43 : 47)) + '"/>'; }
+      s += '<circle class="pf" cx="254" cy="75" r="7"/>';
+    } else if (kind === 'hole') {
+      s = '<ellipse class="ring" cx="160" cy="78" rx="138" ry="44"/><ellipse class="ring" cx="160" cy="78" rx="100" ry="30"/><ellipse class="ring" cx="160" cy="78" rx="64" ry="17"/>' +
+        '<circle class="hg" cx="160" cy="75" r="30"/><circle class="pi" cx="160" cy="75" r="23"/><path class="hf" d="M135 88a30 30 0 0 0 50 0"/>';
+    } else if (kind === 'moon') {
+      s = '<path class="pd" d="M144 72Q200 38 242 46"/><circle class="pf" cx="104" cy="80" r="40"/><circle class="pc" cx="90" cy="66" r="9"/><circle class="pc" cx="120" cy="96" r="12"/>' +
+        '<circle class="pc" cx="114" cy="58" r="4"/><circle class="pc" cx="82" cy="98" r="5"/><circle class="pg" cx="258" cy="48" r="15"/><path class="ps" style="stroke-width:4" d="M249 43h18M251 54h13"/>';
+    } else if (kind === 'comet') {
+      s = '<circle class="pg" cx="14" cy="146" r="30"/><path class="ct" d="M120 92Q200 40 308 12L300 46Q200 62 120 92z"/><path class="pg" style="opacity:.85" d="M120 92Q214 84 300 104L288 122Q200 98 120 92z"/><circle class="pf" cx="120" cy="92" r="9"/>';
+    } else {
+      s = '<g transform="rotate(-18 160 75)"><ellipse class="ga" cx="160" cy="75" rx="116" ry="42" stroke-dasharray="150 60"/><ellipse class="ga" cx="160" cy="75" rx="76" ry="26" stroke-dasharray="90 44" stroke-dashoffset="50"/>' +
+        '<ellipse class="pg" cx="160" cy="75" rx="24" ry="12"/></g><circle class="pf" cx="40" cy="30" r="1.6"/><circle class="pf" cx="282" cy="118" r="1.6"/><circle class="pf" cx="268" cy="26" r="1.2"/><circle class="pf" cx="58" cy="124" r="1.2"/>';
+    }
+    return open + s + '</svg>';
+  }
+  game.plate = storyPlate;
+
   function drawFx(g, e, now) {
     for (var i = game.fx.length - 1; i >= 0; i--) {
       var f = game.fx[i], t = (now - f.t0) / f.dur;
@@ -1544,7 +1628,7 @@
     var rec = game.rec, won = rec.done === 'won', tally = runTally();
     $('result-title').textContent = won ? 'All eight linked with ' + probesText(usedSoFar())
       : 'Out of probes at system ' + (rec.stage + 1);
-    $('result-sub').textContent = 'Flyby No. ' + dayNumber(game.date) + ' \u00B7 ' + dayLabel(game.date);
+    $('result-sub').textContent = 'Grand Tour No. ' + dayNumber(game.date) + ' \u00B7 ' + dayLabel(game.date);
 
     // One bar per system: its height is the probes it cost.
     var bars = $('result-bars'), max = 1, i;
@@ -1563,6 +1647,7 @@
       b.style.animationDelay = (i * 45) + 'ms';
       bars.appendChild(b);
     }
+    $('result-tour').innerHTML = routeChart(STAGES, tally, won, 'Tour chart. Probes spent at each system: ' + tally.join(', ') + '.');
     var st = store.stats;
     figures($('result-figures'), [['Streak', st.streak], ['Best streak', st.best], ['Fewest probes', st.bestRun || '\u2013']]);
     var story = STORIES.length ? STORIES[storyIndex()] : null;
@@ -1572,6 +1657,9 @@
       $('story-text').textContent = won ? story.s
         : 'The line stayed dark tonight, and this message with it. It will be sent again in ' + STORIES.length + ' days.';
     }
+    var plate = $('story-plate');
+    plate.hidden = !(story && won);
+    plate.innerHTML = plate.hidden ? '' : storyPlate(PLATES[storyIndex() % PLATES.length]);
     var more = $('story-more');
     more.hidden = !(story && won && story.u);
     if (!more.hidden) more.href = story.u;
@@ -2057,7 +2145,7 @@
   function runCard(quick) {
     if (!elCard) return;
     if (quick) elCard.classList.add('quick');
-    $('title-day').textContent = 'No. ' + dayNumber(new Date()) + ' \u00B7 ' + dayLabel(new Date());
+    $('title-day').textContent = 'Grand Tour No. ' + dayNumber(new Date()) + ' \u00B7 ' + dayLabel(new Date());
     elCard.addEventListener('pointerdown', dropCard);
     cardTimer = setTimeout(dropCard, quick ? 1000 : (reduceMotion ? 1000 : 9300));
   }
