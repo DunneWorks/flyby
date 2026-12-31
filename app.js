@@ -28,7 +28,12 @@
   var FIRST_DAY = Date.UTC(2026, 11, 30);
   // For testers: ?try=3 in the address plays the day three days ahead (1 to 14). It keeps its own save and
   // never reaches the ranking, so trying a day changes nothing in the real game.
-  var TRY = (function () { var m = /[?&]try=(\d{1,2})(&|$)/.exec(location.search); return m ? Math.max(1, Math.min(14, +m[1])) : 0; })();
+  // ?try=N plays a later day. It is a testing tool, so it only works on a test copy (localhost), never on the live game:
+  // before the launch anyone could skip ahead with it.
+  var TRY = (function () {
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return 0;
+    var m = /[?&]try=(\d{1,2})(&|$)/.exec(location.search); return m ? Math.max(1, Math.min(14, +m[1])) : 0;
+  })();
   function today() { var d = new Date(); if (TRY) d.setDate(d.getDate() + TRY); return d; }
 
   var STORE_KEY = 'flyby.v3';
@@ -357,7 +362,7 @@
   // ---------- First run: three steps, each waits until you have done it ----------
   var coach = null;
   var COACH = {
-    aim: 'Drag anywhere to turn the rocket.',
+    aim: 'Drag until the dotted line goes through the ring.',   // says the goal too: a newcomer was told how to turn but never why
     power: 'Slide to set how hard the boosters burn.',
     launch: 'Press Launch.'
   };

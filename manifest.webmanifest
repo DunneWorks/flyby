@@ -1,7 +1,7 @@
 {
   "name": "Flyby",
   "short_name": "Flyby",
-  "description": "A quiet daily gravity puzzle. Wake the dormant beacons of eight star systems with one pool of probes.",
+  "description": "A daily gravity puzzle. Fly a tin toy rocket through eight new levels every day, collect real space facts and travel out to where Voyager 1 flies.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
