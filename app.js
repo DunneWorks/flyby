@@ -35,9 +35,16 @@
     var m = /[?&]try=(\d{1,2})(&|$)/.exec(location.search); return m ? Math.max(1, Math.min(14, +m[1])) : 0;
   })();
   function today() { var d = new Date(); if (TRY) d.setDate(d.getDate() + TRY); return d; }
+  // Stand mode: ?stand in the address. It is for one fixed screen that many visitors share, at a museum for example.
+  // A visit is three levels and ends with a QR code to carry on at home. Every visitor starts fresh: the page loads
+  // again for each new game, and every load in stand mode starts from an empty save of its own. It never reaches the ranking.
+  var STAND = /[?&]stand(=|&|$)/.test(location.search);
+  var STAND_IDLE = 90, STAND_END = 45;   // seconds without a touch before a new game starts: during a game, and on the end screen
+  if (STAND) STAGES = 3;
 
   var STORE_KEY = 'flyby.v3';
   if (TRY) STORE_KEY += '.try';
+  if (STAND) { STORE_KEY += '.stand'; try { localStorage.removeItem(STORE_KEY); } catch (e) { /* private mode: nothing was kept anyway */ } }
   var STORIES = window.FlybyStories || [];
   // Where the shared board lives. Empty: the game keeps scores on the phone only.
   var BOARD_URL = 'https://zhpeukepiusngurqkmpv.supabase.co/functions/v1/board';
@@ -424,7 +431,7 @@
       var lastOne = game.rec.done === 'won';
       game.state = lastOne ? 'over' : 'cleared';
       elLaunch.textContent = lastOne ? 'Today\u2019s result' : 'Next level';
-      setMsg(lastOne ? 'All 8 levels done!' : (n === 1 ? 'First try!' : 'Done in ' + n + ' tries.'));
+      setMsg(lastOne ? (STAND ? 'All 3 levels done!' : 'All 8 levels done!') : (n === 1 ? 'First try!' : 'Done in ' + n + ' tries.'));
     } else {
       game.state = 'aim';
       elLaunch.textContent = 'Launch';
@@ -442,7 +449,7 @@
 
   function updateHeader() {
     var left = probesLeft(), i;
-    elEdition.textContent = game.rec && game.rec.done === 'won' ? 'Done for today' : 'Level ' + game.stage + ' of ' + STAGES;
+    elEdition.textContent = !STAND && game.rec && game.rec.done === 'won' ? 'Done for today' : 'Level ' + game.stage + ' of ' + STAGES;
     // Which attempt this is at this system. The day's pool of launches is only spoken of when it runs low.
     var tries = game.state === 'aim' && !game.solved && !game.failed ? game.rec.shots.length + 1 : Math.max(1, game.flight ? game.rec.shots.length : game.shots.length);
     elProbesN.textContent = tries;
@@ -2592,7 +2599,25 @@
   }
 
   // How the day went: shown once the run is won or lost.
+  // ---------- Stand mode: the end of a visit, and the start of the next ----------
+  var standTimer = 0, standLeft = 0;
+  function standLang() { var l = ''; try { l = sessionStorage.getItem('flyby.stand.lang') || ''; } catch (e) { l = ''; } return l || (window.FlybyLang && window.FlybyLang.lang) || 'en'; }
+  // A new game: the page loads again in the language the stand was set up in, and the load itself empties the save.
+  function standReset() { location.replace(location.pathname + '?stand&lang=' + standLang()); }
+  function showStandEnd() {
+    var tick = function () { $('stand-count').textContent = 'A new game starts in ' + standLeft + ' s.'; };
+    $('stand-title').textContent = game.rec.done === 'won' ? 'All 3 levels in ' + probesText(usedSoFar()) : 'No tries left';
+    standLeft = STAND_END; tick();
+    showSheet('sheet-stand');
+    clearInterval(standTimer);
+    standTimer = setInterval(function () {
+      if (openSheet !== $('sheet-stand')) { clearInterval(standTimer); return; }
+      standLeft--;
+      if (standLeft <= 0) { clearInterval(standTimer); standReset(); } else tick();
+    }, 1000);
+  }
   function showResult() {
+    if (STAND) { showStandEnd(); return; }
     var rec = game.rec, won = rec.done === 'won', tally = runTally();
     $('result-title').textContent = won ? 'All 8 levels in ' + probesText(usedSoFar())
       : 'No tries left at level ' + (rec.stage + 1);
@@ -2839,7 +2864,7 @@
   var BOARD = (function () {
     var over = null;
     try { over = localStorage.getItem('flyby.board'); } catch (e) { over = null; }   // a tester's own server
-    return TRY ? '' : (over || BOARD_URL);
+    return (TRY || STAND) ? '' : (over || BOARD_URL);
   })();
   var board = null, boardErr = '', boardBusy = false, boardEdit = false, boardWhich = 'day';
 
@@ -3073,6 +3098,7 @@
 
   var toastTimer = 0;
   function toast(t, ms, pic) {
+    if (STAND) return;   // facts and paints are for the full game; a stand visit has nowhere to keep them
     var el = $('toast');
     el.textContent = '';
     el.classList.toggle('pic', !!pic);
@@ -3423,6 +3449,14 @@
       dim = (firstDay() && !started ? 'Fly through every ring. Planets bend your path.' : themeLine()) + (st.streak > 1 ? ' You\u2019ve played ' + st.streak + ' days in a row.' : '') + (st.bestRun ? ' Your best: ' + probesText(st.bestRun) + '.' : '');
       key = started ? 'Keep playing' : 'Play';
     }
+    if (STAND) {   // a visitor at a stand: what this is, the goal, and nothing to wander off into
+      $('home-sub').textContent = 'A daily gravity puzzle';
+      if (done) big = done === 'won' ? 'All 3 levels done!' : 'No tries left';
+      else if (!started) big = '3 levels to try';
+      dim = done ? 'The full game has 8 new levels every day.' : 'Fly through every ring. Planets bend your path.';
+      $('home-trip').hidden = $('home-hangar').hidden = $('home-log').hidden = true;
+      $('stand-new').hidden = !(started || done);
+    }
     $('home-big').textContent = big; $('home-dim').textContent = dim; $('home-play').textContent = key;
     var list = $('home-got'); list.textContent = ''; list.hidden = !got.length;
     got.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; list.appendChild(li); });
@@ -3676,6 +3710,24 @@
   if (/[?&]reset(=|&|$)/.test(location.search)) {
     delete store.days[dayKey(today())]; saveStore();
     try { history.replaceState(null, '', location.pathname + (TRY ? '?try=' + TRY : '')); } catch (e) { /* the address just keeps its tail */ }
+  }
+  if (STAND) {
+    document.body.classList.add('stand');
+    // The language the stand was set up in. A visitor may switch; the next game goes back to this one.
+    try { if (!sessionStorage.getItem('flyby.stand.lang')) sessionStorage.setItem('flyby.stand.lang', (window.FlybyLang && window.FlybyLang.lang) || 'en'); } catch (e) { /* then it stays in the language it is in */ }
+    var standLast = Date.now(), standTouched = !!window.FlybyLang && window.FlybyLang.lang !== standLang();
+    ['pointerdown', 'keydown'].forEach(function (ev) {
+      window.addEventListener(ev, function () { standLast = Date.now(); standTouched = true; standLeft = STAND_END; }, true);
+    });
+    // Nobody has touched it for a while: the visitor has left, so the next one gets a fresh start.
+    // An untouched start screen is left alone, except when the day has changed under it.
+    setInterval(function () {
+      if (openSheet === $('sheet-stand')) return;                       // the end screen counts down by itself
+      if (game.state === 'fly') { standLast = Date.now(); return; }
+      if (standTouched ? Date.now() - standLast > STAND_IDLE * 1000 : dayKey(today()) !== game.key) standReset();
+    }, 5000);
+    $('stand-new').addEventListener('click', standReset);
+    $('stand-next').addEventListener('click', standReset);
   }
   syncSound();
   startDaily();

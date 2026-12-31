@@ -77,6 +77,7 @@
       <ul class="home-got" id="home-got" hidden></ul>
       <button type="button" class="trip" id="home-trip"><span class="trip-pic" id="home-trip-pic"></span><span class="trip-w"><strong id="home-trip-t"></strong><span class="trip-bar"><i id="home-trip-bar"></i></span><small id="home-trip-s"></small></span></button>
       <button type="button" class="launch" id="home-play">Play</button>
+      <button type="button" class="text stand-new" id="stand-new" hidden>New game</button>
     </div>
   </div>
   <button type="button" class="pin" id="home-hangar"><strong>My rocket</strong><span id="home-hangar-n"></span></button>
@@ -261,6 +262,20 @@
   </div>
 </section>
 
+<section class="sheet" id="sheet-stand" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="stand-title" hidden>
+  <h2 id="stand-title"></h2>
+  <p class="note lede">That was the short round for this stand. The full game has 8 new levels every day and real space facts to collect, and it is free.</p>
+  <figure class="stand-qr">
+    <img src="art/qr-home.svg" width="220" height="220" alt="QR code that opens dunneworks.github.io/flyby">
+    <figcaption>Scan the code with your phone to play at home.</figcaption>
+  </figure>
+  <p class="stand-url">dunneworks.github.io/flyby</p>
+  <div class="actions">
+    <button type="button" class="btn primary" id="stand-next">New game</button>
+  </div>
+  <p class="next" id="stand-count"></p>
+</section>
+
 <section class="sheet" id="sheet-help" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="help-title" hidden>
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
@@ -302,7 +317,7 @@
   <p class="note why-by">Sean</p>
   <p class="note cap" id="help-credits">Photos in the Logbook: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.</p>
   <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Flyby rocket set. Hours of quiet fun. Made by DunneWorks.</p>
-  <p class="note cap"><a class="text more" id="help-privacy" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+  <p class="note cap" id="help-privacy-p"><a class="text more" id="help-privacy" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   <p class="note"><button type="button" class="text" id="btn-opening">Watch the opening</button></p>
   <div class="actions">
     <button type="button" class="btn primary" data-close>Got it</button>

@@ -251,5 +251,30 @@
     if (miss.length) rep['left in English'] = miss;
     return rep;
   }
-  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
+  // The stand mode, start to end. Open the test copy with ?stand first and wait for the start screen.
+  // Checks: nothing to wander off into on the start screen, three levels, the end screen with its QR code, no link out.
+  async function walkStand() {
+    var rep = {}, F = window.__flyby, i, a;
+    function note(k, v) { (rep[k] = rep[k] || []).push(v); }
+    if (!document.body.classList.contains('stand')) { note('stand', 'open the game with ?stand first'); return rep; }
+    ['home-hangar', 'home-log', 'home-board', 'home-trip', 'home-prize'].forEach(function (id) { if (!$(id).hidden) note('home', id + ' is shown'); });
+    a = audit(); if (a.length) rep.homeAudit = a;
+    $('home-play').click(); await sleep(3200);
+    if (document.querySelectorAll('.top li').length !== 3) note('level', 'not three dots');
+    for (i = 0; i < 70 && $('sheet-stand').hidden; i++) {
+      var g = F.game;
+      if (g.state === 'aim') { g.aim = { vx: g.level.solution.vx, vy: g.level.solution.vy }; F.launch(); }
+      else if (g.state === 'cleared') { $('launch').click(); await sleep(2300); }
+      await sleep(450);
+    }
+    await sleep(1000);
+    if ($('sheet-stand').hidden) { note('end', 'the end screen did not open'); return rep; }
+    var im = $('sheet-stand').querySelector('img');
+    if (!im.complete || !im.naturalWidth) note('end', 'the QR code did not load');
+    if (!/\d/.test($('stand-count').textContent)) note('end', 'no countdown');
+    if (document.querySelectorAll('#sheet-stand a').length) note('end', 'a link out of the stand');
+    a = audit(); if (a.length) rep.endAudit = a;
+    return rep;
+  }
+  window.__regress = { walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
 })();

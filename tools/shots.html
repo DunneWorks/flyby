@@ -15,6 +15,24 @@
   var q = new URLSearchParams(location.search), shot = q.get('shot') || 'home', lang = q.get('lang') || 'en';
   var f = document.getElementById('f'), sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var load = function () { return new Promise(function (r) { f.onload = r; f.src = '/?lang=' + lang + '&x=' + Math.random(); }); };
+  // The stand mode (?stand) has its own save and starts fresh by itself: stand = its start screen, standend = its end screen.
+  if (shot === 'stand' || shot === 'standend') {
+    await new Promise(function (r) { f.onload = r; f.src = '/?stand&lang=' + lang + '&x=' + Math.random(); });
+    var sw = f.contentWindow, sd = sw.document, i;
+    for (i = 0; i < 60 && !sd.getElementById('opening').hidden; i++) await sleep(250);
+    await sleep(900);
+    if (shot === 'standend') {
+      sd.getElementById('home-play').click(); await sleep(3000);
+      for (i = 0; i < 60 && sd.getElementById('sheet-stand').hidden; i++) {
+        var sg = sw.__flyby.game;
+        if (sg.state === 'aim') { sg.aim = { vx: sg.level.solution.vx, vy: sg.level.solution.vy }; sw.__flyby.launch(); }
+        else if (sg.state === 'cleared') { sd.getElementById('launch').click(); await sleep(2200); }
+        await sleep(400);
+      }
+      await sleep(900);
+    }
+    document.title = 'ready'; return;
+  }
   localStorage.removeItem('flyby.v3');
   await load(); await sleep(800);
   var s = f.contentWindow.__flyby.store;
