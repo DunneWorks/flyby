@@ -3446,6 +3446,12 @@
     for (i = 0; i < 34; i++) out.push({ x: r(), y: r() * 0.8, ph: r() * 6.28, sp: 0.5 + r() * 1.6, r: 0.7 + r() * 1.3 });
     return out;
   }());
+  // The planet on the home screen is the place the trip is heading for next, so the screen changes as the player travels.
+  // One entry for each of the twelve places, in the order of PLACES: the kind and tint the 3D painter takes (space.js, face()),
+  // and a 1 where the small moon that circles the planet is left out (the Moon and Ceres have none).
+  // After the last place it is the ringed gold planet the game began with.
+  var HOME_WORLD = [[3, 1, 1], [3, 0], [3, 1, 1], [2, 0], [2, 1], [0, 2], [1, 0], [2, 1], [0, 0], [0, 0], [3, 1], [1, 0]];
+  function homeWorld() { var hw = HOME_WORLD[tripNow().n] || [1, 0]; return { kind: hw[0], tint: hw[1], bare: !!hw[2] }; }
   function paintHome() {
     if (!homeOn) return;
     langFlush();
@@ -3456,7 +3462,7 @@
     var room = box.height - 94, S = Math.max(0.4, Math.min(1.3, box.width / 400, room / 300));
     var cx = box.left + box.width * 0.42, cy = box.top + 46 + room * 0.5;
     var planet = { x: cx + 168 * S, y: cy + 118 * S, r: 28 * S };
-    var worlds = [{ x: planet.x, y: planet.y, r: planet.r, kind: 1, tint: 0 }];
+    var hw = homeWorld(), worlds = [{ x: planet.x, y: planet.y, r: planet.r, kind: hw.kind, tint: hw.tint }];
     var real = !!(SPACE && SPACE.ok && SPACE.paint(sg, w, h, d, worlds, 41, rgb01(e.bg).map(function (x) { return x * 0.74; })));
     if (real) skyWash(sg, e, 5);
     else { sg.setTransform(1, 0, 0, 1, 0, 0); sg.fillStyle = e.bg; sg.fillRect(0, 0, c.width, c.height); }
@@ -3527,10 +3533,10 @@
     }
     g.globalAlpha = 1;
     // a small moon going round the planet in the plane of its rings, just outside them; it hides while it is behind
-    var P = G.planet, ma = tt * 0.42 + 1, pf = SPACE && SPACE.face ? SPACE.face({ x: P.x, y: P.y, kind: 1, tint: 0 }) : { tilt: 0.18, inc: 0.36 };
+    var P = G.planet, ma = tt * 0.42 + 1, pf = SPACE && SPACE.face ? SPACE.face({ x: P.x, y: P.y, kind: homeWorld().kind, tint: homeWorld().tint }) : { tilt: 0.18, inc: 0.36 };
     var mct = Math.cos(pf.tilt), mst = Math.sin(pf.tilt), msi = Math.sin(pf.inc), mo = P.r * 2.45;
     var mx = P.x + mo * (Math.cos(ma) * mct + Math.sin(ma) * mst * msi), my = P.y - mo * (Math.cos(ma) * mst - Math.sin(ma) * mct * msi);
-    if (G.show && !(Math.sin(ma) < 0 && (mx - P.x) * (mx - P.x) + (my - P.y) * (my - P.y) < P.r * P.r * 1.1)) {
+    if (G.show && !homeWorld().bare && !(Math.sin(ma) < 0 && (mx - P.x) * (mx - P.x) + (my - P.y) * (my - P.y) < P.r * P.r * 1.1)) {
       var mr = P.r * 0.15 * (1 + 0.15 * Math.sin(ma)), mg = g.createRadialGradient(mx - mr * 0.4, my - mr * 0.4, 0, mx, my, mr);
       mg.addColorStop(0, e.fg); mg.addColorStop(1, rgba(e.ink, 0.95));
       g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
@@ -3677,7 +3683,7 @@
     var planet = { x: w * 0.56, y: h * 0.5, r: Math.min(w * 0.14, h * 0.09) };
     film = { w: w, h: h, d: d, t0: 0, born: performance.now(), rang: {}, planet: planet, sky: [
       filmSky(0, w, h, d, []),
-      filmSky(1, w, h, d, [{ x: planet.x, y: planet.y, r: planet.r, kind: 1, tint: 0 }]),
+      filmSky(1, w, h, d, [{ x: planet.x, y: planet.y, r: planet.r, kind: homeWorld().kind, tint: homeWorld().tint }]),
       filmSky(2, w, h, d, [{ x: w * 0.17, y: h * 0.17, r: Math.min(w, h) * 0.06, kind: 2, tint: 1 }])
     ] };
     homeNoRocket = true; elHome.classList.add('going');
