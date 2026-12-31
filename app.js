@@ -26,7 +26,13 @@
   var PROBES = C.PROBES;           // probes for the whole daily run
   var HINT_AFTER = 3;              // misses at one system before a working power is marked
   var FIRST_DAY = Date.UTC(2026, 11, 30);
+  // For testers: ?try=3 in the address plays the day three days ahead (1 to 14). It keeps its own save and
+  // never reaches the ranking, so trying a day changes nothing in the real game.
+  var TRY = (function () { var m = /[?&]try=(\d{1,2})(&|$)/.exec(location.search); return m ? Math.max(1, Math.min(14, +m[1])) : 0; })();
+  function today() { var d = new Date(); if (TRY) d.setDate(d.getDate() + TRY); return d; }
+
   var STORE_KEY = 'flyby.v3';
+  if (TRY) STORE_KEY += '.try';
   var STORIES = window.FlybyStories || [];
   // Where the shared board lives. Empty: the game keeps scores on the phone only.
   var BOARD_URL = 'https://zhpeukepiusngurqkmpv.supabase.co/functions/v1/board';
@@ -136,7 +142,7 @@
   }
 
   function startDaily() {
-    var now = new Date();
+    var now = today();
     game.date = now;
     game.key = dayKey(now);
     var rec = store.days[game.key];
@@ -1274,7 +1280,7 @@
   var FACT_OF = { sunday: 22, racer: 1, pilot: 27, night: 4, candy: 34, bluebird: 0, mint: 6, flamingo: 19, bumble: 32,
     shadow: 5, shield: 8, solar: 9, farside: 14, mirror: 15, moondust: 18, neptune: 20, jupiter: 23, eclipse: 25, tail: 29, mercury: 30, deep: 31, polar: 33, halley: 35,
     darts: 2, heavy: 13, tanks: 11, crumbs: 28, comet: 12, morse: 7, beads: 10, burst: 17, confetti: 26, stardust: 16, hoops: 21, needle: 24, capsule: 3 };
-  // A fact about something you meet in a level is found by finishing a level that has it. The others come one a day, for finishing all 8.
+  // One fact a day, for finishing all 8. On a themed day it is a fact about that day's thing while there is one left; otherwise the next of the others.
   var FACT_FEATURE = { 4: 'hole', 5: 'hole', 25: 'hole', 6: 'pulsar', 7: 'pulsar', 27: 'pulsar', 26: 'gates', 28: 'dust', 9: 'wind', 29: 'wind' };
   var KIND_WORD = { paint: 'paint', boost: 'boosters', trail: 'trail', ring: 'ring effect', exit: 'finish effect', body: 'body' };
   var PART_OF = [];
@@ -1301,30 +1307,44 @@
     store.stories = store.stories || {}; store.stories[n] = 1;
     game.rec.facts = (game.rec.facts || []).concat(n);
   }
-  // Finishing a level that has a black hole, a pulsar and so on finds a fact about it: one for each kind of thing a day.
-  function featureFact() {
-    var f = game.level.features || [], rec = game.rec, i, n;
-    for (i = 0; i < f.length; i++) {
-      if (rec.feat && rec.feat[f[i]]) continue;
-      n = nextFeatureFact(f[i]);
-      if (n >= 0) { rec.feat = rec.feat || {}; rec.feat[f[i]] = 1; findFact(n); return n; }
-    }
-    return -1;
+  function anyFact() { for (var i = 0; i < STORIES.length; i++) if (PART_OF[i] && !hasFact(i)) return i; return -1; }
+  function todaysFact() {
+    var th = C.themeOf(game.key), n = th ? nextFeatureFact(th) : -1;
+    if (n < 0) n = nextDayFact();
+    return n < 0 ? anyFact() : n;
+  }
+  // A new player finds their first fact after level 3, so they see early that a fact gives the rocket a part.
+  function firstFact() {
+    if (game.stage !== 3 || Object.keys(store.stories || {}).length) return -1;
+    var n = nextDayFact();
+    if (n >= 0) findFact(n);
+    return n;
   }
   function factLine(n) { return STORIES[n] ? 'New space fact: ' + STORIES[n].t + '. Your rocket got the ' + partShort(PART_OF[n]) + '.' : ''; }
   // What to do to find a fact you don't have yet, and how near it is (0 is nearest).
+  var DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function themeLine() { var th = C.themeOf(game.key); return th ? 'Today is a ' + FEATURE_LEVEL[th] + ' day.' : 'Today mixes everything.'; }
   var FEATURE_LEVEL = { hole: 'black hole', pulsar: 'pulsar', gates: 'warp gate', dust: 'dust cloud', wind: 'solar wind' };
   function factAway(n) {
     var f = FACT_FEATURE[n], i, k = 0;
-    if (f) return nextFeatureFact(f) === n ? 1 : 2;
+    if (f) return nextFeatureFact(f) === n ? (C.themeOf(game.key) === f ? 0 : 2) : 3;
     for (i = 0; i < n; i++) if (!FACT_FEATURE[i] && !hasFact(i)) k++;
-    return k ? 2 + k : 0;
+    return k ? 3 + k : 1;
+  }
+  // When the next day of a theme is, in words: today, tomorrow, a weekday, or a count of days.
+  function themeWhen(f) {
+    var d = today(), i = game.rec && game.rec.done === 'won' ? 1 : 0;
+    d.setDate(d.getDate() + i);
+    for (; i < 15; i++, d.setDate(d.getDate() + 1)) if (C.themeOf(dayKey(d)) === f) return i === 0 ? 'today' : (i === 1 ? 'tomorrow' : (i < 7 ? DAY_NAME[d.getDay()] : 'in ' + i + ' days'));
+    return 'soon';
   }
   function factHow(n) {
-    var f = FACT_FEATURE[n], away = factAway(n);
-    if (f) return away === 1 ? 'Finish a ' + FEATURE_LEVEL[f] + ' level' : 'A ' + FEATURE_LEVEL[f] + ' level on another day';
-    return away ? 'Finish all 8 on ' + (away - 1) + ' days' : 'Finish all 8 levels';
+    var f = FACT_FEATURE[n];
+    if (f) return 'Finish a ' + FEATURE_LEVEL[f] + ' day (' + themeWhen(f) + ')';
+    return factAway(n) === 1 ? 'Finish all 8 levels' : 'Finish more days';
   }
+
+
   function byId(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return list[0];
@@ -1993,7 +2013,7 @@
       }
       var runWon = false, spent = false, rec = game.rec;
       rec.used.push(rec.shots.length);
-      var found = featureFact();
+      var found = firstFact();
       if (found >= 0) setTimeout(function () { toast(factLine(found), 4600); }, 1100);
       if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); }
       else {
@@ -2064,7 +2084,7 @@
     if (st.streak > st.best) st.best = st.streak;
     if (!st.bestRun || n < st.bestRun) st.bestRun = n;
     st.last = game.key;
-    var dayFact = nextDayFact();
+    var dayFact = todaysFact();
     if (dayFact >= 0) findFact(dayFact);
   }
 
@@ -2339,7 +2359,7 @@
     clearInterval(countdownTimer);
     var next = $('result-next');
     var tick = function () {
-      var now = new Date();
+      var now = today();
       if (dayKey(now) !== game.key) { next.textContent = 'A new run is waiting.'; return; }
       var mid = new Date(now); mid.setHours(24, 0, 0, 0);
       var s = Math.max(0, Math.floor((mid - now) / 1000));
@@ -2392,7 +2412,7 @@
     $('log-more').textContent = have.length >= STORIES.length ? 'You have them all.' : 'Tap a fact you\u2019ve found to read it.';
     $('fact-view').hidden = true; $('stats-list').hidden = false;
     figures($('stats-figures'), pairs);
-    var rec = store.days[dayKey(new Date())];
+    var rec = store.days[dayKey(today())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
     $('stats-today').textContent = !rec ? 'Today: 8 levels, ' + PROBES + ' tries. Not started.'
       : (done === 'won' ? 'Today: all 8 levels done.'
@@ -2418,7 +2438,7 @@
   var BOARD = (function () {
     var over = null;
     try { over = localStorage.getItem('flyby.board'); } catch (e) { over = null; }   // a tester's own server
-    return over || BOARD_URL;
+    return TRY ? '' : (over || BOARD_URL);
   })();
   var board = null, boardErr = '', boardBusy = false, boardEdit = false, boardWhich = 'day';
 
@@ -2765,7 +2785,7 @@
     if (document.hidden) { bandStop(); return; }
     bandStart();
     // Left open overnight: move on to the new day's run.
-    if (game.state !== 'fly' && dayKey(new Date()) !== game.key) {
+    if (game.state !== 'fly' && dayKey(today()) !== game.key) {
       if (openSheet) closeSheet(true);
       startDaily();
     }
@@ -2904,14 +2924,14 @@
     return PRIZES[((wk % n) + n) % n];
   }
   function untilMidnight() {
-    var now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+    var now = today(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
     var m = Math.max(1, Math.ceil((mid - now) / 60000)), hh = Math.floor(m / 60);
     return hh ? hh + ' h ' + (m % 60) + ' min' : m + ' min';
   }
   function fillHome() {
-    var rec = game.rec, done = rec.done, st = store.stats, started = rec.stage > 0 || rec.shots.length > 0, now = new Date();
+    var rec = game.rec, done = rec.done, st = store.stats, started = rec.stage > 0 || rec.shots.length > 0, now = today();
     var stale = dayKey(now) !== game.key;
-    $('home-sub').textContent = 'Day ' + dayNumber(stale ? now : game.date) + ' \u00B7 ' + dayLabel(stale ? now : game.date);
+    $('home-sub').textContent = 'Day ' + dayNumber(stale ? now : game.date) + ' \u00B7 ' + dayLabel(stale ? now : game.date) + (TRY ? ' \u00B7 test day' : '');
     var big, dim, key, got = [], i;
     if (stale) { big = '8 new levels are ready'; dim = 'Yesterday is over. Today is a new set.'; key = 'Play'; }
     else if (done) {
@@ -2926,7 +2946,7 @@
       if (names.length) got.push('New for your rocket: ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : ''));
     } else {
       big = started ? 'Level ' + game.stage + ' of ' + STAGES : '8 new levels today';
-      dim = (st.streak > 1 ? 'You\u2019ve played ' + st.streak + ' days in a row.' : 'New levels every day.') + (st.bestRun ? ' Your best: ' + probesText(st.bestRun) + '.' : '');
+      dim = themeLine() + (st.streak > 1 ? ' You\u2019ve played ' + st.streak + ' days in a row.' : '') + (st.bestRun ? ' Your best: ' + probesText(st.bestRun) + '.' : '');
       key = started ? 'Keep playing' : 'Play';
     }
     $('home-big').textContent = big; $('home-dim').textContent = dim; $('home-play').textContent = key;
@@ -3089,7 +3109,7 @@
   // Last week's place on the board, asked once a week: the top 10 take that week's paint.
   function checkPrize() {
     if (!BOARD || !store.id) return;
-    var sun = mondayOf(new Date()); sun.setDate(sun.getDate() - 1);
+    var sun = mondayOf(today()); sun.setDate(sun.getDate() - 1);
     var k = dayKey(sun);
     if (store.prizeSeen === k) return;
     boardCall('/board', { day: k, id: store.id }).then(function (b) {
@@ -3103,7 +3123,7 @@
     }, function () { /* asked again next time */ });
   }
   $('home-play').addEventListener('click', function () {
-    if (dayKey(new Date()) !== game.key) { location.reload(); return; }
+    if (dayKey(today()) !== game.key) { location.reload(); return; }
     if (game.rec.done) showResult(); else hideHome();
   });
   $('home-hangar').addEventListener('click', function () { homeGo('rocket', 3.3, showHangar); });
@@ -3115,8 +3135,8 @@
 
   // For testers: opening the game with ?reset in the address clears today's run, so it can be flown again.
   if (/[?&]reset(=|&|$)/.test(location.search)) {
-    delete store.days[dayKey(new Date())]; saveStore();
-    try { history.replaceState(null, '', location.pathname); } catch (e) { /* the address just keeps its tail */ }
+    delete store.days[dayKey(today())]; saveStore();
+    try { history.replaceState(null, '', location.pathname + (TRY ? '?try=' + TRY : '')); } catch (e) { /* the address just keeps its tail */ }
   }
   syncSound();
   startDaily();
@@ -3380,6 +3400,6 @@
 
   showHome();
   if (/[?&]library\b/.test(location.search)) showLibrary();
-  else if (!(store.coached || store.stats.played)) playOpening();
+  else if (!TRY && !(store.coached || store.stats.played)) playOpening();
   checkPrize();
 })();

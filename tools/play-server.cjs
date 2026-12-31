@@ -1,0 +1,25 @@
+/* Serves the game for a test run in a browser, with one extra line in app.js
+ * that hands the test the game's insides as window.__flyby (game, store,
+ * launch, core) and takes out the ranking address, so a test run never posts
+ * to the live ranking. The files on disk are not changed.
+ *   node tools/play-server.cjs [port]      default 8766 */
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..'), port = +process.argv[2] || 8766;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+http.createServer(function (req, res) {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p.endsWith('/')) p += 'index.html';
+  const file = path.join(root, p);
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+  let body = fs.readFileSync(file);
+  if (p === '/app.js') {
+    // a test run must never post to the live ranking, so the test copy has no ranking address
+    const s = body.toString('utf8').replace(/var BOARD_URL = '[^']*';/, "var BOARD_URL = '';"), at = s.lastIndexOf('})();');
+    body = Buffer.from(s.slice(0, at) + '  window.__flyby = { game: game, store: store, launch: launch, C: C };\n' + s.slice(at));
+  }
+  // no service worker in a test run, so every load is the file on disk
+  if (p === '/sw.js') body = Buffer.from('self.addEventListener("install", function () { self.skipWaiting(); });');
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  res.end(body);
+}).listen(port, '127.0.0.1', function () { console.log('Flyby test copy on http://127.0.0.1:' + port); });

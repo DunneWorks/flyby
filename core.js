@@ -25,7 +25,7 @@
   var PAD_Y = 545;
   var STAGES = 8;                  // systems in a daily run
   var PROBES = 32;                 // probes for the whole run: four a system
-  var GEN = 8;                     // bump when generation changes, so saved systems are rebuilt
+  var GEN = 9;                     // bump when generation changes, so saved systems are rebuilt
 
   // One degree of rotation, as literals (see the note at the top).
   var COS1 = 0.9998476951563913, SIN1 = 0.01745240643728351;
@@ -140,13 +140,43 @@
    * to make use of each. */
   var FEATURES = ['hole', 'gates', 'pulsar', 'dust', 'wind'];
 
-  // Which phenomena turn up where on a given day: the seed decides. All five
-  // appear between systems 4 and 7, in a different order every day, and the
-  // last system pairs two of them again.
+  // Each day has a theme: one phenomenon that the day is about. A week, Monday
+  // to Sunday, is a fresh shuffle of the five phenomena and two mixed days, so
+  // no two weeks run in the same order and no weekday belongs to one thing.
+  function dayIndex(day) {             // days since 1 January 1970, which was a Thursday
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(day || '');
+    return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : -1;
+  }
+  function weekOrder(w) {
+    var rng = mulberry32(hashString('week' + GEN + ':' + w));
+    var f = FEATURES.concat([null, null]), i, j, t;
+    for (i = f.length - 1; i > 0; i--) { j = Math.floor(rng() * (i + 1)); t = f[i]; f[i] = f[j]; f[j] = t; }
+    return f;
+  }
+  function themeOf(day) {
+    var d = dayIndex(day);
+    if (d < 0) return null;
+    var w = Math.floor((d + 3) / 7), f = weekOrder(w), last = weekOrder(w - 1)[6], i;
+    // Monday is never the same as the Sunday before it. Only the first six days
+    // are ever swapped, so a week's Sunday is always the one its shuffle gave.
+    for (i = 1; f[0] === last && i < 6; i++) if (f[i] !== last) { f[0] = f[i]; f[i] = last; }
+    return f[(d + 3) % 7];
+  }
+  // A themed day: levels 4 to 6 have the theme alone and the last two pair it
+  // with a guest, a different one each. On about half of those days a visitor
+  // takes level 5 or 6, another phenomenon on its own, so a day is never just
+  // five of the same. A mixed day has all five between levels 4 and 7, and the
+  // last level pairs two of them again.
   function planDay(day) {
     var rng = mulberry32(hashString('plan' + GEN + ':' + day));
-    var f = FEATURES.slice(), i, j, t;
+    var f = FEATURES.slice(), i, j, t, theme = themeOf(day);
     for (i = f.length - 1; i > 0; i--) { j = Math.floor(rng() * (i + 1)); t = f[i]; f[i] = f[j]; f[j] = t; }
+    if (theme) {
+      f.splice(f.indexOf(theme), 1);
+      var plan = { 4: [theme], 5: [theme], 6: [theme], 7: [theme, f[0]], 8: [theme, f[1]] }, v = rng();
+      if (v < 0.5) plan[v < 0.25 ? 5 : 6] = [f[2]];
+      return plan;
+    }
     var a = Math.floor(rng() * 5), b = (a + 1 + Math.floor(rng() * 4)) % 5;
     return { 4: [f[0]], 5: [f[1]], 6: [f[2]], 7: [f[3], f[4]], 8: [f[a], f[b]] };
   }
@@ -524,7 +554,7 @@
   var api = {
     W: W, H: H, DT: DT, MAX_T: MAX_T, MAX_STEPS: MAX_STEPS, MARGIN: MARGIN,
     BEACON_R: BEACON_R, GATE_R: GATE_R, HOLE_R: HOLE_R, PULSAR_R: PULSAR_R, PROBE_R: PROBE_R, VMIN: VMIN, VMAX: VMAX,
-    STAGES: STAGES, PROBES: PROBES, GEN: GEN, FEATURES: FEATURES, planDay: planDay, tierForStage: tierForStage,
+    STAGES: STAGES, PROBES: PROBES, GEN: GEN, FEATURES: FEATURES, themeOf: themeOf, planDay: planDay, tierForStage: tierForStage,
     hashString: hashString, mulberry32: mulberry32,
     simulate: simulate, clampSpeed: clampSpeed, generate: generate, estimate: estimate, potential: potential
   };
