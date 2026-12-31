@@ -39,7 +39,7 @@
   var elRun = $('run'), elProbesN = $('probes-n'), elProbesWord = $('probes-word');
   var elPower = $('power'), elTrack = $('power-track'), elMark = $('power-mark');
   var PLANETS = window.FlybyPlanets || null;
-  var PROBE_K = 1.9;                         // how large the rocket is drawn on the chart
+  var PROBE_K = 1.75;                         // how large the rocket is drawn on the chart
   var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Saved state ----------
@@ -842,14 +842,15 @@
   // its exhaust in chart units; boosters are the two it sheds when it leaves the pad.
   function hullPath(g) {
     g.beginPath();
-    g.moveTo(7.4, 0);
-    g.quadraticCurveTo(5.8, -3.3, 2, -3.3); g.lineTo(-5, -3.3); g.lineTo(-5, 3.3); g.lineTo(2, 3.3);
-    g.quadraticCurveTo(5.8, 3.3, 7.4, 0);
+    g.moveTo(9.2, 0);
+    g.bezierCurveTo(7.6, -1.5, 5.2, -2.8, 2.4, -2.8);
+    g.lineTo(-6.4, -2.8); g.lineTo(-6.4, 2.8); g.lineTo(2.4, 2.8);
+    g.bezierCurveTo(5.2, 2.8, 7.6, 1.5, 9.2, 0);
   }
   function boosterShape(g, x, y) {
     g.beginPath();
-    g.moveTo(x + 2.8, y); g.quadraticCurveTo(x + 2.3, y - 1.6, x + 0.8, y - 1.6); g.lineTo(x - 3, y - 1.6);
-    g.lineTo(x - 3, y + 1.6); g.lineTo(x + 0.8, y + 1.6); g.quadraticCurveTo(x + 2.3, y + 1.6, x + 2.8, y);
+    g.moveTo(x + 3.4, y); g.quadraticCurveTo(x + 2.6, y - 1.2, x + 1.2, y - 1.2); g.lineTo(x - 3, y - 1.2);
+    g.lineTo(x - 3, y + 1.2); g.lineTo(x + 1.2, y + 1.2); g.quadraticCurveTo(x + 2.6, y + 1.2, x + 3.4, y);
     g.fill();
   }
   function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size) {
@@ -863,47 +864,48 @@
       var f1 = flame * (now ? 0.84 + 0.16 * Math.sin(now * 0.06) : 1), f2 = flame * (now ? 0.9 + 0.1 * Math.sin(now * 0.091 + 2) : 1);
       g.fillStyle = e.a;
       g.beginPath();
-      g.moveTo(-5, -2.9); g.quadraticCurveTo(-5 - f2 * 0.6, -3.6, -5 - f2 * 1.12, 0); g.quadraticCurveTo(-5 - f2 * 0.6, 3.6, -5, 2.9);
+      g.moveTo(-6.4, -2.4); g.quadraticCurveTo(-6.4 - f2 * 0.6, -3, -6.4 - f2 * 1.12, 0); g.quadraticCurveTo(-6.4 - f2 * 0.6, 3, -6.4, 2.4);
       g.fill();
       g.fillStyle = e.b;
       g.beginPath();
-      g.moveTo(-5, -2.3); g.quadraticCurveTo(-5 - f1 * 0.5, -2.8, -5 - f1 * 0.86, 0); g.quadraticCurveTo(-5 - f1 * 0.5, 2.8, -5, 2.3);
+      g.moveTo(-6.4, -1.9); g.quadraticCurveTo(-6.4 - f1 * 0.5, -2.3, -6.4 - f1 * 0.86, 0); g.quadraticCurveTo(-6.4 - f1 * 0.5, 2.3, -6.4, 1.9);
       g.fill();
       g.fillStyle = e.fg;
       g.beginPath();
-      g.moveTo(-5, -1.2); g.quadraticCurveTo(-5 - f2 * 0.26, -1.5, -5 - f2 * 0.46, 0); g.quadraticCurveTo(-5 - f2 * 0.26, 1.5, -5, 1.2);
+      g.moveTo(-6.4, -1); g.quadraticCurveTo(-6.4 - f2 * 0.26, -1.25, -6.4 - f2 * 0.46, 0); g.quadraticCurveTo(-6.4 - f2 * 0.26, 1.25, -6.4, 1);
       g.fill();
     }
-    if (boosters) {
-      g.fillStyle = e[P.fin];
-      boosterShape(g, -2, -5.5); boosterShape(g, -2, 5.5);
-      g.fillStyle = e.ink;
-      g.fillRect(-5, -7.1, 1, 3.2); g.fillRect(-5, 3.9, 1, 3.2);
-    }
-    // Fins, hull, a painted nose, an engine band and the window.
+    // Swept fins, then the two boosters over them, the hull, a painted nose,
+    // an engine band and the window.
     g.fillStyle = e[P.fin];
     g.beginPath();
-    g.moveTo(-0.8, -3.3); g.lineTo(-7.8, -6.6); g.lineTo(-5, -3.3);
-    g.moveTo(-0.8, 3.3); g.lineTo(-7.8, 6.6); g.lineTo(-5, 3.3);
+    g.moveTo(-2.6, -2.8); g.lineTo(-8.4, -5.4); g.lineTo(-6.4, -2.8);
+    g.moveTo(-2.6, 2.8); g.lineTo(-8.4, 5.4); g.lineTo(-6.4, 2.8);
     g.fill();
+    if (boosters) {
+      g.fillStyle = e[P.fin];
+      boosterShape(g, -3.2, -4.2); boosterShape(g, -3.2, 4.2);
+      g.fillStyle = e.ink;
+      g.fillRect(-7, -5.2, 0.8, 2); g.fillRect(-7, 3.2, 0.8, 2);
+    }
     g.fillStyle = e[P.hull];
     hullPath(g); g.fill();
     g.save();
     hullPath(g); g.clip();
-    g.fillStyle = e[P.nose]; g.fillRect(4.5, -4, 4, 8);
-    if (P.stripes) { g.fillStyle = e[P.stripes]; g.fillRect(-3.6, -4, 0.9, 8); g.fillRect(-2.1, -4, 0.9, 8); }
+    g.fillStyle = e[P.nose]; g.fillRect(5.7, -4, 5, 8);
+    if (P.stripes) { g.fillStyle = e[P.stripes]; g.fillRect(-4.6, -4, 0.8, 8); g.fillRect(-3.2, -4, 0.8, 8); }
     if (P.checks) {
       g.fillStyle = e[P.checks];
-      for (i = 0; i < 6; i++) for (j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.fillRect(-3.7 + j * 1.1, -3.3 + i * 1.1, 1.1, 1.1);
+      for (i = 0; i < 6; i++) for (j = 0; j < 2; j++) if ((i + j) % 2 === 0) g.fillRect(-4.9 + j * 0.95, -2.85 + i * 0.95, 0.95, 0.95);
     }
-    g.fillStyle = P.hull === 'ink' ? rgba(e.fg, 0.55) : rgba(e.ink, 0.6); g.fillRect(-5, -4, 1.3, 8);
-    g.fillStyle = rgba(e.ink, 0.14); g.fillRect(-5, 0.9, 13, 3);        // the side away from the light
+    g.fillStyle = P.hull === 'ink' ? rgba(e.fg, 0.55) : rgba(e.ink, 0.6); g.fillRect(-6.4, -4, 1.1, 8);
+    g.fillStyle = rgba(e.ink, 0.14); g.fillRect(-6.4, 0.8, 16, 3);       // the side away from the light
     g.restore();
     if (P.edge) { hullPath(g); g.strokeStyle = e[P.edge]; g.lineWidth = 0.45; g.stroke(); }
     g.fillStyle = e[P.win];
-    g.beginPath(); g.arc(1.3, 0, 1.85, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(2.5, 0, 1.6, 0, Math.PI * 2); g.fill();
     g.fillStyle = e.fg;
-    g.beginPath(); g.arc(0.8, -0.6, 0.6, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(2.05, -0.5, 0.5, 0, Math.PI * 2); g.fill();
     g.restore();
   }
 
@@ -1037,8 +1039,8 @@
           g.translate(f.x + f.ux * along - f.uy * out * side, f.y + f.uy * along + f.ux * out * side);
           g.rotate(Math.atan2(f.uy, f.ux) + side * t * 2.6);
           g.globalAlpha = 1 - t * t;
-          g.scale(1.45, 1.45);
-          g.fillStyle = e.a;
+          g.scale(PROBE_K, PROBE_K);
+          g.fillStyle = e[byId(PAINTS, lookNow('paint')).fin];
           boosterShape(g, 0, 0);
           g.restore();
         }
@@ -1840,6 +1842,91 @@
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { audio = new AC(); } catch (e) { audio = null; }
+    bandStart();
+  }
+
+  // ---------- The band ----------
+  // A quiet swing loop under the game: walking bass, brushes, a few piano
+  // stabs and a muted horn that only joins every other time round. The tune
+  // is the game's own. It plays whenever sound is on.
+  var BEAT = 0.625, BAR = BEAT * 4;
+  var BASS = [[53, 57, 60, 62], [62, 60, 57, 56], [55, 58, 62, 61], [60, 58, 55, 52],
+    [53, 55, 57, 60], [62, 60, 54, 57], [55, 58, 60, 64], [65, 62, 60, 52]];
+  var COMP = [[57, 60, 62], [53, 57, 60], [53, 58, 62], [52, 58, 62], [57, 60, 62], [54, 60, 64], [53, 58, 62], [57, 60, 62]];
+  var HORN = [
+    [[1, 69, 0.6], [1.67, 72, 0.3], [2, 74, 1.4]],
+    [[0.67, 77, 0.3], [1, 74, 0.6], [2, 69, 1.6]],
+    [[1, 70, 0.6], [1.67, 74, 0.3], [2, 77, 1.4]],
+    [[0.67, 76, 0.3], [1, 72, 0.6], [2, 70, 0.6], [2.67, 67, 1]],
+    [[1, 69, 0.6], [1.67, 72, 0.3], [2, 74, 0.6], [2.67, 77, 1.2]],
+    [[1, 78, 0.6], [2, 74, 0.6], [2.67, 72, 1]],
+    [[0, 70, 0.6], [0.67, 74, 0.3], [1, 79, 1], [2.67, 76, 0.3]],
+    [[0, 77, 2.2]]
+  ];
+  var band = { on: false, timer: 0, next: 0, bar: 0, out: null, hiss: null };
+  game.band = band;
+  function bandNote(type, midi, t, dur, vol, cut) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + (cut ? 0.05 : 0.014));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (cut) {
+      var f = audio.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 1.4;
+      o.connect(f); f.connect(g);
+    } else o.connect(g);
+    g.connect(band.out);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function bandBrush(t, vol) {
+    var src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    src.buffer = band.hiss;
+    f.type = 'highpass'; f.frequency.value = 5200;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    src.connect(f); f.connect(g); g.connect(band.out);
+    src.start(t); src.stop(t + 0.1);
+  }
+  function bandBar(n, t) {
+    var b = n % 8, i;
+    for (i = 0; i < 4; i++) bandNote('triangle', BASS[b][i], t + i * BEAT, BEAT * 0.86, 0.034, 620);
+    for (i = 0; i < 4; i++) bandBrush(t + i * BEAT, i % 2 ? 0.014 : 0.008);
+    bandBrush(t + 1.67 * BEAT, 0.007); bandBrush(t + 3.67 * BEAT, 0.007);
+    for (i = 0; i < 3; i++) bandNote('sine', COMP[b][i], t + 1.67 * BEAT, 0.3, 0.009);
+    if (Math.floor(n / 8) % 2 === 1) {
+      for (i = 0; i < HORN[b].length; i++) bandNote('sawtooth', HORN[b][i][1], t + HORN[b][i][0] * BEAT, HORN[b][i][2] * BEAT, 0.02, 950);
+    }
+  }
+  function bandTick() {
+    if (!audio || !band.on) return;
+    if (audio.state === 'suspended') { try { audio.resume(); } catch (e) { /* later */ } }
+    if (band.next < audio.currentTime) band.next = audio.currentTime + 0.08;
+    while (band.next < audio.currentTime + 0.5) { bandBar(band.bar, band.next); band.next += BAR; band.bar++; }
+  }
+  function bandStart() {
+    if (!audio || band.on || !store.sound || document.hidden) return;
+    try {
+      if (!band.hiss) {
+        band.hiss = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.12), audio.sampleRate);
+        var d = band.hiss.getChannelData(0), r = C.mulberry32(7);
+        for (var i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
+      }
+      band.out = audio.createGain();
+      band.out.gain.setValueAtTime(0.0001, audio.currentTime);
+      band.out.gain.linearRampToValueAtTime(1, audio.currentTime + 1.2);
+      band.out.connect(audio.destination);
+      band.on = true;
+      band.next = audio.currentTime + 0.15;
+      band.timer = setInterval(bandTick, 110);
+      bandTick();
+    } catch (e) { band.on = false; }
+  }
+  function bandStop() {
+    if (!band.on) return;
+    band.on = false;
+    clearInterval(band.timer);
+    try { band.out.gain.setTargetAtTime(0.0001, audio.currentTime, 0.12); } catch (e) { /* gone already */ }
   }
   function tone(freq, to, at, dur, type, vol) {
     var t = audio.currentTime + at;
@@ -1883,7 +1970,8 @@
   elSound.addEventListener('click', function () {
     store.sound = !store.sound;
     saveStore(); syncSound();
-    if (store.sound) { audioInit(); sound('beacon', 2); }
+    if (store.sound) { audioInit(); bandStart(); sound('beacon', 2); }
+    else bandStop();
   });
 
   // ---------- Installing ----------
@@ -1916,7 +2004,8 @@
   window.addEventListener('resize', layout);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
+    if (document.hidden) { bandStop(); return; }
+    bandStart();
     // Left open overnight: move on to the new day's run.
     if (game.state !== 'fly' && dayKey(new Date()) !== game.key) {
       if (openSheet) closeSheet(true);
@@ -1926,14 +2015,29 @@
   });
 
   // The opening: a box, and what comes out of it. A tap skips it.
-  var elCard = $('title-card');
-  if (elCard) {
-    if (store.coached || store.stats.played) elCard.classList.add('quick');
-    $('title-day').textContent = 'No. ' + dayNumber(new Date()) + ' \u00B7 ' + dayLabel(new Date());
-    var dropCard = function () { if (elCard) { elCard.remove(); elCard = null; } };
-    elCard.addEventListener('pointerdown', dropCard);
-    setTimeout(dropCard, elCard.classList.contains('quick') ? 1000 : 2750);
+  var elCard = $('title-card'), cardMarkup = elCard ? elCard.outerHTML : '', cardTimer = 0;
+  function dropCard() {
+    clearTimeout(cardTimer);
+    if (elCard) { elCard.remove(); elCard = null; }
   }
+  // quick: the name and straight in, for anyone who has flown before.
+  function runCard(quick) {
+    if (!elCard) return;
+    if (quick) elCard.classList.add('quick');
+    $('title-day').textContent = 'No. ' + dayNumber(new Date()) + ' \u00B7 ' + dayLabel(new Date());
+    elCard.addEventListener('pointerdown', dropCard);
+    cardTimer = setTimeout(dropCard, quick ? 1000 : (reduceMotion ? 1000 : 9300));
+  }
+  runCard(!!(store.coached || store.stats.played));
+  $('btn-opening').addEventListener('click', function () {
+    closeSheet(true);
+    dropCard();
+    var holder = document.createElement('div');
+    holder.innerHTML = cardMarkup;
+    elCard = holder.firstChild;
+    document.body.appendChild(elCard);
+    runCard(false);
+  });
   if (document.fonts && document.fonts.load) document.fonts.load('400 78px "Tilt Warp"');
 
   syncSound();

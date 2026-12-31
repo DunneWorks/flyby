@@ -341,7 +341,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   max-height: calc(100% - var(--safe-t) - 28px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 30px calc(var(--safe-r) + 24px) calc(var(--safe-b) + 22px) calc(var(--safe-l) + 24px);
+  padding: 40px calc(var(--safe-r) + 24px) calc(var(--safe-b) + 22px) calc(var(--safe-l) + 24px);
   background: var(--fg);
   color: var(--ink);
   border-radius: 22px 22px 0 0;
@@ -351,13 +351,25 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
 }
 .sheet.open { transform: translate(-50%, 0); }
+/* Every sheet wears the stripe from the box lid. */
+.sheet::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: 7px;
+  background: var(--a);
+}
 .sheet[hidden], .scrim[hidden] { display: none; }
+.maker { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; font-family: var(--display); font-size: 14px; color: var(--ink); }
+.maker svg { flex: none; width: 20px; height: 20px; stroke: var(--a); stroke-width: 2; stroke-linecap: round; fill: none; }
 
 .sheet:focus { outline: none; }
 /* The close button rides along when a long sheet scrolls. */
 .sheet .close {
   position: sticky;
-  top: -20px;            /* measured from inside the sheet's padding: 10px from its edge */
+  top: -18px;            /* measured from inside the sheet's padding: just under the stripe */
   float: right;
   z-index: 1;
   margin: -14px -12px 0 8px;
@@ -445,29 +457,6 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   font-variant-numeric: tabular-nums;
 }
 
-.steps { margin-top: 20px; display: grid; gap: 14px; counter-reset: step; }
-.steps li {
-  position: relative;
-  padding-left: 40px;
-  counter-increment: step;
-  max-width: 44ch;
-}
-.steps li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  top: -1px;
-  width: 27px;
-  height: 27px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--fg);
-  font-family: var(--display);
-  font-size: 16px;
-  line-height: 27px;
-  text-align: center;
-}
-.steps strong { font-weight: 700; }
 .note {
   margin-top: 16px;
   max-width: 44ch;
@@ -658,7 +647,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* ---------- Opening: the box, and what comes out of it ---------- */
+/* ---------- Opening: the box, what comes out of it, and where it is going ---------- */
 
 .title-card {
   position: fixed;
@@ -668,32 +657,153 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   place-content: center;
   justify-items: center;
   gap: 18px;
+  overflow: hidden;
   background: var(--bg);
-  animation: card-out 420ms linear 2250ms forwards;
+  animation: card-out 500ms linear 8700ms forwards;
 }
-.title-card svg { width: min(80vw, 340px); height: auto; overflow: visible; }
+.title-card .stage { width: min(80vw, 340px); height: auto; overflow: visible; animation: stage-out 700ms cubic-bezier(0.5, 0, 0.9, 0.4) 1750ms forwards; }
 .title-card .paper { fill: var(--fg); }
 .title-card .dark { fill: var(--ink); }
 .title-card .spot { fill: var(--a); }
 .title-card .gold { fill: var(--b); }
 .title-card .word { font-family: var(--display); font-size: 46px; fill: var(--ink); }
-.title-card .day { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.title-card .small { font-family: var(--text); font-size: 10.5px; font-weight: 600; fill: var(--fg); }
+.title-card .seal { font-family: var(--display); font-size: 17px; fill: var(--fg); }
+.title-card .seal.wee { font-size: 7px; }
+.title-card .day { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; animation: fade-out 300ms linear 1750ms forwards; }
 .title-card .lid { transform-box: fill-box; transform-origin: 50% 50%; animation: lid 700ms cubic-bezier(0.2, 0.8, 0.3, 1) 480ms forwards; }
 .title-card .ship { animation: ship 1050ms cubic-bezier(0.6, 0, 0.9, 0.5) 820ms forwards; }
 .title-card .burn { transform-box: fill-box; transform-origin: 50% 0%; animation: burn 90ms ease-in-out infinite alternate; }
 .title-card .trail { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.1 11; fill: none; opacity: 0; animation: trail 500ms linear 1150ms forwards; }
 .title-card .box { animation: kick 380ms var(--ease) 820ms; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes lid { 60% { opacity: 1; } to { transform: translate(-96px, -210px) rotate(-64deg); opacity: 0; } }
-@keyframes ship { 0% { transform: translateY(0); } 22% { transform: translateY(-34px); } 100% { transform: translateY(-640px); } }
+@keyframes ship { 0% { transform: translateY(0); } 22% { transform: translateY(-34px); } 92% { opacity: 1; } 100% { transform: translateY(-640px); opacity: 0; } }
 @keyframes burn { to { transform: scaleY(1.28); } }
 @keyframes trail { to { opacity: 0.7; } }
 @keyframes kick { 30% { transform: scale(1.05, 0.93); } }
 @keyframes card-out { to { opacity: 0; visibility: hidden; } }
-/* Anyone who has flown before gets the short version: the name, and straight in. */
+@keyframes stage-out { 85% { opacity: 1; } to { transform: translateY(120vh); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { to { opacity: 1; } }
+
+/* The flight: the box falls away, the sky streams past, and far ahead something answers. */
+.voyage { position: absolute; inset: 0; opacity: 0; animation: fade-in 500ms linear 1900ms forwards; }
+.streaks i {
+  position: absolute;
+  top: -12%;
+  width: 2px;
+  height: 22px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fg) 55%, var(--bg));
+  animation: streak 1.2s linear infinite;
+}
+@keyframes streak { to { transform: translateY(130vh); } }
+.voyage .cruiser { position: absolute; left: 50%; top: 30%; width: min(220px, 29vh); transform-origin: 50% 50%; translate: -50% 0; overflow: visible; animation: cruise 2.3s ease-in-out infinite alternate; }
+@keyframes cruise { from { transform: translate(-9px, 4px) rotate(-2.5deg); } to { transform: translate(9px, -12px) rotate(2.5deg); } }
+.voyage .rock { position: absolute; top: -12%; width: 34px; fill: color-mix(in srgb, var(--fg) 34%, var(--bg)); overflow: visible; animation: tumble 2.6s linear forwards; }
+.voyage .rock.r1 { left: 74%; animation-delay: 3300ms; }
+.voyage .rock.r2 { left: 16%; width: 22px; animation-delay: 5900ms; animation-duration: 2.1s; }
+.voyage .rock.r3 { left: 62%; width: 18px; animation-delay: 6600ms; animation-duration: 1.9s; }
+@keyframes tumble { to { transform: translateY(135vh) rotate(260deg); } }
+.voyage .world { position: absolute; left: -9%; top: -30%; width: 46%; max-width: 230px; overflow: visible; animation: drift 4.4s linear 2300ms forwards; }
+.voyage .world .shade { fill: none; stroke: color-mix(in srgb, var(--b) 62%, var(--ink)); stroke-width: 7; stroke-linecap: round; }
+.voyage .world .ring { fill: none; stroke: var(--fg); stroke-width: 5; }
+@keyframes drift { to { transform: translateY(170vh) rotate(14deg); } }
+.voyage .blip { position: absolute; left: 50%; top: 15%; width: 0; height: 0; opacity: 0; animation: fade-in 500ms linear 5200ms forwards; }
+.voyage .blip svg { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; overflow: visible; fill: var(--b); stroke: var(--b); }
+.voyage .blip i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--b); animation: ping 1.5s ease-out infinite; }
+.voyage .blip i + i { animation-delay: 0.75s; }
+@keyframes ping { to { transform: scale(6.5); opacity: 0; } }
+.voyage .blip span { position: absolute; left: 28px; top: -11px; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--b); }
+.voyage .line {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 15%);
+  width: min(84vw, 380px);
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: var(--display);
+  font-size: 23px;
+  line-height: 1.2;
+  text-wrap: balance;
+  opacity: 0;
+}
+.voyage .line.one { animation: say 2900ms linear 2300ms forwards; }
+.voyage .line.two { animation: say 3300ms linear 5300ms forwards; }
+@keyframes say { 0% { opacity: 0; } 12%, 88% { opacity: 1; } 100% { opacity: 0; } }
+.voyage .skip { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 22px); text-align: center; font-size: 14px; font-weight: 500; opacity: 0.8; }
+
+/* Anyone who has flown before gets the short version: the open box, and straight in. */
 .title-card.quick { animation-delay: 650ms; animation-duration: 300ms; }
-.title-card.quick .lid, .title-card.quick .ship, .title-card.quick .box, .title-card.quick .trail { animation: none; }
-.title-card.quick .lid { transform: rotate(-118deg); }
+.title-card.quick .voyage { display: none; }
+.title-card.quick .stage, .title-card.quick .day, .title-card.quick .lid, .title-card.quick .ship, .title-card.quick .box, .title-card.quick .trail { animation: none; }
+.title-card.quick .lid { opacity: 0; }
 .title-card.quick .ship { transform: translateY(-34px); }
+
+/* ---------- The flight manual: four small films instead of paragraphs ---------- */
+
+.demos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin: 18px 0 4px; }
+.demo { margin: 0; }
+.demo svg { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--bg); }
+.demo figcaption { margin-top: 8px; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.demo figcaption strong { display: block; margin-bottom: 1px; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.2; }
+.demo .l { fill: none; stroke: var(--fg); stroke-linecap: round; }
+.demo .g { fill: none; stroke: var(--b); stroke-linecap: round; }
+.demo .ff { fill: var(--fg); }
+.demo .fa { fill: var(--a); }
+.demo .fb { fill: var(--b); }
+.demo .fi { fill: var(--ink); }
+.demo .band { fill: none; stroke: color-mix(in srgb, var(--b) 62%, var(--ink)); stroke-width: 3; stroke-linecap: round; }
+.demo .dots { stroke-width: 1.8; stroke-dasharray: 0.1 4.4; }
+.demo .loop, .demo .loop * { animation-duration: 4.8s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.demo .loop { animation-name: demo-loop; }
+@keyframes demo-loop { 0% { opacity: 0; } 4%, 93% { opacity: 1; } 100% { opacity: 0; } }
+
+.d1 .pull { stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: d1-pull; }
+.d1 .finger { animation-name: d1-finger; }
+.d1 .ship { animation-name: d1-ship; }
+.d1 .flame { animation-name: d1-flame; }
+@keyframes d1-finger { 0%, 6% { opacity: 0; transform: none; } 12%, 16% { opacity: 1; transform: none; } 42%, 52% { opacity: 1; transform: translate(-22px, 20px); } 56%, 100% { opacity: 0; transform: translate(-22px, 20px); } }
+@keyframes d1-pull { 0%, 16% { stroke-dashoffset: 1; opacity: 1; } 42%, 52% { stroke-dashoffset: 0; opacity: 1; } 55%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes d1-ship { 0%, 54% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); } 84%, 100% { transform: translate(104px, -94px); } }
+@keyframes d1-flame { 0%, 53% { opacity: 0; } 55%, 100% { opacity: 1; } }
+
+.d2 .trail { stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: d2-trail; }
+.d2 .ship { animation-name: d2-ship; }
+.d2 .lit { animation-name: d2-lit; }
+.d2 .ripple { transform-box: fill-box; transform-origin: 50% 50%; animation-name: d2-ripple; }
+@keyframes d2-trail { 0%, 16% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes d2-lit { 0%, 48% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes d2-ripple { 0%, 48% { transform: scale(1); opacity: 0.9; } 76%, 100% { transform: scale(2.3); opacity: 0; } }
+@keyframes d2-ship { 0%, 16% { transform: translate(30px, 92px) rotate(7.1deg); } 19.9% { transform: translate(32.8px, 79.5px) rotate(17.8deg); } 23.7% { transform: translate(37.8px, 67.6px) rotate(28.5deg); } 27.6% { transform: translate(45px, 57px) rotate(38.9deg); } 31.4% { transform: translate(53.9px, 47.7px) rotate(48.9deg); } 35.3% { transform: translate(64.2px, 40.1px) rotate(58.2deg); } 39.1% { transform: translate(75.6px, 34.2px) rotate(66.8deg); } 43% { transform: translate(87.8px, 30px) rotate(74.7deg); } 46.9% { transform: translate(100.4px, 27.4px) rotate(81.8deg); } 50.7% { transform: translate(113.2px, 26.2px) rotate(88.2deg); } 54.6% { transform: translate(126px, 26.5px) rotate(93.8deg); } 58.4% { transform: translate(138.8px, 27.9px) rotate(98.8deg); } 62.3% { transform: translate(151.4px, 30.4px) rotate(103.3deg); } 66.1% { transform: translate(163.8px, 33.8px) rotate(107.3deg); } 70%, 100% { transform: translate(176px, 38px) rotate(110.9deg); } }
+
+.d3 .first { animation-name: d3-first; }
+.d3 .flown { stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: d3-flown; }
+.d3 .missed { stroke-dasharray: 4 3.4; animation-name: d3-missed; }
+.d3 .longer { animation-name: d3-longer; }
+.d3 .ship { animation-name: d3-ship; }
+@keyframes d3-first { 0%, 12% { opacity: 1; } 16%, 100% { opacity: 0; } }
+@keyframes d3-flown { 0%, 14% { stroke-dashoffset: 1; opacity: 0.8; } 52% { stroke-dashoffset: 0; opacity: 0.8; } 57%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes d3-missed { 0%, 52% { opacity: 0; } 57%, 100% { opacity: 0.55; } }
+@keyframes d3-longer { 0%, 62% { opacity: 0; } 68%, 100% { opacity: 1; } }
+@keyframes d3-ship { 0%, 14% { transform: translate(30px, 92px) rotate(13.4deg); } 16.7% { transform: translate(33.7px, 79.6px) rotate(20.3deg); } 19.4% { transform: translate(39.1px, 67.8px) rotate(29deg); } 22.1% { transform: translate(46.3px, 57.1px) rotate(38.6deg); } 24.9% { transform: translate(55.2px, 47.6px) rotate(47.7deg); } 27.6% { transform: translate(65.3px, 39.6px) rotate(55.5deg); } 30.3% { transform: translate(76.4px, 32.9px) rotate(61.8deg); } 33% { transform: translate(88.1px, 27.3px) rotate(66.7deg); } 35.7% { transform: translate(100.2px, 22.6px) rotate(70.6deg); } 38.4% { transform: translate(112.5px, 18.6px) rotate(73.7deg); } 41.1% { transform: translate(125px, 15.3px) rotate(76.1deg); } 43.9% { transform: translate(137.7px, 12.4px) rotate(78.2deg); } 46.6% { transform: translate(150.4px, 9.9px) rotate(79.9deg); } 49.3% { transform: translate(163.2px, 7.8px) rotate(81.3deg); } 52%, 100% { transform: translate(176px, 6px) rotate(82.5deg); } }
+
+.d4 .x0 { animation-name: d4-x0; }
+.d4 .x1 { animation-name: d4-x1; }
+.d4 .x2 { animation-name: d4-x2; }
+.d4 .fill { stroke-dasharray: 1; stroke-dashoffset: 0.71; animation-name: d4-fill; }
+.d4 .mark { transform-box: fill-box; transform-origin: 50% 50%; animation-name: d4-mark; }
+.d4 .knob { transform: translate(58px, 76px); animation-name: d4-knob; }
+@keyframes d4-x0 { 0%, 8% { opacity: 0; } 10%, 100% { opacity: 1; } }
+@keyframes d4-x1 { 0%, 20% { opacity: 0; } 22%, 100% { opacity: 1; } }
+@keyframes d4-x2 { 0%, 32% { opacity: 0; } 34%, 100% { opacity: 1; } }
+@keyframes d4-mark { 0%, 42% { transform: scale(0); } 46% { transform: scale(1.35); } 50%, 100% { transform: scale(1); } }
+@keyframes d4-knob { 0%, 58% { transform: translate(58px, 76px); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); } 76%, 100% { transform: translate(104px, 76px); } }
+@keyframes d4-fill { 0%, 58% { stroke-dashoffset: 0.71; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); } 76%, 100% { stroke-dashoffset: 0.27; } }
+
+.rules { display: grid; gap: 7px; margin: 20px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.4; }
+.rules li { position: relative; padding-left: 18px; }
+.rules li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 8px; height: 8px; border-radius: 2px; background: var(--a); }
 
 /* ---------- First run: one thing at a time ---------- */
 
@@ -734,7 +844,17 @@ body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite
   .bars i { animation: none; }
   body[data-coach] .track .knob, body[data-coach] .launch { animation: none; }
   .title-card { animation-delay: 900ms; animation-duration: 1ms; }
-  .title-card .lid, .title-card .ship, .title-card .box, .title-card .burn, .title-card .trail { animation: none; }
+  .title-card .voyage { display: none; }
+  .demo .loop, .demo .loop * { animation: none; }
+  .d1 .pull { stroke-dashoffset: 0; }
+  .d1 .finger { transform: translate(-22px, 20px); }
+  .d2 .trail { stroke-dashoffset: 0; }
+  .d2 .ship, .d3 .ship { display: none; }
+  .d2 .ripple, .d3 .first, .d3 .flown { opacity: 0; }
+  .d3 .missed { opacity: 0.55; }
+  .d4 .knob { transform: translate(104px, 76px); }
+  .d4 .fill { stroke-dashoffset: 0.27; }
+  .title-card .stage, .title-card .day, .title-card .lid, .title-card .ship, .title-card .box, .title-card .burn, .title-card .trail { animation: none; }
   .title-card .lid { opacity: 0; }
   .title-card .ship { transform: translateY(-34px); }
 }
