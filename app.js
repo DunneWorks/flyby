@@ -989,24 +989,24 @@
   function paintRgb(e, key) { return rgb01(pc(e, key)).map(function (x) { return x * 255; }); }
   function isRed(r, g, b) { return r > g * 1.25 && r > b * 1.25 && r - Math.max(g, b) > 28; }
   function shine(r, g, b) { var mx = Math.max(r, g, b); return Math.max(0, Math.min(1, (0.6 - (mx ? (mx - Math.min(r, g, b)) / mx : 0)) / 0.4)); }
-  function rocketSprite(e, P) {
-    var key = 'r|' + P.id + '|' + e.fg + e.a + e.b + e.ink;
+  function rocketSprite(e, P, Bd) {
+    var key = 'r|' + Bd.id + '|' + P.id + '|' + e.fg + e.a + e.b + e.ink, asp = ART[Bd.art].w / ART[Bd.art].h;
     if (artTint[key]) return artTint[key];
     var hull = paintRgb(e, P.hull), nose = paintRgb(e, P.nose), fin = paintRgb(e, P.fin), rim = P.hull === 'fg' ? fin : paintRgb(e, 'fg');
     var stripe = P.stripes ? paintRgb(e, P.stripes) : null, check = P.checks ? paintRgb(e, P.checks) : null, glass = P.win === 'ink' ? null : paintRgb(e, P.win);
-    return tintArt('rocket', key, function (r, g, b, fx, fy, d, o) {
+    return tintArt(Bd.art, key, function (r, g, b, fx, fy, d, o) {
       var lum = 0.3 * r + 0.59 * g + 0.11 * b, red = isRed(r, g, b), T;
-      if (fx > 0.845 || red) {
-        T = fx > 0.8 ? nose : (fx < 0.37 ? fin : rim);
+      if (fx > Bd.noseAll || red) {
+        T = fx > Bd.nose ? nose : (fx < Bd.fin ? fin : rim);
         tinPx(d, o, T, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
-      } else if (b > r + 12 && b >= g && fx > 0.5 && fx < 0.7) {
+      } else if (b > r + 12 && b >= g && fx > Bd.glass[0] && fx < Bd.glass[1]) {
         if (glass) tinPx(d, o, glass, 0.5 + lum / 150, 0, lum); else { d[o] = r; d[o + 1] = g; d[o + 2] = b; }
-      } else if (fx < 0.105) {
+      } else if (fx < Bd.bell) {
         d[o] = r; d[o + 1] = g; d[o + 2] = b;                       // the engine bell stays bare metal
       } else {
         T = hull;
-        if (stripe && ((fx > 0.385 && fx < 0.41) || (fx > 0.43 && fx < 0.455))) T = stripe;
-        if (check && fx > 0.385 && fx < 0.469 && (Math.floor((fx - 0.385) / 0.028) + Math.floor(fy / 0.0774)) % 2 === 0) T = check;
+        if (stripe && ((fx > Bd.stripes[0][0] && fx < Bd.stripes[0][1]) || (fx > Bd.stripes[1][0] && fx < Bd.stripes[1][1]))) T = stripe;
+        if (check && fx > Bd.checks[0] && fx < Bd.checks[1] && (Math.floor((fx - Bd.checks[0]) / Bd.checks[2]) + Math.floor(fy / (Bd.checks[2] * asp))) % 2 === 0) T = check;
         tinPx(d, o, T, lum / 226, 0, lum);
       }
     });
@@ -1022,17 +1022,23 @@
     });
   }
   loadArt('rocket', 'art/rocket.webp', 440);
+  loadArt('needle', 'art/rocket-needle.webp', 500);
+  loadArt('capsule', 'art/rocket-capsule.webp', 400);
   loadArt('booster', 'art/booster.webp', 200);
   loadArt('clouds', 'art/clouds.webp', 256);
 
-  function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size) {
-    if (heldProbes && g === waxG) { heldProbes.push([e, x, y, ux, uy, flame, boosters, now, paint, size]); return; }
+  function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size, body) {
+    if (heldProbes && g === waxG) { heldProbes.push([e, x, y, ux, uy, flame, boosters, now, paint, size, body]); return; }
     var P = paint || byId(PAINTS, lookNow('paint')), i, j;
+    var Bd = body || byId(BODIES, lookNow('body'));
+    if (!ART[Bd.art]) Bd = BODIES[0];
+    var painted = !!ART[Bd.art];
     g.save();
     g.translate(x, y);
     g.rotate(Math.atan2(uy, ux));
     g.scale(size || PROBE_K, size || PROBE_K);
     if (flame > 0.2) {
+      if (painted) { g.save(); g.translate(Bd.flame[0] - 7.6, 0); g.scale(Bd.flame[1], Bd.flame[1]); g.translate(7.6, 0); }   // each body's flame starts at its own engine bell
       // Three tongues of flame, each flickering at its own pace.
       var f1 = flame * (now ? 0.84 + 0.16 * Math.sin(now * 0.06) : 1), f2 = flame * (now ? 0.9 + 0.1 * Math.sin(now * 0.091 + 2) : 1);
       var gr = 1.6 + Math.min(flame, 2.2) * 1.1, glow = g.createRadialGradient(-7.6, 0, 0, -7.6, 0, gr);
@@ -1053,13 +1059,15 @@
       g.moveTo(-6.4, -1); g.quadraticCurveTo(-6.4 - f2 * 0.26, -1.25, -6.4 - f2 * 0.46, 0); g.quadraticCurveTo(-6.4 - f2 * 0.26, 1.25, -6.4, 1);
       g.fill();
       g.translate(1.2, 0);
+      if (painted) g.restore();
     }
-    if (ART.rocket) {
+    if (painted) {
       // The painted rocket, with its boosters over the fins.
+      var spr = rocketSprite(e, P, Bd), sh = Bd.draw[1] * spr.height / spr.width;
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(rocketSprite(e, P), -8.4, -3.72, 20.6, 7.45);
+      g.drawImage(spr, Bd.draw[0], -sh / 2, Bd.draw[1], sh);
       if (boosters && ART.booster) {
-        var Bp = boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters, offp = 2.5 + Bp.wid, bs = boosterSprite(e, Bp, P), sd;
+        var Bp = boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters, offp = Bd.hw + Bp.wid, bs = boosterSprite(e, Bp, P), sd;
         for (sd = -1; sd <= 1; sd += 2) g.drawImage(bs, -4.3 - Bp.len, sd * offp - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1);
       }
       g.restore();
@@ -1228,7 +1236,17 @@
     return { x: dx, y: dy };
   }
   function r4(g, x, y, r) { g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke(); }
-  var LOOKS = { paint: PAINTS, boost: BOOSTS, trail: TRAILS, ring: RINGS, exit: EXITS };
+  // The rocket's body: each is its own painted picture, with the places where its nose, fins, porthole,
+  // stripes and boosters sit (as shares of the picture's width), and where it is drawn around the probe.
+  var BODIES = [
+    { id: 'classic', name: 'Classic', art: 'rocket', nose: 0.8, noseAll: 0.845, fin: 0.37, bell: 0.105, glass: [0.5, 0.7],
+      stripes: [[0.385, 0.41], [0.43, 0.455]], checks: [0.385, 0.469, 0.028], draw: [-8.4, 20.6], hw: 2.5, flame: [0, 1], how: '', ok: function () { return true; } },
+    { id: 'needle', name: 'Needle', art: 'needle', nose: 0.78, noseAll: 0.82, fin: 0.25, bell: 0.05, glass: [0.52, 0.61],
+      stripes: [[0.27, 0.288], [0.302, 0.32]], checks: [0.27, 0.33, 0.0145], draw: [-10.4, 24], hw: 1.15, flame: [-2.3, 0.8], how: 'Link all eight systems in one day.', ok: function (s) { return s.cleared >= 1; } },
+    { id: 'capsule', name: 'Capsule', art: 'capsule', nose: 0.84, noseAll: 0.885, fin: 0.36, bell: 0.108, glass: [0.49, 0.67],
+      stripes: [[0.4, 0.42], [0.44, 0.46]], checks: [0.395, 0.465, 0.0235], draw: [-7.4, 17.5], hw: 3.2, flame: [0.9, 1.25], how: 'Fly on three different days.', ok: function (s) { return s.played >= 3; } }
+  ];
+  var LOOKS = { paint: PAINTS, boost: BOOSTS, trail: TRAILS, ring: RINGS, exit: EXITS, body: BODIES };
   function byId(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return list[0];
@@ -1239,7 +1257,7 @@
     return item.ok(store.stats) ? item.id : LOOKS[kind][0].id;
   }
   function earned() {
-    var out = [], all = PAINTS.concat(BOOSTS, TRAILS, RINGS, EXITS);
+    var out = [], all = PAINTS.concat(BOOSTS, TRAILS, RINGS, EXITS, BODIES);
     for (var i = 0; i < all.length; i++) if (all[i].ok(store.stats)) out.push(all[i]);
     return out;
   }
@@ -1284,7 +1302,8 @@
       b.disabled = !ok;
       if (ok) b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.appendChild(tileCanvas(function (g) {
-        if (kind === 'paint') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, true, 0, item, 3);
+        if (kind === 'body') drawProbe(g, e, 40, 37, 0.78, -0.62, 5, true, 0, null, 2.5, item);
+        else if (kind === 'paint') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, true, 0, item, 3);
         else if (kind === 'boost') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, item, 0, null, 3);
         else if (kind === 'trail') trailSample(g, e, item.id);
         else if (kind === 'ring') {
@@ -1400,6 +1419,7 @@
   }
   function paintHangar() {
     paintDock();
+    fillTiles($('hangar-bodies'), BODIES, 'body');
     fillTiles($('hangar-paints'), SHOP, 'paint');
     fillTiles($('hangar-prizes'), PRIZES, 'paint');
     $('hangar-prizes').previousElementSibling.hidden = $('hangar-prizes').previousElementSibling.previousElementSibling.hidden = $('hangar-prizes').hidden = !BOARD;
