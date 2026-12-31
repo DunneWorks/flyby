@@ -104,17 +104,17 @@
   // badge in the album. `at` is the fuel a place needs in all. The rim of its badge says how well the way
   // there was flown: gold when two thirds of the badges on that leg were first tries, silver for one third.
   var PLACES = [
-    { name: 'The Moon', to: 'the Moon', at: 4, fact: 'The Moon is 384,400 kilometres away. The Apollo crews took three days to get there.' },
+    { name: 'The Moon', to: 'the Moon', at: 4, fact: 'The Moon is 384,400 kilometres away on average. The Apollo crews took three days to get there.' },
     { name: 'Mars', to: 'Mars', at: 12, fact: 'At its closest, Mars is about 55 million kilometres away. A trip takes about seven months.' },
     { name: 'Ceres', to: 'Ceres', at: 22, fact: 'Ceres is the largest thing in the asteroid belt, about 940 kilometres across. The Dawn probe went into orbit around it in 2015.' },
     { name: 'Jupiter', to: 'Jupiter', at: 34, fact: 'Jupiter is 318 times as heavy as Earth. That is more than twice all the other planets put together.' },
     { name: 'Io', to: 'Io', at: 46, fact: 'Io has more than 400 active volcanoes. Nothing else in the solar system erupts as much.' },
-    { name: 'Europa', to: 'Europa', at: 58, fact: 'Under Europa\u2019s shell of ice lies a salt-water ocean with about twice as much water as all of Earth\u2019s seas.' },
-    { name: 'Saturn', to: 'Saturn', at: 72, fact: 'Saturn\u2019s main rings are about 280,000 kilometres across. In most places they are only about ten metres thick.' },
+    { name: 'Europa', to: 'Europa', at: 58, fact: 'Under Europa\u2019s shell of ice there is very likely a salt-water ocean, with about twice as much water as all of Earth\u2019s seas.' },
+    { name: 'Saturn', to: 'Saturn', at: 72, fact: 'Saturn\u2019s main rings are about 270,000 kilometres across. In many places they are only about ten metres thick.' },
     { name: 'Titan', to: 'Titan', at: 86, fact: 'Titan is the only moon with thick air, and it has lakes of liquid methane. The Huygens probe landed there in January 2005.' },
     { name: 'Uranus', to: 'Uranus', at: 102, fact: 'Uranus lies on its side, tipped over by 98 degrees. One trip round the Sun takes it 84 years.' },
     { name: 'Neptune', to: 'Neptune', at: 120, fact: 'Neptune has the fastest winds in the solar system, about 2,000 kilometres an hour.' },
-    { name: 'Pluto', to: 'Pluto', at: 140, fact: 'Pluto has a heart-shaped plain of frozen nitrogen about 1,000 kilometres across. New Horizons photographed it in July 2015.' },
+    { name: 'Pluto', to: 'Pluto', at: 140, fact: 'Pluto has a pale heart about 1,600 kilometres across. Its western half is a plain of nitrogen ice. New Horizons photographed it in July 2015.' },
     { name: 'The edge', to: 'the edge of the Sun\u2019s reach', at: 164, fact: 'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.' }
   ];
   var METAL = ['', 'bronze', 'silver', 'gold'];

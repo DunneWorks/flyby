@@ -137,11 +137,26 @@
       F.launch();
     }, 700);
   }
+  // The bottom bar of a level in every state the key can be in, with a one- and a two-digit try counter.
+  // Start inside a level, in the test copy. Found on 31 Dec 2026: the German "next level" key hung off the edge.
+  async function walkBar() {
+    var l = $('launch'), n = $('probes-n'), keep = [l.textContent, n.textContent, document.body.getAttribute('data-state')], rep = {};
+    var cases = [['aim', 'Launch'], ['fly', 'In flight'], ['cleared', 'Next level'], ['over', 'Today\u2019s result'], ['over', 'Mission report']];
+    for (var i = 0; i < cases.length; i++) for (var k = 0; k < 3; k++) {
+      document.body.setAttribute('data-state', cases[i][0]); l.textContent = cases[i][1]; n.textContent = ['1', '12', '32'][k];
+      await sleep(70);
+      var a = audit(), r = l.getBoundingClientRect();
+      if (r.right > window.innerWidth - 8) a.push('the key ends ' + Math.round(r.right) + ' of ' + window.innerWidth);
+      if (a.length) rep[cases[i][0] + ' "' + l.textContent + '" ' + n.textContent] = a;
+    }
+    l.textContent = keep[0]; n.textContent = keep[1]; document.body.setAttribute('data-state', keep[2]);
+    return finish(rep);
+  }
   function finish(rep) {
     if (errors.length) rep.errors = errors.slice();
     var miss = window.FlybyLang && window.FlybyLang.missed ? window.FlybyLang.missed() : [];
     if (miss.length) rep['left in English'] = miss;
     return rep;
   }
-  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, playDay: playDay, played: '' };
+  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, playDay: playDay, played: '' };
 })();

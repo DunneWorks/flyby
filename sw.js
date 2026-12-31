@@ -1,7 +1,7 @@
 /* Flyby service worker: lets the installed app open with no connection.
  * Network first, so testers always get the newest build when they are online;
  * the cache is only the fallback. Bump VERSION to drop old caches. */
-var VERSION = 'flyby-59';
+var VERSION = 'flyby-60';
 var SHELL = [
   './', 'index.html', 'style.css', 'look.css', 'core.js', 'stories.js', 'de.js', 'space.js', 'build.js', 'app.js', 'manifest.webmanifest',
   'fonts/jost-latin-wght-normal.woff2', 'art/station.webp', 'art/latch-l.webp', 'art/latch-r.webp', 'art/rocket.webp', 'art/rocket-needle.webp', 'art/rocket-capsule.webp', 'art/booster.webp', 'art/clouds.webp', 'art/plate.webp', 'art/places.webp', 'art/album.webp', 'art/badge-guest.webp',

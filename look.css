@@ -274,3 +274,19 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 /* The ink stamp sits beside the date line, under the title's right end, at every width. */
 .result-head { position: relative; }
 .result-head .stamp { top: auto; right: -2px; bottom: -18px; width: clamp(80px, 26vw, 104px); }
+/* The bottom bar of a level: the try counter keeps its size, the key takes what is left and never leaves the screen.
+   Before this, the key hung off the edge at 320 px, and in German after every cleared level. */
+.console { min-width: 0; }
+.console .count { flex: none; }
+.console .launch { white-space: nowrap; max-width: 100%; }
+@media (max-width: 379px) {
+  .console { gap: 10px; }
+  .console .launch, body[data-state="cleared"] .console .launch { flex: 1 1 120px; min-width: 0; max-width: 168px; padding-left: 12px; padding-right: 12px; }
+  body[data-state="over"] .console .launch { flex: none; max-width: 100%; }
+}
+@media (max-width: 345px) {
+  .console { gap: 8px; }
+  .console .count { gap: 6px; }
+  .console .count canvas { width: 34px; height: 34px; }
+  .console .count small { font-size: 15px; }
+}
