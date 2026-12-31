@@ -16,7 +16,9 @@ http.createServer(function (req, res) {
   if (p === '/app.js') {
     // a test run must never post to the live ranking, so the test copy has no ranking address
     const s = body.toString('utf8').replace(/var BOARD_URL = '[^']*';/, "var BOARD_URL = '';"), at = s.lastIndexOf('})();');
-    body = Buffer.from(s.slice(0, at) + '  window.__flyby = { game: game, store: store, launch: launch, C: C };\n' + s.slice(at));
+    body = Buffer.from(s.slice(0, at) + '  window.__flyby = { game: game, store: store, launch: launch, C: C,\n' +
+      // leaveAt(ms) stops the home picture and draws the rocket leaving the station as it is ms after Play was pressed
+      '    leaveAt: function (ms) { cancelAnimationFrame(homeRaf); homeRaf = 1e9; homeLeave = { t0: 0 }; drawHome(ms); } };\n' + s.slice(at));
   }
   // no service worker in a test run, so every load is the file on disk
   if (p === '/sw.js') body = Buffer.from('self.addEventListener("install", function () { self.skipWaiting(); });');

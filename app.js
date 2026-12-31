@@ -1429,8 +1429,11 @@
   // The station, drawn around 0,0 and about 300 wide: a wheel, a hub with lit windows, solar wings,
   // and an arm with the player's own rocket on the end of it.
   // The painted station (art/station.webp). Until it has loaded, or if it is missing, the drawn one below is used.
-  var stationArt = new Image(), stationOk = false;
+  var stationArt = new Image(), stationOk = false, stationLost = false;
   stationArt.onload = function () { stationOk = true; if (homeOn) paintHome(); if (openSheet && openSheet.id === 'sheet-hangar') paintDock(); };
+  // The drawn station is only a stand-in for a painting that cannot be loaded. While the painting is on its way nothing is drawn,
+  // so a reload never shows the rough one first.
+  stationArt.onerror = function () { stationLost = true; if (homeOn) paintHome(); };
   stationArt.src = 'art/station.webp';
   // The tin plate once more in the day's dark ink, for the main button on a page and for the tab that is picked.
   var plateImg = null, plateInk = '', plateUrl = '';
@@ -1450,20 +1453,52 @@
       if (old) setTimeout(function () { URL.revokeObjectURL(old); }, 2000);
     }, 'image/png');
   }
-  var homeNoRocket = false, homeLineT0 = 0;
-  function drawStation(g, e, bare) {
+  var homeNoRocket = false, homeLineT0 = 0, homeLeave = null, homeShutT0 = 0;
+  // Leaving the station, in milliseconds from the press: latches open by LEAVE_A, the rocket has floated up by LEAVE_B, gone by LEAVE_MS.
+  var LEAVE_A = 380, LEAVE_B = 1250, LEAVE_MS = 2350;
+  // Where the rocket rests on the painted station, in the station's own units: in the cradle on the front of the ring,
+  // the side nearest the viewer, lying along the shelf and pointing right. The front of the ring is seen side-on, like
+  // the rocket picture, so the two fit. (The owner found the rocket on an angled port at the back "goofy and wrong".)
+  // The cradle has two red latches. Each is a U: its back strip is part of the station picture, and its front lip is a
+  // picture of its own (art/latch-l.webp, art/latch-r.webp, lifted out with tools/cut-latches.cjs), drawn over the
+  // rocket so the rocket lies inside the U. A lip is hinged at its foot: open, it has dropped forward and hangs down.
+  var DOCK = { x: 1.8, y: 22.2, ux: 0.9967, uy: -0.0816, k: 4.2 };
+  var LIPS = [{ src: 'art/latch-l.webp', x: -32.97, y: 22.03, w: 7.81, h: 12.78 }, { src: 'art/latch-r.webp', x: 27.03, y: 17.42, w: 9.23, h: 12.42 }];
+  LIPS.forEach(function (L) { L.img = new Image(); L.img.onload = function () { L.ok = true; if (homeOn) paintHome(); }; L.img.src = L.src; });
+  function drawLips(g, open) {
+    var f = 1 - 1.72 * (1 - Math.pow(1 - open, 3));        // 1 is shut and upright; below zero it hangs under its hinge
+    LIPS.forEach(function (L) {
+      if (!L.ok) return;
+      g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.translate(L.x + L.w / 2, L.y + L.h - 0.7); g.scale(1, f);
+      g.drawImage(L.img, -L.w / 2, -L.h + 0.7, L.w, L.h);
+      g.restore();
+    });
+  }
+  function dockAt() {
+    var Bd = byId(BODIES, lookNow('body')), mid = (Bd.draw[0] + Bd.draw[1] / 2) * DOCK.k;   // the picture's middle is not the rocket's own zero
+    return { x: DOCK.x - DOCK.ux * mid, y: DOCK.y - DOCK.uy * mid };
+  }
+  // bare leaves the rocket out; open is how far the latches have dropped, 0 shut to 1 open.
+  function drawStation(g, e, bare, open) {
     var i, halo = g.createRadialGradient(0, 0, 10, 0, 0, 190);
     halo.addColorStop(0, rgba(e.fg, 0.16)); halo.addColorStop(1, rgba(e.fg, 0));
     g.fillStyle = halo; g.beginPath(); g.arc(0, 0, 190, 0, Math.PI * 2); g.fill();
     if (stationOk) {
-      // the rocket first, so the claw at the end of the arm closes over its tail
-      if (!bare) drawProbe(g, e, 139, -116, 0.87, -0.5, 0, true, 0, null, 3);
       g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.shadowColor = 'rgba(0,0,24,0.4)'; g.shadowBlur = 24; g.shadowOffsetY = 12;
-      g.drawImage(stationArt, -150, -125, 300, 250);
+      g.drawImage(stationArt, -145.5, -97.6, 306, 214.6);
       g.restore();
+      if (!bare) {                          // the rocket in the cradle, with its shadow on the tin
+        var dk = dockAt();
+        g.save(); g.shadowColor = 'rgba(0,0,24,0.45)'; g.shadowBlur = 5; g.shadowOffsetX = 1; g.shadowOffsetY = 3;
+        drawProbe(g, e, dk.x, dk.y, DOCK.ux, DOCK.uy, 0, true, 0, null, DOCK.k);
+        g.restore();
+      }
+      drawLips(g, open || 0);               // the front lips of the latches, over the rocket
       return;
     }
+    if (!stationLost) return;
     g.save(); g.rotate(-0.2); g.lineCap = 'round'; g.lineJoin = 'round';
     function ring(a0, a1, far) {
       g.strokeStyle = rgba(e.ink, 0.8); g.lineWidth = 17; g.beginPath(); g.ellipse(0, 0, 104, 39, 0, a0, a1); g.stroke();
@@ -2379,12 +2414,12 @@
     $('fact-more').hidden = !s.u; if (s.u) $('fact-more').href = s.u;
     $('fact-got').textContent = 'Your rocket got: ' + partShort(p) + '.';
     var on = lookNow(p.kind) === p.item.id;
-    use.textContent = on ? 'On your rocket now' : 'Put it on my rocket'; use.disabled = on;
+    use.textContent = on ? '\u2713 On your rocket' : 'Put it on my rocket'; use.disabled = on; use.classList.toggle('on', on);
     use.onclick = function () {
       store.look[p.kind] = p.item.id;
       if (store.seen.indexOf(p.item.id) < 0) store.seen.push(p.item.id);
       saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome();
-      use.textContent = 'On your rocket now'; use.disabled = true;
+      use.textContent = '\u2713 On your rocket'; use.disabled = true; use.classList.add('on');
     };
     $('stats-list').hidden = true; $('fact-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
@@ -2996,7 +3031,7 @@
     if (real) skyWash(sg, e, 5);
     else { sg.setTransform(1, 0, 0, 1, 0, 0); sg.fillStyle = e.bg; sg.fillRect(0, 0, c.width, c.height); }
     homeGeo = { w: w, h: h, d: d, S: S, cx: cx, cy: cy, planet: planet, show: room > 70, box: box,
-      rocket: { x: 139 * S, y: -116 * S }, ring: { x: -98 * S, y: -38 * S } };
+      rocket: { x: dockAt().x * S, y: dockAt().y * S }, ring: { x: -98 * S, y: -38 * S } };
     placePins();
     drawHome(performance.now());
     homeKick();
@@ -3016,7 +3051,7 @@
       homePins.push({ x: L + pw / 2, y: at === 'top' ? T : T + ph, to: to });
     }
     homePins = [];
-    put('home-hangar', G.cx + G.rocket.x - 8 * S, G.cy + G.rocket.y - 34 * S - 8, 0.5, 'rocket');   // clear of the nose
+    put('home-hangar', G.cx - 60 * S, G.cy + 116 * S, 0.5, 'rocket', 'top');   // under the station, clear of the panels and the planet
     put('home-board', G.cx - 150 * S, G.cy - 92 * S, 0, 'ring');
     put('home-log', G.planet.x - 6 * S, G.planet.y + G.planet.r * 1.25 + 8, 0.5, 'planet', 'top');
   }
@@ -3047,26 +3082,42 @@
       g.globalAlpha = 1; g.strokeStyle = sg2; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - 62, hy - 28); g.lineTo(hx, hy); g.stroke();
     }
     g.globalAlpha = 1;
-    // a small moon going round the planet; it hides while it is behind
-    var P = G.planet, ma = tt * 0.42 + 1, mx = P.x + Math.cos(ma) * P.r * 2.7, my = P.y + Math.sin(ma) * P.r * 0.62 - Math.cos(ma) * P.r * 0.5;
-    if (G.show && !(Math.sin(ma) < 0 && Math.abs(mx - P.x) < P.r * 1.05)) {
-      var mr = P.r * 0.17 * (1 + 0.18 * Math.sin(ma)), mg = g.createRadialGradient(mx - mr * 0.4, my - mr * 0.4, 0, mx, my, mr);
+    // a small moon going round the planet in the plane of its rings, just outside them; it hides while it is behind
+    var P = G.planet, ma = tt * 0.42 + 1, pf = SPACE && SPACE.face ? SPACE.face({ x: P.x, y: P.y, kind: 1, tint: 0 }) : { tilt: 0.18, inc: 0.36 };
+    var mct = Math.cos(pf.tilt), mst = Math.sin(pf.tilt), msi = Math.sin(pf.inc), mo = P.r * 2.45;
+    var mx = P.x + mo * (Math.cos(ma) * mct + Math.sin(ma) * mst * msi), my = P.y - mo * (Math.cos(ma) * mst - Math.sin(ma) * mct * msi);
+    if (G.show && !(Math.sin(ma) < 0 && (mx - P.x) * (mx - P.x) + (my - P.y) * (my - P.y) < P.r * P.r * 1.1)) {
+      var mr = P.r * 0.15 * (1 + 0.15 * Math.sin(ma)), mg = g.createRadialGradient(mx - mr * 0.4, my - mr * 0.4, 0, mx, my, mr);
       mg.addColorStop(0, e.fg); mg.addColorStop(1, rgba(e.ink, 0.95));
       g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
     }
-    // the station rides up and down a little, with the rocket in its claw
+    // the station rides up and down a little, with the rocket parked on its ring
     var by = Math.sin(tt * 0.9) * 5 * S, br = Math.sin(tt * 0.55 + 1) * 0.012, ca = Math.cos(br), sa = Math.sin(br);
+    // Play was pressed: the latches drop open, the rocket floats up out of the cradle, the engine lights and it leaves.
+    var lv = homeLeave ? now - homeLeave.t0 : -1, lopen = 0;
+    if (film && film.dock) lopen = 1;                                       // open while the rocket comes in at the end of the opening film
+    else if (lv >= 0) lopen = Math.min(1, lv / LEAVE_A);
+    else if (homeShutT0) { lopen = 1 - Math.min(1, (now - homeShutT0) / 380); if (lopen <= 0) homeShutT0 = 0; }
+    if (G.show) { g.save(); g.translate(G.cx, G.cy + by); g.rotate(br); g.scale(S, S); drawStation(g, e, homeNoRocket || lv >= LEAVE_A - 60, lopen); g.restore(); }
     if (G.show && film && film.dock) filmDock(g, now);
-    if (G.show) { g.save(); g.translate(G.cx, G.cy + by); g.rotate(br); g.scale(S, S); drawStation(g, e, homeNoRocket); g.restore(); }
+    if (G.show && lv >= LEAVE_A - 60) {
+      var up = easeInOut(Math.min(1, (lv - LEAVE_A + 60) / (LEAVE_B - LEAVE_A + 60))), go = Math.max(0, (lv - LEAVE_B) / (LEAVE_MS - LEAVE_B));
+      var far = G.w + 280 * S, run = go * go * far, lift = up * 30 * S + go * go * go * 260 * S, sway = Math.sin(lv / 260) * 1.2 * S * (1 - go);
+      var lx = G.cx + G.rocket.x + DOCK.ux * run, ly = G.cy + by + G.rocket.y + DOCK.uy * run - lift + sway;
+      var lvx = DOCK.ux * 2 * go * far, lvy = DOCK.uy * 2 * go * far - 3 * go * go * 260 * S, ll = Math.sqrt(lvx * lvx + lvy * lvy);
+      var tip = -0.07 * up * (1 - Math.min(1, go * 4)), hx = DOCK.ux * Math.cos(tip) - DOCK.uy * Math.sin(tip), hy = DOCK.ux * Math.sin(tip) + DOCK.uy * Math.cos(tip);   // nose a little up while it floats
+      if (go > 0.06 && ll > 1) { hx = lvx / ll; hy = lvy / ll; }
+      drawProbe(g, e, lx, ly, hx, hy, go > 0 ? 0.5 + Math.min(1, go * 5) * 1.3 + go * 1.4 : 0, true, now, null, DOCK.k * S);
+    }
     // the lines from each label to its thing
-    if (G.show && m < 1 && !film) {
+    if (G.show && m < 1 && !film && !homeLeave) {
       g.strokeStyle = e.fg; g.fillStyle = e.fg; g.lineWidth = 1.5; g.lineCap = 'round'; g.globalAlpha = 0.85 * (1 - m) * Math.min(1, (now - homeLineT0) / 400);
       for (i = 0; i < homePins.length; i++) {
         var pin = homePins[i], ex, ey, q;
         if (pin.to === 'planet') { ex = P.x - 4 * S; ey = P.y + P.r + 5 * S; }
         else {
           q = G[pin.to]; ex = G.cx + q.x * ca - q.y * sa; ey = G.cy + by + q.x * sa + q.y * ca;
-          if (pin.to === 'rocket') { ex += 4 * S; ey -= 14 * S; }
+          if (pin.to === 'rocket') { ex -= 14 * S; ey += 13 * S; }   // the line comes up from the label to the rocket's belly
         }
         g.beginPath(); g.moveTo(pin.x, pin.y); g.lineTo(ex, ey); g.stroke();
         g.beginPath(); g.arc(ex, ey, 2.6, 0, Math.PI * 2); g.fill();
@@ -3124,8 +3175,19 @@
   }
   $('home-play').addEventListener('click', function () {
     if (dayKey(today()) !== game.key) { location.reload(); return; }
-    if (game.rec.done) showResult(); else hideHome();
+    if (game.rec.done) { showResult(); return; }
+    if (homeLeave) { leaveDone(); return; }                    // a second press skips the rest
+    if (reduceMotion || !homeGeo || !homeGeo.show || !stationOk || cam.mode !== 'idle') { hideHome(); return; }
+    // The rocket leaves the station first, and then the level opens.
+    homeLeave = { t0: performance.now() }; elHome.classList.add('leaving'); homeKick();
+    homeLeave.fire = setTimeout(function () { sound('launch'); }, LEAVE_B);
+    homeLeave.end = setTimeout(leaveDone, LEAVE_MS);
   });
+  function leaveDone() {
+    if (!homeLeave) return;
+    clearTimeout(homeLeave.fire); clearTimeout(homeLeave.end);
+    homeLeave = null; elHome.classList.remove('leaving'); hideHome();
+  }
   $('home-hangar').addEventListener('click', function () { homeGo('rocket', 3.3, showHangar); });
   $('home-board').addEventListener('click', function () { homeGo('station', 2.1, showBoard); });
   $('home-log').addEventListener('click', function () { homeGo('planet', 4.2, showStats); });
@@ -3171,22 +3233,22 @@
   }
   function endOpening() {
     if (!film) return;
-    film = null; homeNoRocket = false; homeLineT0 = performance.now();
+    film = null; homeNoRocket = false; homeLineT0 = performance.now(); homeShutT0 = homeLineT0;
     if (cam.mode === 'idle') elHome.classList.remove('going');
     elOpen.hidden = true;
     if (homeOn) homeKick();
   }
-  // The last shot, drawn into the home picture before the station: the rocket comes round behind it and up into the claw.
+  // The last shot, drawn into the home picture over the station: the rocket comes up from the lower left and settles along the front of the ring.
   function filmDock(g, now) {
     var F = film, G = homeGeo, e = game.ed, S = G.S, w = F.w, h = F.h, K = Math.min(w, h) / 390, t = now - F.t0;
     var tt = now / 1000, bob = Math.sin(tt * 0.9) * 5 * S, br = Math.sin(tt * 0.55 + 1) * 0.012, ca = Math.cos(br), sa = Math.sin(br);
-    var Tx = G.cx + G.rocket.x * ca - G.rocket.y * sa, Ty = G.cy + bob + G.rocket.x * sa + G.rocket.y * ca, dx = 0.87 * ca + 0.5 * sa, dy = 0.87 * sa - 0.5 * ca;
+    var Tx = G.cx + G.rocket.x * ca - G.rocket.y * sa, Ty = G.cy + bob + G.rocket.x * sa + G.rocket.y * ca, dx = DOCK.ux * ca - DOCK.uy * sa, dy = DOCK.ux * sa + DOCK.uy * ca;
     var f4 = 1 - Math.pow(1 - span(t, FILM_C, FILM_D), 2.4);
     var P4 = [-0.18 * w, Ty + 0.3 * h, w * 0.12, Ty + 150 * K, Tx - dx * 140 * K, Ty - dy * 140 * K, Tx, Ty], q = bez(P4, f4);
     g.save(); g.lineCap = 'round'; g.setLineDash([]);
     g.strokeStyle = rgba(e.fg, 0.8 * (1 - f4)); g.lineWidth = 2.6; trailStyle(g, e, lookNow('trail')); bezLine(g, P4, Math.max(0, f4 - 0.45), f4);
     g.restore();
-    drawProbe(g, e, q.x, q.y, f4 > 0.985 ? dx : q.ux, f4 > 0.985 ? dy : q.uy, 0, true, now, null, (3.4 * K) + (3 * S - 3.4 * K) * f4);
+    drawProbe(g, e, q.x, q.y, f4 > 0.985 ? dx : q.ux, f4 > 0.985 ? dy : q.uy, 0, true, now, null, (3.4 * K) + (DOCK.k * S - 3.4 * K) * f4);
   }
   function filmSay(text, a) {
     if (elSay.textContent !== text) elSay.textContent = text;

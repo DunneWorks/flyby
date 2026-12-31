@@ -216,6 +216,6 @@
     return true;
   }
 
-  var api = { ok: ok, paint: paint, max: MAX };
+  var api = { ok: ok, paint: paint, max: MAX, face: face };
   root.FlybySpace = api;
 })(typeof self !== 'undefined' ? self : this);
