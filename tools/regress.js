@@ -152,11 +152,46 @@
     l.textContent = keep[0]; n.textContent = keep[1]; document.body.setAttribute('data-state', keep[2]);
     return finish(rep);
   }
+  // The home screen with the longest text each of its states can show. Start on the home screen, in the test copy.
+  // It writes the English text into the page, as the game does, so the German layer translates it on the way.
+  async function walkHomeStates() {
+    var rep = {}, ids = ['home-big', 'home-dim', 'home-play', 'home-hangar-n', 'home-board-n', 'home-log-n', 'home-trip-t', 'home-trip-s', 'home-prize-s'];
+    var keep = ids.map(function (id) { return $(id).textContent; }), list = $('home-got'), keepGot = list.innerHTML, keepHid = list.hidden;
+    var fresh = $('home-hangar').classList.contains('fresh');
+    var states = {
+      'new day': { big: '8 new levels are ready', dim: 'Yesterday is over. Today is a new set.', key: 'Play' },
+      'first day': { big: '8 new levels today', dim: 'Today mixes everything.', key: 'Play' },
+      'started': { big: 'Level 8 of 8', dim: 'Today is a black hole day. You\u2019ve played 128 days in a row. Your best: 32 tries.', key: 'Keep playing', n: '12 new', rank: 'You\u2019re 100th', log: '36 of 36', tt: 'Next stop: The edge', ts: '164 of 164 badges' },
+      'won': { big: 'Done for today!', dim: 'You finished all 8 levels in 32 tries. New levels in 23 h 59 min.', key: 'See today\u2019s result',
+        got: ['New space fact: Dust from elsewhere (Breadcrumbs trail)', 'New for your rocket: Sunday best, Night flight and 3 more'], n: '3 new', tt: 'All 12 places reached', ts: 'Open your album',
+        prize: 'you\u2019re 10th. Stay in the top 10 until Sunday and win the Pennant paint. 6 days left.' },
+      'won, two facts': { big: 'Done for today!', dim: 'You finished all 8 levels in 8 tries. New levels in 7 h 2 min.', key: 'See today\u2019s result',
+        got: ['2 new space facts, and 2 new parts for your rocket'], prize: 'be in the top 10 on Sunday and win the Pennant paint. It ends tonight.' },
+      'lost': { big: 'No tries left today', dim: 'You got to level 8 of 8. New levels in 23 h 59 min.', key: 'See today\u2019s result', prize: 'the Pennant paint. You already have it.' }
+    };
+    for (var name in states) {
+      var x = states[name];
+      $('home-big').textContent = x.big; $('home-dim').textContent = x.dim; $('home-play').textContent = x.key;
+      $('home-hangar-n').textContent = x.n || ''; $('home-hangar').classList.toggle('fresh', !!x.n);
+      $('home-board-n').textContent = x.rank || ''; $('home-log-n').textContent = x.log || '1 of 36';
+      $('home-trip-t').textContent = x.tt || 'Next stop: Mars'; $('home-trip-s').textContent = x.ts || '3 of 8 badges';
+      if (x.prize) $('home-prize-s').textContent = x.prize; $('home-prize-x').textContent = 'the Pennant paint';
+      list.textContent = ''; list.hidden = !x.got;
+      (x.got || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+      window.dispatchEvent(new Event('resize'));
+      await sleep(350);
+      var a = audit(); if (a.length) rep[name] = a;
+    }
+    ids.forEach(function (id, i) { $(id).textContent = keep[i]; });
+    list.innerHTML = keepGot; list.hidden = keepHid; $('home-hangar').classList.toggle('fresh', fresh);
+    window.dispatchEvent(new Event('resize'));
+    return finish(rep);
+  }
   function finish(rep) {
     if (errors.length) rep.errors = errors.slice();
     var miss = window.FlybyLang && window.FlybyLang.missed ? window.FlybyLang.missed() : [];
     if (miss.length) rep['left in English'] = miss;
     return rep;
   }
-  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, playDay: playDay, played: '' };
+  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, playDay: playDay, played: '' };
 })();

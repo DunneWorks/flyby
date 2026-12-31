@@ -290,3 +290,11 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
   .console .count canvas { width: 34px; height: 34px; }
   .console .count small { font-size: 15px; }
 }
+/* Short phones: the weekly prize strip took three lines and pushed the labels onto the date. It says only the prize there. */
+.home-prize .short { display: none; }
+@media (max-height: 620px) {
+  .home-prize #home-prize-s { display: none; }
+  .home-prize .short { display: inline; }
+  .home-prize canvas { width: 40px; height: 28px; }
+  .home-prize { padding-bottom: 5px; }
+}

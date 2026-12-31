@@ -3191,6 +3191,7 @@
       $('home-prize-s').textContent = p.ok() ? 'the ' + p.name + ' paint. You already have it.'
         : (you && you.rank <= 10 ? 'you\u2019re ' + ordinal(you.rank) + '. Stay in the top 10 until Sunday and win the ' + p.name + ' paint. ' + when
           : 'be in the top 10 on Sunday and win the ' + p.name + ' paint. ' + when);
+      $('home-prize-x').textContent = 'the ' + p.name + ' paint';   // the short form, shown on short phones where the long one crowds the picture
       var c = $('home-prize-ship'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d');
       c.width = 52 * d; c.height = 36 * d; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, 52, 36);
       drawProbe(g, game.ed, 24, 20, 0.94, -0.34, 4, true, 0, p, 1.9);
