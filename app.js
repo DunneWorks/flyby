@@ -1468,20 +1468,27 @@
     darts: 2, heavy: 13, tanks: 11, crumbs: 28, comet: 12, morse: 7, beads: 10, burst: 17, confetti: 26, stardust: 16, hoops: 21, needle: 24, capsule: 3 };
   // One fact a day, for finishing all 8. On a themed day it is a fact about that day's thing while there is one left; otherwise the next of the others.
   var FACT_FEATURE = { 4: 'hole', 5: 'hole', 25: 'hole', 6: 'pulsar', 7: 'pulsar', 27: 'pulsar', 26: 'gates', 28: 'dust', 9: 'wind', 29: 'wind', 21: 'giant', 22: 'giant', 23: 'giant' };
-  // Each chapter has a real photograph (art/chapters.webp, six squares in a row, in the order of CHAPTERS; sources in
-  // flyby-looks/real/SOURCES.md). NASA asks to be named as the source, and the black hole picture must carry its credit
-  // next to it, so the credit is shown wherever a photo is shown.
-  var chapArt = new Image(), chapOk = false;
-  chapArt.onload = function () { chapOk = true; if (cardNow && !$('card-view').hidden) drawCard($('card-pic'), chapterById(cardNow)); };
-  chapArt.src = 'art/chapters.webp';
+  // Each chapter has a real photograph (art/ch-<id>.webp, 1080 by 810; sources in flyby-looks/real/SOURCES.md), with a line
+  // saying what it shows. NASA asks to be named as the source, and the black hole picture must carry its credit next to it,
+  // so the credit is shown wherever a photo is shown. He found drawn badges and a decorated card "AI vibey": the photo leads.
+  var chapImg = {};
+  function chapPhoto(id) {
+    var im = chapImg[id];
+    if (!im) {
+      im = chapImg[id] = new Image();
+      im.onload = function () { if (cardNow === id && !$('card-view').hidden) drawCard($('card-pic'), chapterById(id)); };
+      im.src = 'art/ch-' + id + '.webp';
+    }
+    return im;
+  }
   // Space facts is a book of six chapters, six facts each. A finished chapter gives a paint (ch-<id> in PAINTS) and a card to keep.
   var CHAPTERS = [
-    { id: 'ships', credit: 'NASA/JPL', name: 'Ships and probes', paint: 'ch-ships', facts: [0, 3, 8, 12, 14, 32] },
-    { id: 'flybys', credit: 'NASA/JPL', name: 'Flybys', paint: 'ch-flybys', facts: [1, 2, 11, 13, 30, 33] },
-    { id: 'planets', credit: 'NASA/JPL/Space Science Institute', name: 'Planets and moons', paint: 'ch-planets', facts: [18, 19, 20, 21, 22, 23] },
-    { id: 'sun', credit: 'NASA/GSFC/SDO', name: 'Around the Sun', paint: 'ch-sun', facts: [9, 15, 28, 29, 34, 35] },
-    { id: 'strange', credit: 'EHT Collaboration', name: 'Strange things', paint: 'ch-strange', facts: [4, 5, 6, 7, 26, 27] },
-    { id: 'far', credit: 'NASA/JPL-Caltech', name: 'Gravity and distance', paint: 'ch-far', facts: [10, 16, 17, 24, 25, 31] }
+    { id: 'ships', cap: 'Voyager 1 lifts off, 5 September 1977', credit: 'NASA/JPL', name: 'Ships and probes', paint: 'ch-ships', facts: [0, 3, 8, 12, 14, 32] },
+    { id: 'flybys', cap: 'Jupiter with its moons Io and Europa, seen by Voyager 1 in 1979', credit: 'NASA/JPL', name: 'Flybys', paint: 'ch-flybys', facts: [1, 2, 11, 13, 30, 33] },
+    { id: 'planets', cap: 'Saturn, seen by Cassini in 2004', credit: 'NASA/JPL/Space Science Institute', name: 'Planets and moons', paint: 'ch-planets', facts: [18, 19, 20, 21, 22, 23] },
+    { id: 'sun', cap: 'The Sun, seen by the Solar Dynamics Observatory in 2010', credit: 'NASA/GSFC/SDO', name: 'Around the Sun', paint: 'ch-sun', facts: [9, 15, 28, 29, 34, 35] },
+    { id: 'strange', cap: 'The first picture of a black hole, in the galaxy M87, 2019', credit: 'EHT Collaboration', name: 'Strange things', paint: 'ch-strange', facts: [4, 5, 6, 7, 26, 27] },
+    { id: 'far', cap: 'The Andromeda galaxy, 2.5 million light-years away', credit: 'NASA/JPL-Caltech', name: 'Gravity and distance', paint: 'ch-far', facts: [10, 16, 17, 24, 25, 31] }
   ];
   // What a finished chapter opens to read on: free pages from NASA, each checked on 31 Dec 2026 to answer. They are in English.
   var DEEPER = {
@@ -2687,72 +2694,38 @@
     for (; size > 18; size -= 2) { g.font = weight + ' ' + size + 'px Jost, Futura, sans-serif'; if (g.measureText(text).width <= max) break; }
     return size;
   }
+  // The card is a photo print: the real picture, what it shows and who took it, the chapter and its six facts. Nothing else.
   function drawCard(c, ch) {
-    var g = c.getContext('2d'), e = game.ed, paint = byId(PAINTS, ch.paint), ink = '#1C2230', W = 1080, H = 1350, i;
+    var g = c.getContext('2d'), ink = '#1C2230', soft = 'rgba(28, 34, 48, 0.7)', W = 1080, H = 1350, px = 60, pw = 960, i, im = chapPhoto(ch.id);
     c.width = W; c.height = H;
-    g.fillStyle = '#F3ECDA'; g.fillRect(0, 0, W, H);
-    var px = 60, py = 60, pw = 960, ph = 640;
-    g.save();
-    g.beginPath(); if (g.roundRect) g.roundRect(px, py, pw, ph, 36); else g.rect(px, py, pw, ph); g.clip();
-    g.fillStyle = e.bg; g.fillRect(px, py, pw, ph);
-    var lamp = g.createRadialGradient(px + pw * 0.3, py + ph * 0.25, 20, px + pw * 0.3, py + ph * 0.25, pw * 0.8);
-    lamp.addColorStop(0, 'rgba(255, 255, 255, 0.22)'); lamp.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    g.fillStyle = lamp; g.fillRect(px, py, pw, ph);
-    var seed = 7 + ch.facts[0] * 31;
-    for (i = 0; i < 90; i++) {
-      var r1 = Math.abs(Math.sin(i * 127.1 + seed) * 43758.5453) % 1, r2 = Math.abs(Math.sin(i * 311.7 + seed * 1.7) * 24634.6345) % 1;
-      var sx = px + r1 * pw, sy = py + r2 * ph;
-      g.fillStyle = 'rgba(255, 246, 216, ' + (0.25 + (i % 5) * 0.14) + ')';
-      g.beginPath(); g.arc(sx, sy, 1.4 + (i % 4) * 0.9, 0, Math.PI * 2); g.fill();
-    }
-    // the chapter's real photograph, behind the rocket like a world it is flying past
-    if (chapOk) {
-      var cx = px + pw - 205, cy = py + 205, cr = 150, side = chapArt.naturalHeight;
-      g.save(); g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2); g.clip();
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(chapArt, CHAPTERS.indexOf(ch) * side, 0, side, side, cx - cr, cy - cr, cr * 2, cr * 2);
-      g.restore();
-      g.strokeStyle = '#F3ECDA'; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2); g.stroke();
-    }
-    g.translate(px + pw / 2 - 110, py + ph / 2 + 70); g.scale(8.2, 8.2);
-    drawProbe(g, e, 0, 0, 0.94, -0.34, 4, true, 0, paint, 2.9, byId(BODIES, lookNow('body')));
-    g.restore();
+    g.fillStyle = '#FBF7EC'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0B0D16'; g.fillRect(0, 0, W, 810);
+    if (im.complete && im.naturalWidth) { g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, W, 810); }
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-    g.fillStyle = 'rgba(255, 246, 216, 0.92)'; g.font = '700 46px Jost, Futura, sans-serif'; g.fillText('Flyby', px + 40, py + 78);
-    if (chapOk) {
-      g.fillStyle = 'rgba(255, 246, 216, 0.85)'; g.font = '500 24px Jost, Futura, sans-serif';
-      g.fillText(say('Photo: ' + ch.credit), px + 40, py + ph - 34);
-    }
-    // the stamp, across the corner of the picture
-    var words = say('Chapter complete').toUpperCase().split(' ');
-    g.save(); g.translate(838, 706); g.rotate(-0.12);
-    g.fillStyle = '#F3ECDA'; g.fillRect(-150, -66, 300, 132);
-    g.strokeStyle = '#B8322A'; g.lineWidth = 7; g.strokeRect(-150, -66, 300, 132);
-    g.fillStyle = '#B8322A'; g.textAlign = 'center';
-    fitText(g, words[0], 700, 44, 264); g.fillText(words[0], 0, -8);
-    fitText(g, words.slice(1).join(' '), 700, 48, 264); g.fillText(words.slice(1).join(' '), 0, 44);
-    g.restore();
-    g.fillStyle = 'rgba(28, 34, 48, 0.72)'; g.font = '500 34px Jost, Futura, sans-serif';
-    g.fillText(say('Space facts') + ' \u00B7 ' + say('Chapter ' + (CHAPTERS.indexOf(ch) + 1) + ' of ' + CHAPTERS.length), px, 790);
+    var cap = say(ch.cap);
+    g.fillStyle = soft; fitText(g, cap, 500, 28, pw); g.fillText(cap, px, 862);
+    g.font = '500 24px Jost, Futura, sans-serif'; g.fillText(say('Photo: ' + ch.credit), px, 898);
     g.fillStyle = ink; var title = say(ch.name);
-    fitText(g, title, 700, 92, pw); g.fillText(title, px, 892);
+    fitText(g, title, 700, 92, pw); g.fillText(title, px, 1010);
+    var line = say('All six space facts of this chapter, found in Flyby.');
+    g.fillStyle = soft; fitText(g, line, 500, 32, pw); g.fillText(line, px, 1066);
+    g.fillStyle = ink;
     for (i = 0; i < ch.facts.length; i++) {
-      var tx = px + (i % 2) * 490, ty = 986 + Math.floor(i / 2) * 64, name = say(STORIES[ch.facts[i]].t);
-      g.fillStyle = '#B8322A'; g.beginPath(); g.arc(tx + 9, ty - 12, 7, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ink; fitText(g, name, 500, 36, 430); g.fillText(name, tx + 30, ty);
+      var name = say(STORIES[ch.facts[i]].t);
+      fitText(g, name, 500, 32, 450); g.fillText(name, px + (i % 2) * 490, 1138 + Math.floor(i / 2) * 48);
     }
-    g.fillStyle = 'rgba(28, 34, 48, 0.25)'; g.fillRect(px, 1196, pw, 2);
+    g.fillStyle = 'rgba(28, 34, 48, 0.25)'; g.fillRect(px, 1268, pw, 2);
     var day = (store.chapters && store.chapters[ch.id]) || dayKey(today()), dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
     var left = (store.name ? store.name + ' \u00B7 ' : '') + (dm ? dm[3] + '.' + dm[2] + '.' + dm[1] : '');
-    g.fillStyle = 'rgba(28, 34, 48, 0.78)'; fitText(g, left, 500, 34, 520); g.fillText(left, px, 1262);
-    g.textAlign = 'right'; g.font = '500 30px Jost, Futura, sans-serif'; g.fillText('dunneworks.github.io/flyby', px + pw, 1262);
+    g.fillStyle = ink; fitText(g, left, 600, 28, 520); g.fillText(left, px, 1314);
+    g.textAlign = 'right'; g.font = '600 28px Jost, Futura, sans-serif'; g.fillText('dunneworks.github.io/flyby', px + pw, 1314);
     g.textAlign = 'left';
   }
   function showCard(id) {
     var ch = chapterById(id), c = $('card-pic'); if (!ch || !chapterDone(id)) return;
     cardNow = id;
     drawCard(c, ch);
-    c.setAttribute('aria-label', 'Card: chapter complete, ' + ch.name);
+    c.setAttribute('aria-label', 'Card: ' + ch.name + '. ' + ch.cap + '.');
     // once more when the typeface is surely there
     if (document.fonts && document.fonts.load) document.fonts.load('700 92px Jost').then(function () { if (cardNow === id) drawCard(c, ch); }, function () { /* the fallback face will do */ });
     // the lessons this chapter opened, and ESA's children's pages in the player's language
@@ -2787,35 +2760,31 @@
     var box = $('log-cards'), e = game.ed, have = storiesRead();
     box.textContent = '';
     $('log-title').textContent = 'You\u2019ve found ' + have + ' of ' + STORIES.length;
+    // A chapter: its photograph with what it shows and who took it, its name and how far you are, then its six facts as a plain list.
     CHAPTERS.forEach(function (ch) {
       var got = chapterHave(ch), done = got === ch.facts.length, paint = byId(PAINTS, ch.paint);
-      var sec = document.createElement('section'), head = document.createElement(done ? 'button' : 'div'), pic = document.createElement('span'),
-        w = document.createElement('span'), t = document.createElement('strong'), u = document.createElement('small'), grid = document.createElement('div');
-      sec.className = 'chapter' + (done ? ' done' : '');
-      if (done) head.type = 'button';
-      head.className = 'trip paper fact chap' + (done ? ' hop' : ' still');
-      var ph = document.createElement('i'), cr = document.createElement('p');
-      ph.className = 'chp'; ph.style.backgroundPosition = (CHAPTERS.indexOf(ch) * 20) + '% 0';
-      pic.className = 'trip-pic'; pic.appendChild(ph);
-      cr.className = 'credit'; cr.textContent = 'Photo: ' + ch.credit;
-      w.className = 'trip-w'; t.textContent = ch.name;
-      u.textContent = done ? 'All ' + got + ' found. You got the ' + paint.name + ' paint, a card to keep and lessons to go deeper.'
-        : got + ' of ' + ch.facts.length + ' found. Finish the chapter for the ' + paint.name + ' paint.';
-      w.appendChild(t); w.appendChild(u); head.appendChild(pic); head.appendChild(w);
-      if (done) head.addEventListener('click', function () { showCard(ch.id); });
-      grid.className = 'tiles facts';
+      var mk = function (tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
+      var sec = mk('section', 'chapter' + (done ? ' done' : '')), fig = mk('figure', 'chfig'), img = mk('img', 'chph'), fc = mk('figcaption', 'chcap'), list = mk('ul', 'chfacts');
+      img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 1080; img.height = 810; img.src = 'art/ch-' + ch.id + '.webp';
+      fc.appendChild(mk('span', '', ch.cap)); fc.appendChild(mk('span', 'chby', ch.credit));
+      fig.appendChild(img); fig.appendChild(fc); sec.appendChild(fig);
+      sec.appendChild(mk('h3', 'chname', ch.name));
+      sec.appendChild(mk('p', 'chsub', done ? 'All ' + got + ' found. You got the ' + paint.name + ' paint, a card to keep and lessons to go deeper.'
+        : got + ' of ' + ch.facts.length + ' found. Finish the chapter for the ' + paint.name + ' paint.'));
+      if (done) {
+        var open = mk('button', 'btn chopen', 'Card and lessons'); open.type = 'button';
+        open.addEventListener('click', function () { showCard(ch.id); });
+        sec.appendChild(open);
+      }
       ch.facts.forEach(function (n) {
-        var p = PART_OF[n], ok = hasFact(n), b = document.createElement('button'), name = document.createElement('strong'), sub = document.createElement('span');
+        var p = PART_OF[n], ok = hasFact(n), li = mk('li', ok ? '' : 'no'), row = mk(ok ? 'button' : 'div', 'chfact');
         if (!p) return;
-        b.type = 'button'; b.className = 'tile' + (ok ? '' : ' locked'); b.disabled = !ok;
-        b.appendChild(tileCanvas(function (g) { partDraw(g, e, p.kind, p.item); }));
-        name.textContent = ok ? STORIES[n].t : factHow(n);
-        sub.textContent = (ok ? '' : 'Gives the ') + partShort(p);
-        b.appendChild(name); b.appendChild(sub);
-        if (ok) b.addEventListener('click', function () { showFact(n); });
-        grid.appendChild(b);
+        if (ok) { row.type = 'button'; row.addEventListener('click', function () { showFact(n); }); }
+        row.appendChild(mk('strong', '', ok ? STORIES[n].t : factHow(n)));
+        row.appendChild(mk('span', '', (ok ? '' : 'Gives the ') + partShort(p)));
+        li.appendChild(row); list.appendChild(li);
       });
-      sec.appendChild(head); sec.appendChild(cr); sec.appendChild(grid); box.appendChild(sec);
+      sec.appendChild(list); box.appendChild(sec);
     });
     $('log-more').textContent = have >= STORIES.length ? 'You have them all.' : 'Tap a fact you\u2019ve found to read it.';
     $('fact-view').hidden = true; $('card-view').hidden = true; $('stats-list').hidden = false;

@@ -210,11 +210,15 @@
     note(rep, 'facts top');
     secs = document.querySelectorAll('#log-cards .chapter');
     if (secs.length !== 6) rep.chapters = ['expected 6 chapters, found ' + secs.length];
-    if (document.querySelectorAll('#log-cards .tile').length !== 36) rep.tiles = ['expected 36 facts, found ' + document.querySelectorAll('#log-cards .tile').length];
+    if (document.querySelectorAll('#log-cards .chfact').length !== 36) rep.tiles = ['expected 36 facts, found ' + document.querySelectorAll('#log-cards .chfact').length];
+    var bad = [].filter.call(document.querySelectorAll('#log-cards .chph'), function (im) { im.loading = 'eager'; return false; });
+    await sleep(900);
+    bad = [].filter.call(document.querySelectorAll('#log-cards .chph'), function (im) { return !im.complete || !im.naturalWidth; });
+    if (bad.length) rep.photos = [bad.length + ' chapter photos did not load'];
     for (i = 0; i < secs.length; i++) { secs[i].scrollIntoView({ block: 'start' }); await sleep(160); note(rep, 'chapter ' + (i + 1)); }
-    var open = document.querySelector('#log-cards .tile:not(.locked)');
+    var open = document.querySelector('#log-cards button.chfact');
     if (open) { open.click(); await sleep(500); note(rep, 'one fact'); $('fact-back').click(); await sleep(300); }
-    var done = document.querySelector('#log-cards .chapter.done .chap');
+    var done = document.querySelector('#log-cards .chapter.done .chopen');
     if (done) {
       done.click(); await sleep(900);
       if ($('card-view').hidden) rep.card = ['the card did not open'];

@@ -328,21 +328,24 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .trip.far.locked::after { content: none; }
 .trip.far.locked canvas { opacity: 0.55; }
 
-/* Space facts in chapters: a row for the chapter and its reward, then its six facts. */
-.chapters { display: grid; gap: 26px; margin-top: 6px; }
-.chapter .tiles { margin-top: 12px; }
-.trip.chap { margin-top: 0; }
-.trip.chap.still { cursor: default; }
-.trip.chap.still::after { content: none; }
-.trip.chap.still:active { transform: none; }
-.trip.chap.still .trip-pic canvas { opacity: 0.45; }
-.chapter.done .trip.chap { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 55%, transparent); }
-.card-pic { display: block; width: 100%; max-width: 420px; height: auto; margin: 12px auto 0; border-radius: 14px; box-shadow: 0 8px 22px rgba(8, 10, 30, 0.22); }
+/* Space facts in chapters. The real photograph leads, with what it shows and who took it; the six facts are a plain list.
+   He called the grid of 36 rocket tiles, the round photo badges and the decorated card "cooked" and "AI vibey". */
+.chapters { display: grid; gap: 34px; margin-top: 10px; }
+.chfig { margin: 0; }
+.chph { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; background: #0b0d16; }
+.chcap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 6px; font: 500 12.5px/1.35 var(--text); color: color-mix(in srgb, var(--ink) 72%, var(--fg)); }
+.chby { flex: none; max-width: 46%; text-align: right; }
+.chname { margin: 16px 0 0; font-size: 22px; line-height: 1.15; }
+.chsub { margin: 3px 0 0; font: 500 15px/1.4 var(--text); color: color-mix(in srgb, var(--ink) 82%, var(--fg)); }
+.btn.chopen { margin-top: 14px; padding: 0 26px; }
+.chfacts { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.chfacts li { border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.chfact { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 48px; padding: 12px 0; border: 0; background: none; color: var(--ink); font: 500 13.5px/1.3 var(--text); text-align: left; }
+button.chfact { cursor: pointer; }
+.chfact strong { flex: 1; min-width: 0; font: 600 16.5px/1.25 var(--text); }
+.chfact span { flex: none; max-width: 46%; text-align: right; color: color-mix(in srgb, var(--ink) 72%, var(--fg)); }
+.chfacts .no .chfact strong { font-weight: 500; color: color-mix(in srgb, var(--ink) 62%, var(--fg)); }
+.card-pic { display: block; width: 100%; max-width: 420px; height: auto; margin: 14px auto 0; border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent); }
 .deeper { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
 .deeper a { display: inline-block; padding: 4px 0; }
 .why-by { font-weight: 600; }
-/* The chapter's real photograph, round, and its credit. */
-.trip.paper.fact.chap .trip-pic { display: block; width: 56px; height: 56px; border-radius: 50%; overflow: visible; }
-.chp { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: url(art/chapters.webp) 0 0 / 600% 100% no-repeat; box-shadow: 0 0 0 2px var(--fg), 0 0 0 3px color-mix(in srgb, var(--ink) 35%, transparent); }
-.trip.chap.still .chp { filter: grayscale(1) brightness(0.92); opacity: 0.6; }
-.credit { margin: 6px 2px 0; font: 500 12px/1.3 var(--text); color: color-mix(in srgb, var(--ink) 70%, var(--fg)); }
