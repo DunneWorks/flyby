@@ -78,6 +78,9 @@
     if (!s.look) s.look = { paint: 'classic', trail: 'line' };
     if (!s.look.boost) s.look.boost = 'twin';
     if (!s.seen) s.seen = ['classic', 'line', 'twin'];
+    // newer parts of the save: a missing or damaged one is replaced, so the game always opens
+    if (!s.special || typeof s.special !== 'object' || Array.isArray(s.special)) s.special = {};
+    if (s.trip && (typeof s.trip !== 'object' || Array.isArray(s.trip))) delete s.trip;
     return s;
   }
   function saveStore() {
@@ -121,9 +124,16 @@
   // Counts every badge that has not been counted yet, oldest day first, and returns the places reached by it.
   // It can run as often as you like: a badge is only ever counted once.
   function tripCount() {
-    var t = store.trip || (store.trip = { fuel: 0, got: [], leg: [0, 0], days: {} }), reached = [], keys = Object.keys(store.days).sort(), k, i;
+    var t = store.trip, reached = [], keys = Object.keys(store.days).sort(), k, i;
+    // a save from before the trip has none; a damaged one is mended, never trusted, so the game always opens
+    if (!t || typeof t !== 'object') t = store.trip = { fuel: 0, got: [], leg: [0, 0], days: {} };
+    if (typeof t.fuel !== 'number' || !(t.fuel >= 0)) t.fuel = 0;
+    if (!Array.isArray(t.got)) t.got = [];
+    if (!Array.isArray(t.leg) || t.leg.length !== 2) t.leg = [0, 0];
+    if (!t.days || typeof t.days !== 'object') t.days = {};
+    if (t.got.length > PLACES.length) t.got.length = PLACES.length;
     for (k = 0; k < keys.length; k++) {
-      var used = store.days[keys[k]].used || [], mask = t.days[keys[k]] || 0;
+      var rec0 = store.days[keys[k]], used = (rec0 && Array.isArray(rec0.used)) ? rec0.used : [], mask = t.days[keys[k]] || 0;
       for (i = 0; i < used.length && i < STAGES; i++) {
         if (used[i] > 3 || used[i] < 1 || (mask & (1 << i))) continue;
         mask |= 1 << i; t.fuel++; t.leg[0]++; if (used[i] === 1) t.leg[1]++;

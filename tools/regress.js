@@ -179,7 +179,7 @@
       list.textContent = ''; list.hidden = !x.got;
       (x.got || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
       window.dispatchEvent(new Event('resize'));
-      await sleep(350);
+      await sleep(900);     // the labels glide to their new places; measured too early they look as if they overlap
       var a = audit(); if (a.length) rep[name] = a;
     }
     ids.forEach(function (id, i) { $(id).textContent = keep[i]; });

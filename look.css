@@ -298,3 +298,5 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
   .home-prize canvas { width: 40px; height: 28px; }
   .home-prize { padding-bottom: 5px; }
 }
+/* A toast sits at left 50%, so the browser gave it only half the screen and every message broke into two or three lines. */
+.toast { width: max-content; }
