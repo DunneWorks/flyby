@@ -3235,7 +3235,151 @@
   }
   if (elOpen) elOpen.addEventListener('pointerdown', endOpening);
 
+  // ---------- The library: every space object, rocket part, button and colour set on one page ----------
+  // Open the game with ?library in the address. Everything here is drawn by the game's own code,
+  // so the page always shows what the game really shows. Change a drawing function and this page changes with it.
+  function showLibrary() {
+    var root = document.createElement('div'), raf = 0, anim = [];
+    root.className = 'lib';
+    function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+    function section(title, lede) { var s = el('section'); s.appendChild(el('h2', '', title)); if (lede) s.appendChild(el('p', 'note', lede)); root.appendChild(s); return s; }
+    function grid(parent, cls) { var d = el('div', 'lib-grid' + (cls ? ' ' + cls : '')); parent.appendChild(d); return d; }
+    function list(parent, lines) { var u = el('ul', 'rules'); lines.forEach(function (t) { u.appendChild(el('li', '', t)); }); parent.appendChild(u); }
+    // a picture in chart units, redrawn every frame: draw(g, e, now)
+    function fig(parent, w, h, name, note, draw) {
+      var f = el('figure', 'lib-fig'), c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 2) * 2, cap = el('figcaption');
+      c.width = w * d; c.height = h * d; c.style.aspectRatio = w + ' / ' + h;
+      cap.appendChild(el('strong', '', name)); if (note) cap.appendChild(el('span', '', note));
+      f.appendChild(c); f.appendChild(cap); parent.appendChild(f);
+      anim.push({ c: c, d: d, w: w, h: h, draw: draw });
+    }
+    function loop(now) {
+      var e = game.ed;
+      anim.forEach(function (a) {
+        var g = a.c.getContext('2d');
+        g.setTransform(a.d, 0, 0, a.d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); g.lineDashOffset = 0;
+        g.fillStyle = e.bg; g.fillRect(0, 0, a.w, a.h);
+        g.save(); try { a.draw(g, e, now); } catch (err) { /* one broken picture must not stop the page */ } g.restore();
+      });
+      raf = requestAnimationFrame(loop);
+    }
+    function build() {
+      var e = game.ed, s, gr, worlds, sky = null;
+      anim = []; root.textContent = '';
+      root.appendChild(el('h1', '', 'Flyby library'));
+      root.appendChild(el('p', 'note lede', 'Everything the game is made of, on one page, drawn by the game\u2019s own code. Tap a colour set to see all of it in that set.'));
+      var back = el('a', 'text', 'Back to the game'); back.href = location.pathname; root.appendChild(back);
+
+      s = section('What it should feel like');
+      list(s, [
+        'A painted tin toy rocket set, flown through a real-looking sky. What you touch looks like the toy. What is behind it looks like space.',
+        'Joyful and light. Bright colour, never near-black, never one flat colour.',
+        'Calm and wide. A lot of empty sky and few things on screen.',
+        'Real physics, said in plain words. Short sentences, no lore, no jargon.',
+        'Space missions and launch pads. Not passports, tickets or control panels.',
+        'One typeface and one kind of button.',
+        'The view moves to what you are looking at. A change is shown on the rocket itself, never in a small demo beside it.'
+      ]);
+
+      s = section('Colour sets', 'Six sets, one per level in turn. Each has a sky colour, a cream, a warm accent, a gold and a dark ink.');
+      gr = grid(s, 'sets');
+      EDITIONS.forEach(function (ed) {
+        var b = el('button', 'lib-set' + (ed === e ? ' on' : '')); b.type = 'button';
+        b.appendChild(el('strong', '', ed.name));
+        [['bg', 'Sky'], ['fg', 'Cream'], ['a', 'Accent'], ['b', 'Gold'], ['ink', 'Ink']].forEach(function (k) {
+          var chip = el('i'); chip.style.background = ed[k[0]]; chip.title = k[1] + ' ' + ed[k[0]]; b.appendChild(chip);
+        });
+        b.appendChild(el('span', '', [ed.bg, ed.fg, ed.a, ed.b, ed.ink].join('  ')));
+        b.addEventListener('click', function () { game.ed = ed; applyEdition(); build(); });
+        gr.appendChild(b);
+      });
+
+      s = section('Lettering', 'Jost only, medium to semibold.');
+      [['600 34px', 'Flyby'], ['600 26px', '8 new levels today'], ['600 20px', 'Fly through every ring'], ['500 16px', 'Planets pull on the rocket and bend its path. The closer it passes, the sharper the turn.'], ['500 14px', 'Small text: Day 2 \u00B7 Thu 31 Dec']].forEach(function (t) {
+        var p = el('p', 'lib-type', t[1]); p.style.font = t[0] + '/1.25 var(--text)'; s.appendChild(p);
+      });
+
+      s = section('Buttons', 'Every button is the same tin plate. The main one on a page and the picked tab are the plate in dark ink.');
+      gr = el('div', 'lib-keys'); s.appendChild(gr);
+      [['launch', 'Play'], ['btn primary', 'Got it'], ['btn', 'My rocket'], ['pin', 'Space facts']].forEach(function (k) { var b = el('button', k[0], k[1]); b.type = 'button'; gr.appendChild(b); });
+      var tabs = el('div', 'tabs'); ['Body', 'Paint', 'Trail'].forEach(function (t, i) { var b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', i === 1 ? 'true' : 'false'); tabs.appendChild(b); }); gr.appendChild(tabs);
+
+      s = section('Space objects', 'What you meet in a level. Each one moves here as it does in the game. The name in brackets is the function in app.js that draws it.');
+      gr = grid(s);
+      worlds = [{ x: 28, y: 52, r: 15, kind: 0, tint: 0 }, { x: 80, y: 50, r: 15, kind: 1, tint: 0 }, { x: 132, y: 54, r: 15, kind: 2, tint: 1 }, { x: 176, y: 52, r: 13, kind: 3, tint: 2 }];
+      fig(gr, 200, 104, 'Planets', 'Four kinds, lit from one side. They pull on the rocket and bend its path. (space.js)', function (g, e2) {
+        if (!sky) sky = filmSky(40, 200, 104, 3, worlds);
+        g.drawImage(sky, 0, 0, 200, 104);
+        if (!(SPACE && SPACE.ok)) worlds.forEach(function (b) { drawBody(g, b, e2, 0); });
+      });
+      gr.lastChild.classList.add('wide');
+      fig(gr, 150, 104, 'Black hole', INTRO.hole + ' (drawHole)', function (g, e2, now) { drawHole(g, { x: 75, y: 52, r: 13 }, e2, now); });
+      fig(gr, 150, 104, 'Pulsar', INTRO.pulsar + ' (drawPulsar)', function (g, e2, now) { drawPulsar(g, { x: 75, y: 52, r: 12 }, e2, now); });
+      fig(gr, 150, 104, 'Warp gates', INTRO.gates + ' (drawGate)', function (g, e2, now) {
+        drawGate(g, { x: 44, y: 62, nx: 0.8, ny: -0.6 }, e2, now, 1, 1); drawGate(g, { x: 108, y: 44, nx: 0.6, ny: 0.8 }, e2, now, -1, 1);
+      });
+      fig(gr, 150, 104, 'Dust cloud', INTRO.dust + ' (drawDust)', function (g, e2) { drawDust(g, { x: 75, y: 52, r: 40 }, e2); });
+      fig(gr, 150, 104, 'Solar wind', INTRO.wind + ' (drawWind)', function (g, e2, now) { drawWind(g, { x: 75, y: 52, r: 42, nx: 0.94, ny: -0.34 }, e2, now, 1); });
+      fig(gr, 150, 104, 'Ring', 'Fly through every one. Unlit, then lit. (drawBeacon)', function (g, e2, now) {
+        drawBeacon(g, { x: 46, y: 52 }, e2, false, now, 0); drawBeacon(g, { x: 106, y: 52 }, e2, true, now, 0);
+      });
+      RINGS.forEach(function (r) {
+        fig(gr, 150, 104, 'Ring effect: ' + r.name, 'What a ring does when you fly through it. (ringFx)', function (g, e2, now) {
+          var t = (now % 1700) / 1700;
+          g.strokeStyle = e2.b; g.lineWidth = 3; g.beginPath(); g.arc(75, 52, 12, 0, Math.PI * 2); g.stroke();
+          if (t < 0.75) ringFx(g, e2, 75, 52, 12, 30, t / 0.75, r.id);
+        });
+      });
+      EXITS.forEach(function (x) {
+        fig(gr, 150, 104, 'Finish effect: ' + x.name, 'How the rocket leaves a finished level. (exitFx)', function (g, e2, now) {
+          var t = (now % 2200) / 2200, at = exitFx(g, e2, { x: 14, y: 96, ux: 0.8, uy: -0.6 }, t * 0.4, x.id);
+          drawProbe(g, e2, at.x, at.y, 0.8, -0.6, 6, false, now, null, 1.7);
+        });
+      });
+      fig(gr, 150, 104, 'Launch pad and rocket', 'The rocket turns on the pad. The flame grows with the burn. (drawPad, drawProbe)', function (g, e2, now) {
+        var a = -1.1 + Math.sin(now / 900) * 0.5, p = 0.5 + 0.5 * Math.sin(now / 1300);
+        drawPad(g, e2, 75, 58, 30, 1); drawProbe(g, e2, 75, 58, Math.cos(a), Math.sin(a), 1.2 + 6 * p, true, now, null, 2.6);
+      });
+
+      s = section('Rocket parts', 'Every part, as it shows in My rocket, with where it comes from.');
+      Object.keys(LOOKS).forEach(function (kind) {
+        s.appendChild(el('h3', '', KIND_WORD[kind].charAt(0).toUpperCase() + KIND_WORD[kind].slice(1)));
+        gr = grid(s, 'parts');
+        LOOKS[kind].forEach(function (item) {
+          var f = el('figure', 'lib-fig'), cap = el('figcaption');
+          f.appendChild(tileCanvas(function (g) { partDraw(g, e, kind, item); }));
+          cap.appendChild(el('strong', '', item.name));
+          cap.appendChild(el('span', '', item.fact !== undefined && STORIES[item.fact] ? 'Fact: ' + STORIES[item.fact].t : (item.prize ? 'Weekly prize' : (item.pack ? 'Supporter set' : 'You start with it'))));
+          f.appendChild(cap); gr.appendChild(f);
+        });
+      });
+
+      s = section('Painted pictures', 'The files in art/. The rockets and the booster are repainted in code for every paint.');
+      gr = grid(s, 'art');
+      ['station', 'rocket', 'rocket-needle', 'rocket-capsule', 'booster', 'pad', 'plate', 'clouds'].forEach(function (n) {
+        var f = el('figure', 'lib-fig'), im = el('img'); im.src = 'art/' + n + '.webp'; im.alt = ''; im.loading = 'lazy';
+        if (n === 'clouds') im.style.background = '#101425';
+        f.appendChild(im); f.appendChild(el('figcaption', '', 'art/' + n + '.webp')); gr.appendChild(f);
+      });
+
+      s = section('Movement');
+      list(s, [
+        'Home: the view flies in to the rocket, the station or the planet in 1.5 seconds, and back in 0.7.',
+        'My rocket: the view moves close for the boosters and pulls back for the trail and the effects. An effect plays for 2.3 seconds.',
+        'Opening: four shots in about 6 seconds. A tap skips it.',
+        'How to play: four small films, each a 5 second loop.',
+        'When the phone asks for less motion, all of it stands still.'
+      ]);
+      s = section('Words');
+      list(s, ['Levels, tries, burn, My rocket, Ranking, Space facts, \u201CDone for today\u201D, \u201CBack home\u201D.', 'Not: systems, probes, launches, power, hangar, board, logbook, docked.']);
+    }
+    build();
+    document.body.appendChild(root);
+    raf = requestAnimationFrame(loop);
+  }
+
   showHome();
-  if (!(store.coached || store.stats.played)) playOpening();
+  if (/[?&]library\b/.test(location.search)) showLibrary();
+  else if (!(store.coached || store.stats.played)) playOpening();
   checkPrize();
 })();
