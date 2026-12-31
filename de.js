@@ -153,7 +153,7 @@
     'Fly your rocket through every ring. There are 8 new levels every day.': 'Flieg deine Rakete durch jeden Ring. Jeden Tag gibt es 8 neue Level.',
     'Aim, burn, launch': 'Zielen, Schub, Start', 'Drag to turn the rocket. Slide for a harder burn. Press Launch.': 'Ziehe, um die Rakete zu drehen. Schiebe für mehr Schub. Drücke Start.',
     'Fly through every ring': 'Flieg durch jeden Ring', 'Planets bend your path. Use them.': 'Planeten biegen deine Bahn. Nutze sie.',
-    'Fly through every ring.': 'Flieg durch jeden Ring.', 'Planets bend your path.': 'Planeten biegen deine Bahn.',
+    'Fly through every ring.': 'Flieg durch jeden Ring.', 'Aim past the planet and let it bend your path.': 'Ziel am Planeten vorbei und lass ihn deine Bahn biegen.', 'Planets bend your path.': 'Planeten biegen deine Bahn.',
     'A miss stays on screen': 'Ein Fehlversuch bleibt sichtbar', 'And the dotted line gets longer, so you see more of the path.': 'Und die gepunktete Linie wird länger, so siehst du mehr von der Bahn.',
     'Three misses, one hint': 'Drei Fehlversuche, ein Tipp', 'A mark on the slider shows a burn that works.': 'Eine Marke am Regler zeigt einen Schub, der funktioniert.',
     'The boosters only fire at launch. After that the rocket has no engine. Planets pull on it and bend its path. The closer it passes, the sharper the turn. Real spacecraft steer this way.': 'Die Booster zünden nur beim Start. Danach hat die Rakete keinen Antrieb. Planeten ziehen sie an und biegen ihre Bahn. Je näher sie vorbeifliegt, desto enger die Kurve. Echte Raumsonden steuern so.',

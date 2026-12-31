@@ -357,6 +357,12 @@
     var both = NAMES[f[0]] + ' and ' + NAMES[f[1]] + '.';
     return both.charAt(0).toUpperCase() + both.slice(1) + (game.stage === STAGES ? ' Last level.' : '');
   }
+  // The player's very first day, from the first look at the home screen until that day is over.
+  // Used to keep the first minute simple: the home screen leaves out the ranking and the weekly prize, and says the goal.
+  function firstDay() {
+    var st = store.stats, r = game.rec;
+    return !st.played || (st.played === 1 && !st.cleared && !!r && !r.done && (r.stage > 0 || r.shots.length > 0));
+  }
   function hinted() { return !game.solved && !game.failed && game.shots.length >= HINT_AFTER; }
 
   // ---------- First run: three steps, each waits until you have done it ----------
@@ -2326,6 +2332,8 @@
         settle();
         var tail = left === 1 ? ' Last try today.' : (left <= 8 ? ' ' + left + ' tries left today.' : '');
         if (game.shots.length === HINT_AFTER) setMsg('The mark on the slider shows the right power.' + tail);
+        // The first crash on the first day: say what to do about it, since "missed the ring" is no help yet.
+        else if (sim.end === 'crash' && what === 'Crashed' && game.stage === 1 && firstDay()) setMsg('Crashed. Aim past the planet and let it bend your path.');
         else setMsg(what + '. ' + beaconTally(sim.got) + tail);
       }
     }
@@ -3412,7 +3420,7 @@
       if (names.length) got.push('New for your rocket: ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : ''));
     } else {
       big = started ? 'Level ' + game.stage + ' of ' + STAGES : '8 new levels today';
-      dim = themeLine() + (st.streak > 1 ? ' You\u2019ve played ' + st.streak + ' days in a row.' : '') + (st.bestRun ? ' Your best: ' + probesText(st.bestRun) + '.' : '');
+      dim = (firstDay() && !started ? 'Fly through every ring. Planets bend your path.' : themeLine()) + (st.streak > 1 ? ' You\u2019ve played ' + st.streak + ' days in a row.' : '') + (st.bestRun ? ' Your best: ' + probesText(st.bestRun) + '.' : '');
       key = started ? 'Keep playing' : 'Play';
     }
     $('home-big').textContent = big; $('home-dim').textContent = dim; $('home-play').textContent = key;
@@ -3428,11 +3436,12 @@
     $('home-hangar').classList.toggle('fresh', nf > 0);
     $('home-hangar-n').textContent = nf ? nf + ' new' : '';
     var you = board && board.week && board.week.you;
-    $('home-board').hidden = !BOARD;
+    var quiet = firstDay();   // nobody needs a ranking or a prize before the first flight
+    $('home-board').hidden = !BOARD || quiet;
     $('home-board-n').textContent = you ? 'You\u2019re ' + ordinal(you.rank) : '';
     $('home-log-n').textContent = storiesRead() + ' of ' + STORIES.length + ' facts';
-    var strip = $('home-prize'); strip.hidden = !BOARD;
-    if (BOARD) {
+    var strip = $('home-prize'); strip.hidden = !BOARD || quiet;
+    if (BOARD && !quiet) {
       var p = prizeFor(now), left = 6 - ((now.getDay() + 6) % 7), when = left ? left + (left === 1 ? ' day left.' : ' days left.') : 'It ends tonight.';
       $('home-prize-t').textContent = 'This week\u2019s prize:';
       $('home-prize-s').textContent = p.ok() ? 'the ' + p.name + ' paint. You already have it.'
