@@ -1,9 +1,9 @@
 /* Flyby service worker: lets the installed app open with no connection.
  * Network first, so testers always get the newest build when they are online;
  * the cache is only the fallback. Bump VERSION to drop old caches. */
-var VERSION = 'flyby-17';
+var VERSION = 'flyby-31';
 var SHELL = [
-  './', 'index.html', 'style.css', 'core.js', 'stories.js', 'planets.js', 'build.js', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'style.css', 'look.css', 'core.js', 'stories.js', 'space.js', 'build.js', 'app.js', 'manifest.webmanifest',
   'fonts/jost-latin-wght-normal.woff2', 'fonts/tilt-warp-latin-400-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];

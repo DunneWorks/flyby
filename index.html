@@ -16,6 +16,7 @@
 <link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/tilt-warp-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look.css">
 </head>
 <body>
 
@@ -24,7 +25,7 @@
 <header class="top">
   <div class="mast">
     <h1 class="vh">Flyby</h1>
-    <ol class="run" id="run" aria-label="Probes spent at each system"></ol>
+    <ol class="run" id="run" aria-label="Launches spent at each system"></ol>
     <p id="edition"></p>
   </div>
   <nav class="tools" aria-label="Game">
@@ -53,7 +54,7 @@
     <svg class="flame lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1 3.6 5.6 6.2 5.6 11.4a5.6 5.6 0 0 1-11.2 0c0-2.2 1-3.9 2.3-5.2.2 1.6.9 2.7 1.9 3.2-.3-3.3.2-6.6 1.4-9.4z"/></svg>
   </div>
   <div class="console">
-    <button type="button" class="count" id="btn-hangar"><canvas id="count-ship" aria-hidden="true"></canvas><span id="probes-n"></span><small id="probes-word">probes</small><span class="vh">. Open the hangar to change your rocket.</span></button>
+    <button type="button" class="count" id="btn-hangar"><canvas id="count-ship" aria-hidden="true"></canvas><span id="probes-n"></span><small id="probes-word">launches left</small><span class="vh">. Open the hangar to change your rocket.</span></button>
     <button type="button" id="launch" class="launch">Launch</button>
   </div>
 </footer>
@@ -100,6 +101,13 @@
   <p class="day" id="title-day"></p>
 </div>
 
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <filter id="sew" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="1" seed="2" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="1.1"/></filter>
+  <filter id="inkstamp" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.9 1.62" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+  <pattern id="thread" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="2.2" height="1" fill="#000" opacity=".16"/><rect y="1" width="2.2" height=".5" fill="#fff" opacity=".12"/></pattern>
+  <pattern id="thread2" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-52)"><rect width="2.2" height="1" fill="#000" opacity=".2"/><rect y="1" width="2.2" height=".5" fill="#fff" opacity=".16"/></pattern>
+</svg>
+
 <div class="scrim" id="scrim" hidden></div>
 
 <section class="sheet" id="sheet-result" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="result-title" hidden>
@@ -111,7 +119,7 @@
   <div class="plate" id="result-tour"></div>
   <p class="note cap" id="tour-note"></p>
   <div class="bars" id="result-bars" role="img" hidden></div>
-  <dl class="figures" id="result-figures"></dl>
+  <div class="figrow"><dl class="figures" id="result-figures"></dl><div class="stamp" id="result-stamp"></div></div>
   <h3 id="story-title"></h3>
   <p class="note why" id="story-why" hidden></p>
   <div class="plate" id="story-plate" hidden></div>
@@ -158,13 +166,18 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
   <h2 id="hangar-title">Hangar</h2>
-  <p class="note lede">Paint, boosters and trails are earned by flying. None of them changes how the rocket flies.</p>
+  <canvas class="dock" id="hangar-dock" aria-hidden="true"></canvas>
+  <p class="note lede">Your rocket docks here after each tour. You earn everything below by flying, and none of it changes how the rocket flies.</p>
   <h3>Paint</h3>
   <div class="tiles" id="hangar-paints"></div>
   <h3>Boosters</h3>
   <div class="tiles" id="hangar-boosts"></div>
   <h3>Trail</h3>
   <div class="tiles" id="hangar-trails"></div>
+  <h3>When a ring links</h3>
+  <div class="tiles" id="hangar-rings"></div>
+  <h3>Leaving a system</h3>
+  <div class="tiles" id="hangar-exits"></div>
   <div class="support" id="support" hidden>
     <p class="note">The supporter set is two paint jobs, a pair of boosters and a trail, for anyone who would like to chip in.</p>
     <div class="actions"><a class="btn primary" id="support-link" target="_blank" rel="noopener">Get the supporter set</a></div>
@@ -240,15 +253,15 @@
           <g class="knob"><rect class="ff" x="-5" y="-9" width="10" height="18" rx="3.5"/><rect class="fi" x="-5" y="6" width="10" height="3" rx="1.5" opacity=".35"/></g>
         </g>
       </svg>
-      <figcaption><strong>Three misses, one hint</strong>A gold mark shows a power that works.</figcaption>
+      <figcaption><strong>Three misses, one hint</strong>A mark on the burn line shows a burn that works.</figcaption>
     </figure>
   </div>
   <ul class="rules">
     <li>After the burn there is no engine. Worlds pull the probe and bend its path, and closer means a sharper bend.</li>
-    <li>32 probes for all eight systems. A launch costs one.</li>
+    <li>32 launches for all eight systems. A launch costs one.</li>
     <li>Touch a world and the probe is gone.</li>
     <li>From system 4: black holes, pulsars, warp gates, dust and solar wind.</li>
-    <li>Tap the rocket by your probe count to repaint it.</li>
+    <li>Tap the rocket by your launch count to repaint it.</li>
   </ul>
   <p class="note" id="help-board" hidden>Finish a run and you can put it on the day's board under any name you like. Only that name, your launches and a random number that stands for this phone are sent.</p>
   <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
@@ -266,7 +279,7 @@
 
 <script src="core.js"></script>
 <script src="stories.js"></script>
-<script src="planets.js"></script>
+<script src="space.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

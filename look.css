@@ -1,0 +1,61 @@
+/* Flyby: the bright tin-toy look, with better detail. Loaded after style.css.
+   style.css is the look we started with: a bright coloured ground, cream paper, keys you
+   can press. This file adds what came later: stars on the ground, dots for progress,
+   the attempt counter, the patches, and Jost in place of the chunky lettering. See DESIGN.md. */
+
+:root { --display: "Jost", "Futura", "Century Gothic", system-ui, sans-serif; --dim: color-mix(in srgb, var(--fg) 74%, var(--bg)); }
+
+/* The edges of the sky sit a shade deeper, so the middle feels open. */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(130% 95% at 45% 42%, transparent 45%, rgba(0, 0, 20, 0.16) 80%, rgba(0, 0, 20, 0.34) 100%);
+}
+
+/* Jost everywhere; names, numbers and keys a little heavier. */
+.count, .launch, .maker, .sheet h2, .bars i, .figures dd, .join .rank, .board .rk, .board .sc,
+.title-card .word, .title-card .seal, .voyage .line, .demo figcaption strong, .turn {
+  font-family: var(--display); font-weight: 600; letter-spacing: 0;
+}
+.sheet h2 { font-weight: 600; letter-spacing: -0.01em; }
+
+/* Top: where you are, as eight dots. */
+.mast { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.mast p { order: 0; margin: 0; font-size: 16px; font-weight: 500; }
+.run { order: 1; gap: 8px; align-items: center; }
+.run li { min-width: 0; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--fg) 34%, var(--bg)); font-size: 0; }
+.run li.done { background: var(--fg); border: 0; }
+.run li.now { background: var(--b); border: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--b) 30%, transparent); }
+.run li.lost { background: var(--ink); }
+
+/* Bottom: "Attempt 2", and the key. */
+.count { gap: 8px; }
+.count small { order: 1; padding: 0; margin: 2px 0 0; align-self: center; font: 500 16px/1 var(--text); color: var(--fg); }
+.count #probes-n { order: 2; }
+body[data-state="cleared"] .count, body[data-state="over"] .count { display: flex; }
+body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: none; }
+body[data-state="over"] .count { display: none; }
+body[data-state="over"] .console { justify-content: flex-end; }
+
+.tile strong { font-weight: 600; }
+.dock { display: block; width: 100%; height: 132px; border-radius: 14px; margin: 4px 0 14px; }
+
+/* ---------- The result: a patch for every system, and a stamp ---------- */
+
+.defs { position: absolute; }
+#result-tour.plate {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px;
+  margin: 20px -6px 0; padding: 0; background: none; overflow: visible;
+}
+#result-tour svg { width: 100%; height: auto; overflow: visible; display: block; background: none; border-radius: 0; box-shadow: none; }
+#result-tour svg.sewn { filter: drop-shadow(0 2px 1.5px rgba(40, 30, 10, 0.45)); }
+.pt { font-family: var(--text); font-weight: 800; }
+#result-tour text[font-size="38"], #result-tour text[font-size="30"] { font-family: var(--display); font-weight: 700; }
+.unsewn { fill: none; stroke: rgba(28, 34, 48, 0.4); stroke-width: 1.6; stroke-dasharray: 3 4; }
+.pt.un { fill: rgba(28, 34, 48, 0.5); }
+.figrow { margin-top: 18px; }
+.figrow .figures { margin-top: 0; }
+.stamp { position: absolute; right: calc(var(--safe-r) + 20px); top: 120px; width: 104px; transform: rotate(-7deg); color: #B8322A; pointer-events: none; }
+.stamp svg { display: block; width: 100%; height: auto; overflow: visible; background: none; }
+.stamp rect { stroke: currentColor; } .stamp text { fill: currentColor; }
+.stamp.lost { color: #5D6270; }
+#sheet-result h2 { max-width: 11ch; }
