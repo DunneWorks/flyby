@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>working</title>
+<!-- Store screenshots. Opened on the test server by tools/shots.sh in a headless browser: it gives the game a mid-way save,
+     opens one screen (?shot=home|level|trip|facts|card|rocket, ?lang=en|de) and sets the title to "ready". Never linked from the game. -->
+<!-- A hidden Chrome window is never narrower than about 500 px, so the game runs in a 360 by 640 frame scaled up 1.5 times. -->
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } iframe { border: 0; width: 360px; height: 640px; display: block; transform: scale(1.5); transform-origin: 0 0; }</style>
+<iframe id="f"></iframe>
+<!-- A hidden Chrome takes its picture when the page has finished loading. This image comes from a small server in shots.sh that
+     answers only after 17 seconds, so the page stays "loading" while the game runs in real time. -->
+<img src="http://localhost:8799/slow" alt="" width="1" height="1" style="position:absolute;left:-9px">
+<script>
+(async function () {
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // it replaces the save, so it must never run on the live game
+  var q = new URLSearchParams(location.search), shot = q.get('shot') || 'home', lang = q.get('lang') || 'en';
+  var f = document.getElementById('f'), sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var load = function () { return new Promise(function (r) { f.onload = r; f.src = '/?lang=' + lang + '&x=' + Math.random(); }); };
+  localStorage.removeItem('flyby.v3');
+  await load(); await sleep(800);
+  var s = f.contentWindow.__flyby.store;
+  s.coached = true; s.stats.played = 6; s.stats.cleared = 5; s.stats.streak = 3; s.stats.best = 3; s.stats.bestRun = 11;
+  s.stories = {}; [0, 3, 8, 12, 14, 32, 1, 2, 11, 18, 19, 9, 4].forEach(function (n) { s.stories[n] = 1; });
+  s.chapters = { ships: '2026-12-29' };
+  s.trip = Object.assign(s.trip || {}, { fuel: 40, got: [3, 2, 3, 2] });
+  localStorage.setItem('flyby.v3', JSON.stringify(s));
+  await load(); await sleep(4200);
+  var w = f.contentWindow, d = w.document, $ = function (id) { return d.getElementById(id); };
+  if (shot === 'level') { $('home-play').click(); await sleep(2600); w.__flyby.goTo(5); await sleep(2200); }
+  if (shot === 'trip') { $('home-trip').click(); await sleep(2800); }
+  if (shot === 'facts' || shot === 'card') { $('home-log').click(); await sleep(2800); $('sheet-stats').scrollTop = $('log-title').offsetTop - 14; await sleep(900); }
+  if (shot === 'card') { d.querySelector('#log-cards .chopen').click(); await sleep(1500); $('sheet-stats').scrollTop = $('card-pic').offsetTop - 14; await sleep(500); }
+  if (shot === 'rocket') { $('home-hangar').click(); await sleep(3200); }
+  document.title = 'ready';
+})();
+</script>
