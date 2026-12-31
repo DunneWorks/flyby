@@ -76,6 +76,10 @@
     var got = document.querySelector('#log-cards .tile:not(.locked)');
     if (got) { got.click(); await sleep(500); note(rep, 'one fact'); }
     await shut();
+    $('home-trip').click(); await sleep(900);
+    if ($('sheet-album').hidden) rep.album = ['the album did not open'];
+    note(rep, 'album');
+    await shut();
     $('home-help').click(); await sleep(800);
     if ($('sheet-help').hidden) rep.help = ['How to play did not open'];
     note(rep, 'how to play');

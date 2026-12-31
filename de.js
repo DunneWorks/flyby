@@ -146,6 +146,8 @@
     'The rim shows how you flew there. Gold: two thirds of the badges on the way were first tries. Silver: one third. Bronze: fewer.': 'Der Rand zeigt, wie du hingeflogen bist. Gold: zwei Drittel der Abzeichen unterwegs auf Anhieb. Silber: ein Drittel. Bronze: weniger.',
     'You got there with a bronze rim.': 'Du bist mit Bronzerand angekommen.', 'You got there with a silver rim.': 'Du bist mit Silberrand angekommen.', 'You got there with a gold rim.': 'Du bist mit Goldrand angekommen.',
     'Bronze': 'Bronze', 'Silver': 'Silber', 'Gold': 'Gold',
+    'Station guest': 'Gast der Station', 'A badge for guests of the station. You cannot earn it by playing.': 'Ein Abzeichen für Gäste der Station. Im Spiel kannst du es nicht verdienen.',
+    'Special badge collected!': 'Sonderabzeichen gesammelt!', 'You already have this badge.': 'Dieses Abzeichen hast du schon.', 'This badge code is not known.': 'Diesen Abzeichen-Code gibt es nicht.',
     'The Moon': 'Der Mond', 'Mars': 'Mars', 'Ceres': 'Ceres', 'Io': 'Io', 'Europa': 'Europa', 'Saturn': 'Saturn', 'Titan': 'Titan', 'Uranus': 'Uranus', 'Pluto': 'Pluto', 'The edge': 'Der Rand',
     'The Moon is 384,400 kilometres away. The Apollo crews took three days to get there.': 'Der Mond ist 384 400 Kilometer entfernt. Die Apollo-Crews brauchten drei Tage bis dorthin.',
     'At its closest, Mars is about 55 million kilometres away. A trip takes about seven months.': 'Wenn der Mars am nächsten ist, sind es etwa 55 Millionen Kilometer. Eine Reise dauert rund sieben Monate.',
@@ -215,6 +217,7 @@
     [/^(\d+) of (\d+) badges$/, function (x) { return x[1] + ' von ' + badges(x[2]); }],
     [/^You reached (.+)!$/, function (x) { return 'Du hast ' + (REACHED[x[1]] || x[1]) + ' erreicht!'; }],
     [/^It takes (\d+) badges in all\. You have (\d+)\.$/, function (x) { return 'Braucht insgesamt ' + badges(x[1]) + '. Du hast ' + x[2] + '.'; }],
+    [new RegExp('^Collected on ' + DATE + '\\.$'), function (x) { return ('Gesammelt am ' + date(x[1], x[2], x[3]) + '.').replace('..', '.'); }],
     // dates and the day line
     [/^Day (\d+)$/, function (x) { return 'Tag ' + x[1]; }],
     [new RegExp('^' + DATE + '$'), function (x) { return date(x[1], x[2], x[3]); }],
@@ -230,7 +233,7 @@
     [/^New space fact: (.+) \((.+)\)$/, function (x) { return 'Neuer Fakt: ' + tr(x[1]) + ' (' + part(x[2]) + ')'; }],
     [/^(\d+) new space facts, and (\d+) new parts for your rocket$/, function (x) { return x[1] + ' neue Fakten und ' + x[2] + ' neue Teile für deine Rakete'; }],
     [/^New for your rocket: (.+?)(?: and (\d+) more)?\.?$/, function (x) { return 'Neu für deine Rakete: ' + names(x[1]) + (x[2] ? ' und ' + x[2] + ' weitere' : '') + (/\.$/.test(x[0]) ? '.' : ''); }],
-    [/^You’re (\d+)(?:st|nd|rd|th)$/, function (x) { return 'Du bist auf Platz ' + x[1]; }],
+    [/^You’re (\d+)(?:st|nd|rd|th)$/, function (x) { return 'Platz ' + x[1]; }],
     [/^the (.+) paint\. You already have it\.$/, function (x) { return 'der Lack «' + name(x[1]) + '». Du hast ihn schon.'; }],
     [/^you’re (\d+)(?:st|nd|rd|th)\. Stay in the top 10 until Sunday and win the (.+) paint\. (.+)$/, function (x) { return 'Platz ' + x[1] + '. Bleib bis Sonntag in den Top 10 und gewinne den Lack «' + name(x[2]) + '». ' + tr(x[3]); }],
     [/^be in the top 10 on Sunday and win the (.+) paint\. (.+)$/, function (x) { return 'Die Top 10 am Sonntag gewinnen den Lack «' + name(x[1]) + '». ' + tr(x[2]); }],
@@ -354,7 +357,7 @@
   function node(n) {
     if (n.nodeType === 3) {
       var p = n.parentNode;
-      if (p && (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-keep]')))) return;
+      if (p && (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-keep], .nm')))) return;
       var t = swap(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t;
     } else if (n.nodeType === 1) {
       if (n.hasAttribute('data-keep')) return;

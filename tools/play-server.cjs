@@ -9,6 +9,29 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 http.createServer(function (req, res) {
   let p = decodeURIComponent(req.url.split('?')[0]);
+  // A pretend ranking, so the ranking page, the weekly prize strip and the join form can be looked at
+  // without the live one. It is only used when the test page asks for it:
+  //   localStorage.setItem('flyby.board', location.origin + '/mock-board')   (and not on a ?try day)
+  if (p.indexOf('/mock-board/') === 0) {
+    let raw = '';
+    req.on('data', function (c) { raw += c; });
+    req.on('end', function () {
+      let q = {}; try { q = JSON.parse(raw); } catch (e) { q = {}; }
+      const names = ['Lena', 'Maximilian K.', 'ROCKETMAN', 'Sophie', 'Jonas', 'Wolfgang Amadeus', 'Mia', 'Ben', 'Emma', 'Noah', 'Lea', 'Finn'];
+      const me = q.name || 'You', day = q.day || '2027-01-01', d = new Date(day + 'T12:00:00'), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+      const key = function (x) { return x.toISOString().slice(0, 10); };
+      const sent = p === '/mock-board/runs' || !!q.id;
+      const top = names.slice(0, 10).map(function (n, i) { return { rank: i + 1, name: n, won: i < 8, probes: 9 + i * 2, cleared: 8 - (i > 7 ? i - 6 : 0) }; });
+      const wtop = names.slice(0, 10).map(function (n, i) { return { rank: i + 1, name: n, points: 148 - i * 9 }; });
+      const you = sent ? { rank: 4, name: me, won: true, probes: 14, cleared: 8 } : null, wyou = sent ? { rank: 7, name: me, points: 96 } : null;
+      if (you) { top[3] = Object.assign({ you: true }, you); wtop[6] = Object.assign({ you: true }, wyou); }
+      const out = { gen: 0, day: { count: 37, top: top, you: you }, week: { count: 112, from: key(mon), to: key(sun), top: wtop, you: wyou }, last: null };
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify(out));
+    });
+    return;
+  }
   if (p.endsWith('/')) p += 'index.html';
   const file = path.join(root, p);
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }

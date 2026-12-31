@@ -155,6 +155,31 @@
   }
   tripCount();       // players from before the trip get the badges of their saved days
 
+  // ---------- A badge you can only collect at a place ----------
+  // Why: a museum can hang up a code in one of its halls. Whoever scans it opens the game with ?badge=<word>
+  // at the end of the address and gets a badge that cannot be earned by playing. That gives a place a reason
+  // to show the game and a visitor a reason to open it there.
+  // The list holds a fingerprint of each word and not the word, so reading this file does not hand the badge out.
+  // To add one: a picture in art/, a line here, and the picture in sw.js. `guest` is a stand-in to show how it works.
+  var SPECIALS = [
+    { key: 'guest', hash: '1lpi8n4', name: 'Station guest', art: 'art/badge-guest.webp', line: 'A badge for guests of the station. You cannot earn it by playing.' }
+  ];
+  function codeHash(w) { var x = 2166136261; for (var i = 0; i < w.length; i++) { x ^= w.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); }
+  // Reads the code from the address, once. Returns the badge that was just collected, a badge already held, or null.
+  var specialNow = (function () {
+    var m = /[?&]badge=([A-Za-z0-9-]{3,40})(&|$)/.exec(location.search), found = null, fresh = false, i;
+    if (!m) return null;
+    var h = codeHash(m[1].toLowerCase());
+    for (i = 0; i < SPECIALS.length; i++) if (SPECIALS[i].hash === h) found = i;
+    if (found !== null) {
+      if (!store.special) store.special = {};
+      if (!store.special[SPECIALS[found].key]) { store.special[SPECIALS[found].key] = dayKey(new Date()); fresh = true; saveStore(); }
+    }
+    // the code leaves the address, so a reload or a shared screenshot does not carry it
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]badge=[^&]*/, '').replace(/^&/, '?')); } catch (e) { /* stays in the address */ }
+    return { i: found, fresh: fresh };
+  })();
+
   // ---------- Game state ----------
 
   var game = {
@@ -2726,7 +2751,26 @@
       b.querySelector('small').textContent = got ? METAL_WORD[t.got[i]] : (next ? w.left + ' more' : '');
       page.appendChild(b);
     }
+    // badges collected at a place sit on the page's top band, right of the red line's start
+    var held = SPECIALS.filter(function (sp) { return store.special && store.special[sp.key]; });
+    held.forEach(function (sp, n) {
+      var b = document.createElement('button'), id = 100 + SPECIALS.indexOf(sp);
+      b.type = 'button'; b.className = 'slot sp' + (albumPick === id ? ' on' : '');
+      b.style.left = (89 - n * 12) + '%'; b.style.top = '4.6%';
+      b.setAttribute('data-place', id); b.setAttribute('aria-label', sp.name);
+      b.innerHTML = '<span class="pb gold" style="background:url(' + sp.art + ') center / 100% 100% no-repeat"><i></i></span>';
+      page.appendChild(b);
+    });
     var say = $('album-fact'), k = albumPick;
+    if (k >= 100) {
+      var sp = SPECIALS[k - 100];
+      say.textContent = '';
+      var h = document.createElement('strong'); h.textContent = sp.name; say.appendChild(h);
+      [sp.line, 'Collected on ' + dayLabel(dayFromKey(store.special[sp.key])) + '.'].forEach(function (x) {
+        var e = document.createElement('span'); e.textContent = x; say.appendChild(document.createTextNode(' ')); say.appendChild(e);
+      });
+      return;
+    }
     if (k < 0) { say.textContent = t.got.length ? 'Tap a badge to read about the place.' : 'Your first stop is the Moon. It takes 4 badges.'; return; }
     say.textContent = '';
     var st = document.createElement('strong'); st.textContent = PLACES[k].name; say.appendChild(st);
@@ -2737,13 +2781,13 @@
   }
   var METAL_WORD = ['', 'Bronze', 'Silver', 'Gold'];
   var RIM_LINE = ['', 'You got there with a bronze rim.', 'You got there with a silver rim.', 'You got there with a gold rim.'];
-  function showAlbum() { albumPick = store.trip.got.length ? store.trip.got.length - 1 : -1; paintAlbum(); showSheet('sheet-album'); }
+  function showAlbum(pick) { albumPick = typeof pick === 'number' ? pick : (store.trip.got.length ? store.trip.got.length - 1 : -1); paintAlbum(); showSheet('sheet-album'); }
   $('album-page').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.slot'); if (!b) return;
     albumPick = +b.getAttribute('data-place'); paintAlbum(); buzz(8);
   });
-  $('home-trip').addEventListener('click', showAlbum);
-  $('result-trip').addEventListener('click', showAlbum);
+  $('home-trip').addEventListener('click', function () { showAlbum(); });
+  $('result-trip').addEventListener('click', function () { showAlbum(); });
 
   function showBoard() {
     showSheet('sheet-board');
@@ -3603,4 +3647,14 @@
   if (/[?&]library\b/.test(location.search)) showLibrary();
   else if (!TRY && !(store.coached || store.stats.played)) playOpening();
   checkPrize();
+  // A badge code in the address: once the home screen is up (after the opening film, for a new player), show the album with it.
+  if (specialNow) {
+    var spTimer = setInterval(function () {
+      if (!homeOn || !$('opening').hidden || openSheet || cam.mode !== 'idle') return;
+      clearInterval(spTimer);
+      if (specialNow.i === null) { toast('This badge code is not known.', 4200); return; }
+      showAlbum(100 + specialNow.i);
+      toast(specialNow.fresh ? 'Special badge collected!' : 'You already have this badge.', 4200);
+    }, 500);
+  }
 })();

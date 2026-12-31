@@ -256,3 +256,7 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 @media (max-height: 700px) { .home-got { display: none; } }
 #album-fact strong { display: block; color: var(--ink); }
 #album-fact { min-height: 5.6em; }
+/* A badge collected at a place: smaller, on the page's top band. */
+.slot.sp { width: 10.4%; margin-top: -5.2cqw; }
+.slot.sp .pb { width: 100%; --pb: 10.4cqw; }
+.slot.sp.on .pb { outline: 2px solid #B8322A; outline-offset: 2px; }
