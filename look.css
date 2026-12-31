@@ -216,3 +216,43 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .lang[hidden] { display: none; }
 .lang:active { transform: scale(0.9); }
 .lang:focus-visible { outline: 2px solid var(--b); outline-offset: -4px; border-radius: 22px; }
+
+/* ---------- The trip and the album ---------- */
+/* A place badge: one cell of the painted sheet. The rim is cream in the picture and tinted here. */
+.pb { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: url(art/places.webp) 0 0 / 400% 300% no-repeat; }
+.pb i { position: absolute; inset: 0.6%; border-radius: 50%; border: solid transparent; border-width: calc(var(--pb, 44px) * 0.066); mix-blend-mode: multiply; box-sizing: border-box; }
+.pb.gold i { border-color: #F1BE3C; } .pb.silver i { border-color: #B4BCC8; } .pb.bronze i { border-color: #C98850; }
+.pb.none { background: none; }
+/* The strip on the home screen and on the result: picture, words, a bar. It opens the album. */
+.trip { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 7px 12px 7px 8px; border-radius: 14px; background: rgba(8, 12, 40, 0.34); color: var(--fg); font: 500 14px/1.25 var(--text); }
+.trip::after { content: "\203A"; flex: none; font: 600 20px/1 var(--text); opacity: 0.85; }
+.trip:active { transform: translateY(1px); }
+.trip:focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
+.trip-pic { flex: none; width: 44px; --pb: 44px; }
+.trip:not(.all):not(.hop) .trip-pic .pb { filter: saturate(0.25) brightness(0.9); opacity: 0.7; }
+.trip-w { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.trip-w strong { font: 600 16px/1.15 var(--text); }
+.trip-w small { font: 500 13.5px/1.2 var(--text); opacity: 0.85; }
+.trip-bar { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.trip-bar i { display: block; height: 100%; border-radius: 3px; background: var(--b); transition: width 0.6s; }
+.trip.paper { margin-top: 14px; padding: 10px 12px 10px 10px; background: color-mix(in srgb, var(--ink) 9%, var(--fg)); color: var(--ink); }
+.trip.paper .trip-pic { width: 52px; --pb: 52px; }
+.trip.paper:not(.hop) .trip-pic { display: none; }
+.trip.paper:not(.hop) { padding-left: 14px; }
+.trip-bar.wide { margin-top: 8px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 16%, var(--fg)); }
+.trip-bar.wide i { background: var(--a); }
+/* The album page is a painting of a card page with twelve hollows. Badges and names are laid over it. */
+.album { position: relative; width: 100%; max-width: 420px; margin: 18px auto 0; aspect-ratio: 640 / 870; border-radius: 6px; background: url(art/album.webp) center / 100% 100% no-repeat; box-shadow: 0 8px 22px rgba(30, 24, 10, 0.3); container-type: inline-size; }
+.slot { all: unset; box-sizing: border-box; cursor: pointer; position: absolute; width: 26%; transform: translateX(-50%); margin-top: -8.78cqw; display: grid; justify-items: center; text-align: center; color: #2B2540; -webkit-tap-highlight-color: transparent; }
+.slot .pb { width: 67.5%; --pb: 17.5cqw; filter: drop-shadow(0 1.5px 1.5px rgba(40, 30, 10, 0.5)); }
+.slot strong { margin-top: 1.7cqw; font: 600 3.3cqw/1.15 var(--text); }
+.slot small { font: 500 2.9cqw/1.2 var(--text); opacity: 0.7; min-height: 1.2em; }
+.slot:not(.got) strong { opacity: 0.45; }
+.slot.next strong { opacity: 0.9; } .slot.next small { color: #B8322A; opacity: 1; font-weight: 600; }
+.slot.on strong { text-decoration: underline; text-underline-offset: 2px; }
+.slot:focus-visible .pb { outline: 2px solid #B8322A; outline-offset: 2px; }
+.stamp { top: 84px; }
+/* A short phone has no room for the list of what you earned as well: the trip strip stays, the list goes. It is all on the result page. */
+@media (max-height: 700px) { .home-got { display: none; } }
+#album-fact strong { display: block; color: var(--ink); }
+#album-fact { min-height: 5.6em; }

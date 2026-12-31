@@ -75,6 +75,7 @@
       <p class="home-big" id="home-big"></p>
       <p class="home-dim" id="home-dim"></p>
       <ul class="home-got" id="home-got" hidden></ul>
+      <button type="button" class="trip" id="home-trip"><span class="trip-pic" id="home-trip-pic"></span><span class="trip-w"><strong id="home-trip-t"></strong><span class="trip-bar"><i id="home-trip-bar"></i></span><small id="home-trip-s"></small></span></button>
       <button type="button" class="launch" id="home-play">Play</button>
     </div>
   </div>
@@ -106,6 +107,7 @@
   <p class="sub" id="result-sub"></p>
   <div class="plate" id="result-tour"></div>
   <p class="note cap" id="tour-note"></p>
+  <button type="button" class="trip paper" id="result-trip"><span class="trip-pic" id="result-trip-pic"></span><span class="trip-w"><strong id="result-trip-t"></strong><small id="result-trip-s"></small></span></button>
   <div class="bars" id="result-bars" role="img" hidden></div>
   <div class="figrow"><dl class="figures" id="result-figures"></dl><div class="stamp" id="result-stamp"></div></div>
   <p class="note new" id="result-story" hidden></p>
@@ -202,6 +204,19 @@
     <div class="actions"><a class="btn primary" id="support-link" target="_blank" rel="noopener">Get the supporter set</a></div>
   </div>
   </div>
+</section>
+
+<section class="sheet" id="sheet-album" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="album-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="album-title">Album</h2>
+  <p class="note lede">Every badge is fuel. Fuel takes your rocket to real places.</p>
+  <p class="note new" id="album-next"></p>
+  <div class="trip-bar wide"><i id="album-bar"></i></div>
+  <div class="album" id="album-page"></div>
+  <p class="note" id="album-fact" role="status"></p>
+  <p class="note cap">The rim shows how you flew there. Gold: two thirds of the badges on the way were first tries. Silver: one third. Bronze: fewer.</p>
 </section>
 
 <section class="sheet" id="sheet-board" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="board-title" hidden>

@@ -137,6 +137,28 @@
     'Flyby rocket set. Hours of quiet fun. Made by DunneWorks.': 'Flyby Raketen-Set. Stunden stiller Freude. Von DunneWorks.',
     'Watch the opening': 'Vorspann ansehen', 'Got it': 'Alles klar',
     'Flyby': 'Flyby', 'Voyager 1': 'Voyager 1',
+    // the trip and the album
+    'Album': 'Album', 'Every badge is fuel. Fuel takes your rocket to real places.': 'Jedes Abzeichen ist Treibstoff. Er bringt deine Rakete an echte Orte.',
+    'A level in 3 tries or fewer gives a badge. Gold means first try.': 'Ein Level in höchstens 3 Versuchen gibt ein Abzeichen. Gold: auf Anhieb.',
+    'You have reached all 12 places.': 'Du hast alle 12 Orte erreicht.', 'All 12 places reached': 'Alle 12 Orte erreicht', 'Open your album': 'Öffne dein Album',
+    'Tap a badge to read about the place.': 'Tippe auf ein Abzeichen und lies über den Ort.',
+    'Your first stop is the Moon. It takes 4 badges.': 'Dein erster Halt ist der Mond. Er braucht 4 Abzeichen.',
+    'The rim shows how you flew there. Gold: two thirds of the badges on the way were first tries. Silver: one third. Bronze: fewer.': 'Der Rand zeigt, wie du hingeflogen bist. Gold: zwei Drittel der Abzeichen unterwegs auf Anhieb. Silber: ein Drittel. Bronze: weniger.',
+    'You got there with a bronze rim.': 'Du bist mit Bronzerand angekommen.', 'You got there with a silver rim.': 'Du bist mit Silberrand angekommen.', 'You got there with a gold rim.': 'Du bist mit Goldrand angekommen.',
+    'Bronze': 'Bronze', 'Silver': 'Silber', 'Gold': 'Gold',
+    'The Moon': 'Der Mond', 'Mars': 'Mars', 'Ceres': 'Ceres', 'Io': 'Io', 'Europa': 'Europa', 'Saturn': 'Saturn', 'Titan': 'Titan', 'Uranus': 'Uranus', 'Pluto': 'Pluto', 'The edge': 'Der Rand',
+    'The Moon is 384,400 kilometres away. The Apollo crews took three days to get there.': 'Der Mond ist 384 400 Kilometer entfernt. Die Apollo-Crews brauchten drei Tage bis dorthin.',
+    'At its closest, Mars is about 55 million kilometres away. A trip takes about seven months.': 'Wenn der Mars am nächsten ist, sind es etwa 55 Millionen Kilometer. Eine Reise dauert rund sieben Monate.',
+    'Ceres is the largest thing in the asteroid belt, about 940 kilometres across. The Dawn probe went into orbit around it in 2015.': 'Ceres ist das Grösste im Asteroidengürtel, etwa 940 Kilometer breit. Die Sonde Dawn schwenkte 2015 in eine Umlaufbahn um sie ein.',
+    'Jupiter is 318 times as heavy as Earth. That is more than twice all the other planets put together.': 'Jupiter ist 318-mal so schwer wie die Erde. Das ist mehr als doppelt so viel wie alle anderen Planeten zusammen.',
+    'Io has more than 400 active volcanoes. Nothing else in the solar system erupts as much.': 'Io hat mehr als 400 aktive Vulkane. Nichts im Sonnensystem bricht so oft aus.',
+    'Under Europa’s shell of ice lies a salt-water ocean with about twice as much water as all of Earth’s seas.': 'Unter Europas Eispanzer liegt ein Ozean aus Salzwasser, mit etwa doppelt so viel Wasser wie alle Meere der Erde.',
+    'Saturn’s main rings are about 280,000 kilometres across. In most places they are only about ten metres thick.': 'Saturns Hauptringe sind etwa 280 000 Kilometer breit. An den meisten Stellen sind sie nur rund zehn Meter dick.',
+    'Titan is the only moon with thick air, and it has lakes of liquid methane. The Huygens probe landed there in January 2005.': 'Titan ist der einzige Mond mit dichter Luft, und er hat Seen aus flüssigem Methan. Die Sonde Huygens landete dort im Januar 2005.',
+    'Uranus lies on its side, tipped over by 98 degrees. One trip round the Sun takes it 84 years.': 'Uranus liegt auf der Seite, um 98 Grad gekippt. Für eine Runde um die Sonne braucht er 84 Jahre.',
+    'Neptune has the fastest winds we know of on any planet, about 2,000 kilometres an hour.': 'Neptun hat die schnellsten Winde, die wir von einem Planeten kennen: etwa 2000 Kilometer pro Stunde.',
+    'Pluto has a heart-shaped plain of frozen nitrogen about 1,000 kilometres across. New Horizons photographed it in July 2015.': 'Pluto hat eine herzförmige Ebene aus gefrorenem Stickstoff, etwa 1000 Kilometer breit. New Horizons fotografierte sie im Juli 2015.',
+    'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.': 'Etwa 18 Milliarden Kilometer draussen weicht der Wind der Sonne dem Gas zwischen den Sternen. Voyager 1 überquerte diese Grenze im August 2012.',
     'Flyby flies upright.': 'Flyby fliegt hochkant.', 'Turn your phone.': 'Dreh dein Handy.'
   };
 
@@ -162,6 +184,8 @@
   var WHEN = { today: 'heute', tomorrow: 'morgen', soon: 'bald', Sunday: 'Sonntag', Monday: 'Montag', Tuesday: 'Dienstag', Wednesday: 'Mittwoch', Thursday: 'Donnerstag', Friday: 'Freitag', Saturday: 'Samstag' };
   var DATE = '(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\\d+) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
 
+  var REACHED = { 'the Moon': 'den Mond', 'Mars': 'den Mars', 'Jupiter': 'den Jupiter', 'Saturn': 'den Saturn', 'Uranus': 'den Uranus', 'Neptune': 'den Neptun', 'the edge of the Sun’s reach': 'den Rand des Sonnenwinds' };
+  function badges(n) { return n + ' Abzeichen'; }
   function name(s) { return NAMES[s] || WORDS[s] || s; }
   function tries(n) { return n + (+n === 1 ? ' Versuch' : ' Versuche'); }
   function triesIn(n) { return n + (+n === 1 ? ' Versuch' : ' Versuchen'); }
@@ -183,6 +207,14 @@
     [/^(\d) of (\d) rings\.$/, function (x) { return x[1] + ' von ' + x[2] + ' Ringen.'; }],
     [/^(\d+) tries left today\.$/, function (x) { return 'Noch ' + x[1] + ' Versuche heute.'; }],
     [/^Tries used\. (.+)\.$/, function (x) { return 'Verbrauchte Versuche. ' + x[1].replace(/level/g, 'Level') + '.'; }],
+    // the trip
+    [/^Next stop: ([^.]+)(\.?)$/, function (x) { return 'Nächster Halt: ' + (WORDS[x[1]] || NAMES[x[1]] || x[1]) + x[2]; }],
+    [/^(\d+) more badges?\.$/, function (x) { return 'Noch ' + badges(x[1]) + '.'; }],
+    [/^(\d+) more$/, function (x) { return 'noch ' + x[1]; }],
+    [/^(\d+) badges? today\.$/, function (x) { return 'Heute ' + badges(x[1]) + '.'; }],
+    [/^(\d+) of (\d+) badges$/, function (x) { return x[1] + ' von ' + badges(x[2]); }],
+    [/^You reached (.+)!$/, function (x) { return 'Du hast ' + (REACHED[x[1]] || x[1]) + ' erreicht!'; }],
+    [/^It takes (\d+) badges in all\. You have (\d+)\.$/, function (x) { return 'Braucht insgesamt ' + badges(x[1]) + '. Du hast ' + x[2] + '.'; }],
     // dates and the day line
     [/^Day (\d+)$/, function (x) { return 'Tag ' + x[1]; }],
     [new RegExp('^' + DATE + '$'), function (x) { return date(x[1], x[2], x[3]); }],

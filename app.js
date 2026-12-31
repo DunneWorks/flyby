@@ -97,6 +97,64 @@
   function dayLabel(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function yesterdayKey(d) { var y = new Date(d); y.setDate(y.getDate() - 1); return dayKey(y); }
 
+  // ---------- The trip: badges are fuel ----------
+
+  // Why: a badge used to be a picture on the day's result and nothing more. Now every badge is fuel,
+  // and fuel carries the rocket to twelve real places, one after the other. Each place reached is a tin
+  // badge in the album. `at` is the fuel a place needs in all. The rim of its badge says how well the way
+  // there was flown: gold when two thirds of the badges on that leg were first tries, silver for one third.
+  var PLACES = [
+    { name: 'The Moon', to: 'the Moon', at: 4, fact: 'The Moon is 384,400 kilometres away. The Apollo crews took three days to get there.' },
+    { name: 'Mars', to: 'Mars', at: 12, fact: 'At its closest, Mars is about 55 million kilometres away. A trip takes about seven months.' },
+    { name: 'Ceres', to: 'Ceres', at: 22, fact: 'Ceres is the largest thing in the asteroid belt, about 940 kilometres across. The Dawn probe went into orbit around it in 2015.' },
+    { name: 'Jupiter', to: 'Jupiter', at: 34, fact: 'Jupiter is 318 times as heavy as Earth. That is more than twice all the other planets put together.' },
+    { name: 'Io', to: 'Io', at: 46, fact: 'Io has more than 400 active volcanoes. Nothing else in the solar system erupts as much.' },
+    { name: 'Europa', to: 'Europa', at: 58, fact: 'Under Europa\u2019s shell of ice lies a salt-water ocean with about twice as much water as all of Earth\u2019s seas.' },
+    { name: 'Saturn', to: 'Saturn', at: 72, fact: 'Saturn\u2019s main rings are about 280,000 kilometres across. In most places they are only about ten metres thick.' },
+    { name: 'Titan', to: 'Titan', at: 86, fact: 'Titan is the only moon with thick air, and it has lakes of liquid methane. The Huygens probe landed there in January 2005.' },
+    { name: 'Uranus', to: 'Uranus', at: 102, fact: 'Uranus lies on its side, tipped over by 98 degrees. One trip round the Sun takes it 84 years.' },
+    { name: 'Neptune', to: 'Neptune', at: 120, fact: 'Neptune has the fastest winds we know of on any planet, about 2,000 kilometres an hour.' },
+    { name: 'Pluto', to: 'Pluto', at: 140, fact: 'Pluto has a heart-shaped plain of frozen nitrogen about 1,000 kilometres across. New Horizons photographed it in July 2015.' },
+    { name: 'The edge', to: 'the edge of the Sun\u2019s reach', at: 164, fact: 'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.' }
+  ];
+  var METAL = ['', 'bronze', 'silver', 'gold'];
+  // Counts every badge that has not been counted yet, oldest day first, and returns the places reached by it.
+  // It can run as often as you like: a badge is only ever counted once.
+  function tripCount() {
+    var t = store.trip || (store.trip = { fuel: 0, got: [], leg: [0, 0], days: {} }), reached = [], keys = Object.keys(store.days).sort(), k, i;
+    for (k = 0; k < keys.length; k++) {
+      var used = store.days[keys[k]].used || [], mask = t.days[keys[k]] || 0;
+      for (i = 0; i < used.length && i < STAGES; i++) {
+        if (used[i] > 3 || used[i] < 1 || (mask & (1 << i))) continue;
+        mask |= 1 << i; t.fuel++; t.leg[0]++; if (used[i] === 1) t.leg[1]++;
+        var next = PLACES[t.got.length];
+        if (next && t.fuel >= next.at) {
+          t.got.push(t.leg[1] * 3 >= t.leg[0] * 2 ? 3 : (t.leg[1] * 3 >= t.leg[0] ? 2 : 1));
+          t.leg = [0, 0]; reached.push(t.got.length - 1);
+        }
+      }
+      if (mask) t.days[keys[k]] = mask;
+    }
+    for (var d in t.days) if (!store.days[d]) delete t.days[d];
+    return reached;
+  }
+  // Badges earned on one day.
+  function badgesOf(rec) { var n = 0, u = (rec && rec.used) || []; for (var i = 0; i < u.length; i++) if (u[i] >= 1 && u[i] <= 3) n++; return n; }
+  // Where the trip stands: the next place, how much fuel the leg needs and how much of it is there.
+  function tripNow() {
+    var t = store.trip, n = t.got.length, next = PLACES[n], from = n ? PLACES[n - 1].at : 0;
+    return { n: n, next: next, have: next ? t.fuel - from : 0, need: next ? next.at - from : 0, left: next ? next.at - t.fuel : 0 };
+  }
+  function tripLine() {
+    var w = tripNow();
+    return w.next ? 'Next stop: ' + w.next.name + '. ' + (w.left === 1 ? '1 more badge.' : w.left + ' more badges.') : 'You have reached all 12 places.';
+  }
+  // A place's tin badge as a picture: one cell of art/places.webp, with the rim tinted.
+  function placeBadge(i, metal) {
+    return '<span class="pb' + (metal ? ' ' + METAL[metal] : '') + '" style="background-position:' + (i % 4) * 33.3333 + '% ' + Math.floor(i / 4) * 50 + '%"><i></i></span>';
+  }
+  tripCount();       // players from before the trip get the badges of their saved days
+
   // ---------- Game state ----------
 
   var game = {
@@ -2068,6 +2126,11 @@
       rec.used.push(rec.shots.length);
       var found = firstFact();
       if (found >= 0) setTimeout(function () { toast(factLine(found), 4600); }, 1100);
+      var hops = tripCount();
+      if (hops.length) {
+        rec.hops = (rec.hops || []).concat(hops);
+        setTimeout(function () { toast('You reached ' + PLACES[hops[hops.length - 1]].to + '!', 4200); }, found >= 0 ? 6000 : 1500);
+      }
       if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); }
       else {
         rec.stage = game.stage; rec.shots = [];
@@ -2388,9 +2451,13 @@
     $('result-tour').innerHTML = patchSet(STAGES, tally, won);
     $('result-tour').setAttribute('role', 'img');
     $('result-tour').setAttribute('aria-label', 'Badges. Tries used at each level: ' + tally.join(', ') + '.');
-    $('tour-note').textContent = won
-      ? 'You get a badge for every level you finish in 3 tries or fewer. Gold means first try.'
-      : 'You get a badge for every level you finish in 3 tries or fewer. You ran out of tries at level ' + tally.length + '.';
+    $('tour-note').textContent = 'A level in 3 tries or fewer gives a badge. Gold means first try.';
+    // What today's badges did: fuel for the trip, and a place if one was reached.
+    var hops = rec.hops || [], nb = badgesOf(rec), last = hops.length ? hops[hops.length - 1] : -1;
+    $('result-trip-pic').innerHTML = last >= 0 ? placeBadge(last, store.trip.got[last]) : '';
+    $('result-trip').classList.toggle('hop', last >= 0);
+    $('result-trip-t').textContent = last >= 0 ? 'You reached ' + PLACES[last].to + '!' : (nb === 1 ? '1 badge today.' : nb + ' badges today.');
+    $('result-trip-s').textContent = (last >= 0 ? (nb === 1 ? '1 badge today. ' : nb + ' badges today. ') : '') + tripLine();
     $('result-stamp').innerHTML = '<svg viewBox="0 0 112 60" aria-hidden="true"><g filter="url(#inkstamp)" opacity=".86"><rect x="2" y="2" width="108" height="56" rx="4" fill="none" stroke-width="3"/>' +
       '<text class="pt" x="56" y="25" text-anchor="middle" font-size="13" letter-spacing="2">' + (won ? 'MISSION' : 'OUT OF') + '</text><text class="pt" x="56" y="45" text-anchor="middle" font-size="15.5" letter-spacing="1.6">' + (won ? 'COMPLETE' : 'PROBES') + '</text></g></svg>';
     $('result-stamp').className = 'stamp' + (won ? '' : ' lost');
@@ -2641,6 +2708,43 @@
       : (week ? 'Each day you finish gives you ' + (PROBES + 1) + ' points, minus the tries you used. The week runs Monday to Sunday.'
         : 'Fewest tries first. Players who ran out of tries come after.');
   }
+  // The album: one page with twelve hollows. A place you have reached has its tin badge in its hollow.
+  var ALBUM_X = [28.07, 53.86, 80.4], ALBUM_Y = [22.14, 42.98, 63.81, 84.65], albumPick = -1;
+  function paintAlbum() {
+    var t = store.trip, w = tripNow(), page = $('album-page'), i;
+    $('album-next').textContent = tripLine();
+    $('album-bar').style.width = (w.next ? Math.round(w.have / w.need * 100) : 100) + '%';
+    page.textContent = '';
+    for (i = 0; i < PLACES.length; i++) {
+      var b = document.createElement('button'), got = i < t.got.length, next = i === t.got.length;
+      b.type = 'button'; b.className = 'slot' + (got ? ' got' : '') + (next ? ' next' : '') + (i === albumPick ? ' on' : '');
+      b.style.left = ALBUM_X[i % 3] + '%'; b.style.top = ALBUM_Y[Math.floor(i / 3)] + '%';
+      b.setAttribute('data-place', i);
+      b.setAttribute('aria-pressed', i === albumPick ? 'true' : 'false');
+      b.innerHTML = (got ? placeBadge(i, t.got[i]) : '<span class="pb none"></span>') + '<strong></strong><small></small>';
+      b.querySelector('strong').textContent = PLACES[i].name;
+      b.querySelector('small').textContent = got ? METAL_WORD[t.got[i]] : (next ? w.left + ' more' : '');
+      page.appendChild(b);
+    }
+    var say = $('album-fact'), k = albumPick;
+    if (k < 0) { say.textContent = t.got.length ? 'Tap a badge to read about the place.' : 'Your first stop is the Moon. It takes 4 badges.'; return; }
+    say.textContent = '';
+    var st = document.createElement('strong'); st.textContent = PLACES[k].name; say.appendChild(st);
+    // each part is its own piece of text, so the German file can swap it whole
+    (k < t.got.length ? [PLACES[k].fact, RIM_LINE[t.got[k]]] : ['It takes ' + PLACES[k].at + ' badges in all. You have ' + t.fuel + '.']).forEach(function (x) {
+      var sp = document.createElement('span'); sp.textContent = x; say.appendChild(document.createTextNode(' ')); say.appendChild(sp);
+    });
+  }
+  var METAL_WORD = ['', 'Bronze', 'Silver', 'Gold'];
+  var RIM_LINE = ['', 'You got there with a bronze rim.', 'You got there with a silver rim.', 'You got there with a gold rim.'];
+  function showAlbum() { albumPick = store.trip.got.length ? store.trip.got.length - 1 : -1; paintAlbum(); showSheet('sheet-album'); }
+  $('album-page').addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.slot'); if (!b) return;
+    albumPick = +b.getAttribute('data-place'); paintAlbum(); buzz(8);
+  });
+  $('home-trip').addEventListener('click', showAlbum);
+  $('result-trip').addEventListener('click', showAlbum);
+
   function showBoard() {
     showSheet('sheet-board');
     paintBoard();
@@ -3005,6 +3109,12 @@
     $('home-big').textContent = big; $('home-dim').textContent = dim; $('home-play').textContent = key;
     var list = $('home-got'); list.textContent = ''; list.hidden = !got.length;
     got.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; list.appendChild(li); });
+    var w = tripNow(), shown = w.next ? w.n : PLACES.length - 1;
+    $('home-trip-pic').innerHTML = placeBadge(shown, w.next ? 0 : store.trip.got[shown]);
+    $('home-trip').classList.toggle('all', !w.next);
+    $('home-trip-t').textContent = w.next ? 'Next stop: ' + w.next.name : 'All 12 places reached';
+    $('home-trip-s').textContent = w.next ? w.have + ' of ' + w.need + ' badges' : 'Open your album';
+    $('home-trip-bar').style.width = (w.next ? Math.round(w.have / w.need * 100) : 100) + '%';
     var nf = freshLooks().length;
     $('home-hangar').classList.toggle('fresh', nf > 0);
     $('home-hangar-n').textContent = nf ? nf + ' new' : '';
