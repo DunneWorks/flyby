@@ -101,6 +101,7 @@
     'Today I work in the dental industry, which is far from space. But one night it dawned on me how little we still know about our own body, our brain and even our seas. So I let an AI come up with an app I might like, and then I started to poke at it, and it became this game.': 'Heute arbeite ich in der Dentalbranche, und die ist weit weg vom Weltraum. Aber eines Abends wurde mir klar, wie wenig wir noch über unseren eigenen Körper, unser Gehirn und sogar unsere Meere wissen. Also liess ich eine KI eine App vorschlagen, die mir gefallen könnte, und dann fing ich an, daran herumzuprobieren, und daraus wurde dieses Spiel.',
     'I think it can make people curious about space, and that is why it exists.': 'Ich glaube, es kann Menschen neugierig auf den Weltraum machen, und darum gibt es dieses Spiel.',
     'Sean': 'Sean',
+    'Photos in Space facts: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.': 'Fotos in den Weltraum-Fakten: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech und EHT Collaboration (CC BY 4.0). Dass sie hier gezeigt werden, heisst nicht, dass die NASA oder sonst jemand von ihnen hinter diesem Spiel steht.',
     'Go deeper': 'Weiterlesen', 'Finishing this chapter opens these free lessons from NASA and ESA. The NASA pages are in English.': 'Mit diesem Kapitel hast du diese kostenlosen Lektionen von NASA und ESA freigeschaltet. Die Seiten der NASA sind auf Englisch.',
     'Voyager, the mission (NASA)': 'Voyager, die Mission (NASA)', 'Apollo 13 (NASA)': 'Apollo 13 (NASA)', 'A gravity assist primer (NASA)': 'Einführung ins Swing-by (NASA)',
     'Basics of space flight: trajectories (NASA)': 'Grundlagen der Raumfahrt: Flugbahnen (NASA)', 'Cassini, the mission (NASA)': 'Cassini, die Mission (NASA)',
@@ -233,6 +234,7 @@
 
   // ---------- Sentences with a number or a name in them ----------
   var RULES = [
+    [/^Photo: (.+)$/, function (x) { return 'Foto: ' + x[1]; }],
     [/^(\d+) of (\d+) found\. Finish the chapter for the (.+) paint\.$/, function (x) { return x[1] + ' von ' + x[2] + ' gefunden. Für das fertige Kapitel gibt es den Lack «' + name(x[3]) + '».'; }],
     [/^All (\d+) found\. You got the (.+) paint, a card to keep and lessons to go deeper\.$/, function (x) { return 'Alle ' + x[1] + ' gefunden. Du hast den Lack «' + name(x[2]) + '», eine Karte zum Behalten und Lektionen zum Weiterlesen.'; }],
     [/^Chapter finished: (.+)$/, function (x) { return 'Kapitel geschafft: ' + name(x[1]); }],

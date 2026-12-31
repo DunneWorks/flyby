@@ -341,3 +341,8 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .deeper { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
 .deeper a { display: inline-block; padding: 4px 0; }
 .why-by { font-weight: 600; }
+/* The chapter's real photograph, round, and its credit. */
+.trip.paper.fact.chap .trip-pic { display: block; width: 56px; height: 56px; border-radius: 50%; overflow: visible; }
+.chp { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: url(art/chapters.webp) 0 0 / 600% 100% no-repeat; box-shadow: 0 0 0 2px var(--fg), 0 0 0 3px color-mix(in srgb, var(--ink) 35%, transparent); }
+.trip.chap.still .chp { filter: grayscale(1) brightness(0.92); opacity: 0.6; }
+.credit { margin: 6px 2px 0; font: 500 12px/1.3 var(--text); color: color-mix(in srgb, var(--ink) 70%, var(--fg)); }
