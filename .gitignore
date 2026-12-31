@@ -1,3 +1,4 @@
 tools/*.svg
 .DS_Store
 .impeccable/
+supabase/.temp/

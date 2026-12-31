@@ -29,7 +29,7 @@
   var STORE_KEY = 'flyby.v3';
   var STORIES = window.FlybyStories || [];
   // Where the shared board lives. Empty: the game keeps scores on the phone only.
-  var BOARD_URL = '';
+  var BOARD_URL = 'https://zhpeukepiusngurqkmpv.supabase.co/functions/v1/board';
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -1095,9 +1095,25 @@
   }
   var PLATES = ('probe route route moon hole hole star star star probe probe ringed comet giant moon probe star galaxy moon star star ringed ' +
     'star star probe hole hole star comet comet route galaxy giant route star comet').split(' ');
+  // One plain line that ties a story to what the player has just done.
+  var WHY = {
+    A: 'You did this eight times today: fly close past a world and let its pull bend your path. Real spacecraft travel the same way.',
+    B: 'The black holes on your chart pull far harder than they look. So do the real ones.',
+    C: 'The pulsars that pushed your probe around are based on real stars.',
+    D: 'Your probe is chasing Voyager 1 into very empty space. This gives a sense of the distances.',
+    E: 'The solar wind and dust that knocked your probe about are real.',
+    F: 'Everything on your chart moved because of gravity. This is the same pull, closer to home.'
+  };
+  var WHY_OF = 'DAAABBCCEDDAAAAFDDFFFFFFFBBCEEADAAFF';
   function storyPlate(kind) {
     var open = '<svg viewBox="0 0 320 150" aria-hidden="true">', s = '', i;
-    if (kind === 'route') return routeChart(4, null, true, '').replace(' role="img" aria-label=""', ' aria-hidden="true"').replace('viewBox="0 0 320 150"', 'viewBox="0 20 320 150"');
+    if (kind === 'route') {
+      s = '<circle class="ring" cx="176" cy="78" r="42"/><circle class="ring" cx="176" cy="78" r="62"/><path class="slow" d="M14 136C110 134 188 128 214 92"/>' +
+        '<path class="done" pathLength="1" d="M214 92C240 56 262 34 300 19"/><path class="tip won" d="M306 16.6L296.7 25.2L293.3 16.8z"/>' +
+        '<circle class="pg" cx="176" cy="78" r="24"/><path class="ps" style="stroke-width:5" d="M159 72h34M161 85h30"/><circle class="pf" cx="214" cy="92" r="4.5"/>' +
+        '<text class="far" x="16" y="122">In, slower</text><text class="far" x="306" y="78" text-anchor="end">Out, faster</text>';
+      return open + s + '</svg>';
+    }
     if (kind === 'ringed') {
       s = '<g transform="rotate(-22 160 75)"><path class="rb" d="M86 75A74 17 0 0 1 234 75"/><circle class="pg" cx="160" cy="75" r="36"/>' +
         '<path class="ps" d="M127 62h66M125 76h70M130 90h60"/><path class="rb" d="M86 75A74 17 0 0 0 234 75"/></g>' +
@@ -1648,6 +1664,9 @@
       bars.appendChild(b);
     }
     $('result-tour').innerHTML = routeChart(STAGES, tally, won, 'Tour chart. Probes spent at each system: ' + tally.join(', ') + '.');
+    $('tour-note').textContent = won
+      ? 'You started at home in the middle and worked outward. Each stop is a system, and the number is the probes it took. Voyager 1 is still ahead, so there is a new tour tomorrow.'
+      : 'You started at home in the middle and reached system ' + tally.length + '. The number at each stop is the probes it took, and the dashed line is what was left. A new tour starts at midnight.';
     var st = store.stats;
     figures($('result-figures'), [['Streak', st.streak], ['Best streak', st.best], ['Fewest probes', st.bestRun || '\u2013']]);
     var story = STORIES.length ? STORIES[storyIndex()] : null;
@@ -1660,6 +1679,8 @@
     var plate = $('story-plate');
     plate.hidden = !(story && won);
     plate.innerHTML = plate.hidden ? '' : storyPlate(PLATES[storyIndex() % PLATES.length]);
+    $('story-why').hidden = plate.hidden;
+    $('story-why').textContent = plate.hidden ? '' : WHY[WHY_OF.charAt(storyIndex() % WHY_OF.length)];
     var more = $('story-more');
     more.hidden = !(story && won && story.u);
     if (!more.hidden) more.href = story.u;
@@ -1764,8 +1785,10 @@
     return n + (t > 10 && t < 14 ? 'th' : (u === 1 ? 'st' : (u === 2 ? 'nd' : (u === 3 ? 'rd' : 'th'))));
   }
 
-  function sendRun() {
+  // A send that fails for any reason but a refusal is tried twice more before the player is told.
+  function sendRun(tries) {
     var rec = game.rec, key = game.key;
+    tries = typeof tries === 'number' ? tries : 0;
     if (boardBusy || !canSend(rec) || !store.name || rec.sent === 'refused') return;
     if (!store.id) { store.id = newId(); saveStore(); }
     boardBusy = true; boardErr = '';
@@ -1776,6 +1799,10 @@
       if (key === game.key) { board = b; if (b.day.you) store.name = b.day.you.name; }
       paintJoin(); paintBoard();
     }, function (e) {
+      if (!e.refused && tries < 2) {
+        setTimeout(function () { boardBusy = false; if (key === game.key) sendRun(tries + 1); }, 900);
+        return;
+      }
       boardBusy = false;
       if (e.refused) { rec.sent = 'refused'; saveStore(); }
       boardErr = e.refused ? 'The board did not accept this run.' : 'The board can\u2019t be reached right now.';

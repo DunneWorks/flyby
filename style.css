@@ -813,6 +813,10 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 
 .plate { margin: 18px 0 6px; }
 .plate[hidden], .bars[hidden] { display: none; }
+.plate .slow { fill: none; stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0.1 6; }
+.note.cap { margin-top: 10px; font-size: 14px; }
+.note.why { margin-top: 8px; font-weight: 600; color: var(--ink); }
+.note.why[hidden] { display: none; }
 .plate svg { display: block; width: 100%; height: auto; border-radius: 14px; background: var(--bg); }
 .plate .ring { fill: none; stroke: color-mix(in srgb, var(--fg) 24%, var(--bg)); stroke-width: 1.2; }
 .plate .done { fill: none; stroke: var(--b); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: plate-draw 1200ms var(--ease) both; }
