@@ -95,6 +95,19 @@
     // space facts
     'All space facts': 'Alle Fakten', 'More on Wikipedia': 'Mehr auf Wikipedia (englisch)',
     'Every space fact you find gives your rocket a new part.': 'Jeder gefundene Fakt gibt deiner Rakete ein neues Teil.',
+    'Every space fact gives your rocket a new part. Finish a chapter of six and you get a paint, a card to keep and free lessons from NASA to go deeper.': 'Jeder Fakt gibt deiner Rakete ein neues Teil. Sechs Fakten sind ein Kapitel. Für jedes fertige Kapitel bekommst du einen Lack, eine Karte zum Behalten und kostenlose Lektionen der NASA zum Weiterlesen.',
+    'Go deeper': 'Weiterlesen', 'Finishing this chapter opens these free lessons from NASA and ESA. The NASA pages are in English.': 'Mit diesem Kapitel hast du diese kostenlosen Lektionen von NASA und ESA freigeschaltet. Die Seiten der NASA sind auf Englisch.',
+    'Voyager, the mission (NASA)': 'Voyager, die Mission (NASA)', 'Apollo 13 (NASA)': 'Apollo 13 (NASA)', 'A gravity assist primer (NASA)': 'Einführung ins Swing-by (NASA)',
+    'Basics of space flight: trajectories (NASA)': 'Grundlagen der Raumfahrt: Flugbahnen (NASA)', 'Cassini, the mission (NASA)': 'Cassini, die Mission (NASA)',
+    'The planets (NASA)': 'Die Planeten (NASA)', 'The Moon (NASA)': 'Der Mond (NASA)', 'The solar system for children (NASA Space Place)': 'Das Sonnensystem für Kinder (NASA Space Place)',
+    'The Sun (NASA)': 'Die Sonne (NASA)', 'Comets (NASA)': 'Kometen (NASA)', 'Comets for children (NASA Space Place)': 'Kometen für Kinder (NASA Space Place)',
+    'Black holes (NASA)': 'Schwarze Löcher (NASA)', 'Black holes for children (NASA Space Place)': 'Schwarze Löcher für Kinder (NASA Space Place)', 'Neutron stars and pulsars (NASA)': 'Neutronensterne und Pulsare (NASA)',
+    'What is gravity? (NASA Space Place)': 'Was ist Schwerkraft? (NASA Space Place)', 'What is a light-year? (NASA Space Place)': 'Was ist ein Lichtjahr? (NASA Space Place)', 'Galaxies (NASA)': 'Galaxien (NASA)',
+    'ESA Kids': 'ESA Kids', 'ESA Kids (Deutsch)': 'ESA Kids (Deutsch)',
+    'Ships and probes': 'Schiffe und Sonden', 'Flybys': 'Vorbeiflüge', 'Planets and moons': 'Planeten und Monde', 'Around the Sun': 'Rund um die Sonne',
+    'Strange things': 'Seltsame Dinge', 'Gravity and distance': 'Schwerkraft und Entfernung', 'Chapter complete': 'Kapitel geschafft',
+    'Your card for finishing this chapter. Save it, share it or print it.': 'Deine Karte für dieses Kapitel. Du kannst sie speichern, teilen oder drucken.',
+    'Save the card': 'Karte speichern',
     'Your flying so far': 'Deine Flüge bisher', 'Install the app': 'App installieren',
     '✓ On your rocket': '✓ An deiner Rakete', 'Put it on my rocket': 'An meine Rakete',
     'You have them all.': 'Du hast alle.', 'Tap a fact you’ve found to read it.': 'Gefundene Fakten: antippen und lesen.',
@@ -184,6 +197,7 @@
     'Pale blue': 'Blassblau', 'Little green': 'Kleines Grün', 'Venus': 'Venus', 'Pioneer': 'Pioneer', 'Shadow': 'Schatten', 'Heat shield': 'Hitzeschild', 'Solar wind': 'Sonnenwind',
     'Far side': 'Rückseite', 'Gold mirror': 'Goldspiegel', 'Moon dust': 'Mondstaub', 'Neptune': 'Neptun', 'Jupiter': 'Jupiter', 'Eclipse': 'Finsternis', 'Comet tail': 'Kometenschweif',
     'Mercury': 'Merkur', 'Deep space': 'Tiefes All', 'Polar': 'Polar', 'Halley': 'Halley', 'Brass band': 'Blaskapelle', 'Hot rod': 'Hot Rod',
+    'Apollo': 'Apollo', 'Mariner': 'Mariner', 'Saturn': 'Saturn', 'Corona': 'Korona', 'Wormhole': 'Wurmloch', 'Andromeda': 'Andromeda',
     'Golden record': 'Goldene Platte', 'Pennant': 'Wimpel', 'Ice comet': 'Eiskomet', 'Ember': 'Glut', 'Orchid': 'Orchidee', 'Lime racer': 'Limetten-Flitzer', 'Royal': 'Royal',
     'Twin': 'Zwilling', 'Darts': 'Pfeile', 'Heavy lifters': 'Schwerlaster', 'Gold tanks': 'Goldtanks', 'Whitewalls': 'Weisswand',
     'Line': 'Linie', 'Breadcrumbs': 'Brotkrumen', 'Comet': 'Komet', 'Morse': 'Morse', 'Beads': 'Perlen', 'Ribbon': 'Band',
@@ -214,6 +228,14 @@
 
   // ---------- Sentences with a number or a name in them ----------
   var RULES = [
+    [/^(\d+) of (\d+) found\. Finish the chapter for the (.+) paint\.$/, function (x) { return x[1] + ' von ' + x[2] + ' gefunden. Für das fertige Kapitel gibt es den Lack «' + name(x[3]) + '».'; }],
+    [/^All (\d+) found\. You got the (.+) paint, a card to keep and lessons to go deeper\.$/, function (x) { return 'Alle ' + x[1] + ' gefunden. Du hast den Lack «' + name(x[2]) + '», eine Karte zum Behalten und Lektionen zum Weiterlesen.'; }],
+    [/^Chapter finished: (.+)$/, function (x) { return 'Kapitel geschafft: ' + name(x[1]); }],
+    [/^Your rocket got the (.+) paint\. Tap for your card\.$/, function (x) { return 'Deine Rakete hat den Lack «' + name(x[1]) + '» bekommen. Antippen für deine Karte.'; }],
+    [/^Finish the chapter “(.+)” in Space facts\.$/, function (x) { return 'Schaffe bei den Weltraum-Fakten das Kapitel «' + name(x[1]) + '».'; }],
+    [/^: for finishing the chapter “(.+)”\.$/, function (x) { return ': für das Kapitel «' + name(x[1]) + '».'; }],
+    [/^Chapter (\d+) of (\d+)$/, function (x) { return 'Kapitel ' + x[1] + ' von ' + x[2]; }],
+    [/^Card: chapter complete, (.+)$/, function (x) { return 'Karte: Kapitel geschafft, ' + name(x[1]); }],
     [/^Level (\d+) of (\d+)$/, function (x) { return 'Level ' + x[1] + ' von ' + x[2]; }],
     [/^LEVEL (\d+)$/, function (x) { return 'LEVEL ' + x[1]; }],
     [/^(\d+) of (\d+)$/, function (x) { return x[1] + ' von ' + x[2]; }],
@@ -398,4 +420,6 @@
   // The game calls this before it measures anything it has just written. Without it the measuring happens while the
   // words are still English, and the German words that follow are wider or take one more line.
   root.FlybyLang.flush = function () { onChange(watch.takeRecords()); };
+  // for text that is drawn on a canvas, where the page watcher never sees it
+  root.FlybyLang.t = tr;
 })(window);

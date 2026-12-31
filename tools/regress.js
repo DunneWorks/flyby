@@ -203,6 +203,30 @@
     await shut();
     return await finish(rep);
   }
+  // Space facts: every chapter in view once, a fact opened, and the card of a finished chapter if there is one.
+  async function walkFacts() {
+    var rep = {}, secs, i;
+    $('home-log').click(); await sleep(2400);
+    note(rep, 'facts top');
+    secs = document.querySelectorAll('#log-cards .chapter');
+    if (secs.length !== 6) rep.chapters = ['expected 6 chapters, found ' + secs.length];
+    if (document.querySelectorAll('#log-cards .tile').length !== 36) rep.tiles = ['expected 36 facts, found ' + document.querySelectorAll('#log-cards .tile').length];
+    for (i = 0; i < secs.length; i++) { secs[i].scrollIntoView({ block: 'start' }); await sleep(160); note(rep, 'chapter ' + (i + 1)); }
+    var open = document.querySelector('#log-cards .tile:not(.locked)');
+    if (open) { open.click(); await sleep(500); note(rep, 'one fact'); $('fact-back').click(); await sleep(300); }
+    var done = document.querySelector('#log-cards .chapter.done .chap');
+    if (done) {
+      done.click(); await sleep(900);
+      if ($('card-view').hidden) rep.card = ['the card did not open'];
+      note(rep, 'card');
+      if (document.querySelectorAll('#card-links a').length < 3) rep.links = ['the lessons of the chapter are missing'];
+      $('card-links').scrollIntoView({ block: 'end' }); await sleep(200); note(rep, 'lessons');
+      $('card-back').click(); await sleep(300);
+      if (!$('card-view').hidden || $('stats-list').hidden) rep.cardBack = ['the card did not close'];
+    }
+    await shut();
+    return await finish(rep);
+  }
   // Every walk ends by looking once more at the screen it came back to. A page that closes fills the home screen again,
   // and that is where the German words once came in after the measuring, leaving a label on the headline.
   async function finish(rep) {
@@ -213,5 +237,5 @@
     if (miss.length) rep['left in English'] = miss;
     return rep;
   }
-  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, playDay: playDay, played: '' };
+  window.__regress = { audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
 })();

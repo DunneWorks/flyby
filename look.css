@@ -328,3 +328,15 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .trip.far.locked::after { content: none; }
 .trip.far.locked canvas { opacity: 0.55; }
 
+/* Space facts in chapters: a row for the chapter and its reward, then its six facts. */
+.chapters { display: grid; gap: 26px; margin-top: 6px; }
+.chapter .tiles { margin-top: 12px; }
+.trip.chap { margin-top: 0; }
+.trip.chap.still { cursor: default; }
+.trip.chap.still::after { content: none; }
+.trip.chap.still:active { transform: none; }
+.trip.chap.still .trip-pic canvas { opacity: 0.45; }
+.chapter.done .trip.chap { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 55%, transparent); }
+.card-pic { display: block; width: 100%; max-width: 420px; height: auto; margin: 12px auto 0; border-radius: 14px; box-shadow: 0 8px 22px rgba(8, 10, 30, 0.22); }
+.deeper { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
+.deeper a { display: inline-block; padding: 4px 0; }

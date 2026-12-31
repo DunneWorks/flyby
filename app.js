@@ -81,6 +81,8 @@
     // newer parts of the save: a missing or damaged one is replaced, so the game always opens
     if (!s.special || typeof s.special !== 'object' || Array.isArray(s.special)) s.special = {};
     if (s.trip && (typeof s.trip !== 'object' || Array.isArray(s.trip))) delete s.trip;
+    if (s.chapters && (typeof s.chapters !== 'object' || Array.isArray(s.chapters))) delete s.chapters;
+    if (s.stories && (typeof s.stories !== 'object' || Array.isArray(s.stories))) delete s.stories;
     return s;
   }
   function saveStore() {
@@ -868,25 +870,67 @@
     }
   }
 
-  // A warp gate: a turning dashed ring, and an arrow for the way it throws.
+  // A warp gate: a dark hole in the sky with a swirl turning in it, and chevrons leaving it the way it throws.
+  // It must not pass for a ring to fly through, so it is the only thing in a level that is dark inside.
   function drawGate(g, q, e, now, spin, k) {
-    var R = C.GATE_R;
+    var R = C.GATE_R, t = now ? now * 0.001 : 0, i, arm;
+    var hole = g.createRadialGradient(q.x, q.y, 1, q.x, q.y, R + 3);
+    hole.addColorStop(0, 'rgba(6, 8, 20, 0.94)'); hole.addColorStop(0.72, 'rgba(6, 8, 20, 0.74)'); hole.addColorStop(1, 'rgba(6, 8, 20, 0)');
+    g.fillStyle = hole; g.beginPath(); g.arc(q.x, q.y, R + 3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = rgba(e.fg, 0.9); g.lineWidth = 1.5 * k;
+    for (arm = 0; arm < 3; arm++) {
+      g.beginPath();
+      for (i = 0; i <= 12; i++) {
+        var f = i / 12, an = arm * Math.PI * 2 / 3 + f * 3.1 * spin + t * 1.5 * spin, rr = 1.6 + f * (R - 3.2);
+        if (i) g.lineTo(q.x + Math.cos(an) * rr, q.y + Math.sin(an) * rr); else g.moveTo(q.x + Math.cos(an) * rr, q.y + Math.sin(an) * rr);
+      }
+      g.stroke();
+    }
     g.strokeStyle = e.fg; g.lineWidth = 2.3 * k;
-    g.setLineDash([4.2, 3.2]);
-    g.lineDashOffset = now ? now * 0.012 * spin : 0;
     g.beginPath(); g.arc(q.x, q.y, R, 0, Math.PI * 2); g.stroke();
+    // the way out: three chevrons, moving away from the gate
+    for (i = 0; i < 3; i++) {
+      var ph = now ? (t * 0.8 + i / 3) % 1 : i / 3, d = R + 6 + ph * 17, al = now ? Math.sin(ph * Math.PI) : 0.85 - i * 0.2;
+      var cx = q.x + q.nx * d, cy = q.y + q.ny * d;
+      g.strokeStyle = rgba(e.fg, al); g.lineWidth = 2.2 * k;
+      g.beginPath();
+      g.moveTo(cx - q.nx * 4 - q.ny * 4.6, cy - q.ny * 4 + q.nx * 4.6); g.lineTo(cx, cy); g.lineTo(cx - q.nx * 4 + q.ny * 4.6, cy - q.ny * 4 - q.nx * 4.6);
+      g.stroke();
+    }
+  }
+  // The two gates are one pair: a faint dotted line joins them.
+  function drawGateLink(g, a, b, e, k) {
+    var dx = b.x - a.x, dy = b.y - a.y, m = Math.sqrt(dx * dx + dy * dy) || 1, R = C.GATE_R + 5;
+    g.strokeStyle = rgba(e.fg, 0.45); g.lineWidth = 1.6 * k; g.setLineDash([1, 6]);
+    g.beginPath(); g.moveTo(a.x + dx / m * R, a.y + dy / m * R); g.lineTo(b.x - dx / m * R, b.y - dy / m * R); g.stroke();
     g.setLineDash([]);
-    g.lineDashOffset = 0;
-    var tx = q.x + q.nx * (R + 13), ty = q.y + q.ny * (R + 13);
-    g.lineWidth = 2.3 * k;
-    g.beginPath(); g.moveTo(q.x + q.nx * 3, q.y + q.ny * 3); g.lineTo(tx - q.nx * 5, ty - q.ny * 5); g.stroke();
-    g.fillStyle = e.fg;
-    g.beginPath();
-    g.moveTo(tx, ty);
-    g.lineTo(tx - q.nx * 8 - q.ny * 5, ty - q.ny * 8 + q.nx * 5);
-    g.lineTo(tx - q.nx * 8 + q.ny * 5, ty - q.ny * 8 - q.nx * 5);
-    g.closePath(); g.fill();
-    g.beginPath(); g.arc(q.x, q.y, 2.4, 0, Math.PI * 2); g.fill();
+  }
+  // Before the first try at a level with gates, a small light shows what they do: it flies into one gate
+  // and comes out of the other, the way that gate's chevrons point. Then the same the other way round.
+  var GATE_DEMO = 3600;
+  function drawGateDemo(g, gates, e, now, k) {
+    var run = Math.floor(now / GATE_DEMO), p = (now % GATE_DEMO) / GATE_DEMO, a = gates[run % 2], b = gates[1 - run % 2];
+    var sx = a.x - a.nx * 62, sy = a.y - a.ny * 62, ex = b.x + b.nx * 70, ey = b.y + b.ny * 70, fade = Math.min(1, p * 8, (1 - p) * 8);
+    // the route, so a single look explains it: in here, out there
+    g.strokeStyle = rgba(e.b, 0.85 * fade); g.lineWidth = 2.3 * k; g.setLineDash([4, 5]);
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(a.x - a.nx * (C.GATE_R + 2), a.y - a.ny * (C.GATE_R + 2));
+    g.moveTo(b.x + b.nx * (C.GATE_R + 2), b.y + b.ny * (C.GATE_R + 2)); g.lineTo(ex, ey); g.stroke();
+    g.setLineDash([]);
+    var x, y, on = true;
+    if (p < 0.42) { var u = p / 0.42; x = sx + (a.x - sx) * u; y = sy + (a.y - sy) * u; }
+    else if (p < 0.5) on = false;
+    else { var v = Math.min(1, (p - 0.5) / 0.42); x = b.x + (ex - b.x) * v; y = b.y + (ey - b.y) * v; }
+    // both gates flash at the jump
+    if (p > 0.4 && p < 0.62) {
+      var fl = (p - 0.4) / 0.22;
+      g.strokeStyle = rgba(e.b, (1 - fl) * 0.9); g.lineWidth = 2.4 * k;
+      g.beginPath(); g.arc(a.x, a.y, C.GATE_R + 2 + fl * 9, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(b.x, b.y, C.GATE_R + 2 + fl * 9, 0, Math.PI * 2); g.stroke();
+    }
+    if (on) {
+      g.fillStyle = rgba(e.b, 0.4 * fade); g.beginPath(); g.arc(x, y, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = rgba('#FFF6D8', fade); g.beginPath(); g.arc(x, y, 4.4, 0, Math.PI * 2); g.fill();
+    }
   }
 
   // The moving parts, in world coordinates. Shared by the screen and the poster.
@@ -942,8 +986,10 @@
     }
 
     if (level.gates) {
+      drawGateLink(g, level.gates[0], level.gates[1], e, k);
       drawGate(g, level.gates[0], e, now, 1, k);
       drawGate(g, level.gates[1], e, now, -1, k);
+      if (now && opts.aim && !game.shots.length && !game.solved) drawGateDemo(g, level.gates, e, now, k);
     }
 
     // Which beacons are lit right now.
@@ -1304,6 +1350,13 @@
     { id: 'polar', name: 'Polar', hull: '#FFFFFF', nose: '#2B8FD6', fin: '#D8412C', win: 'ink', stripes: '#2B8FD6' },
     { id: 'halley', name: 'Halley', hull: '#F5F0E1', nose: '#6B3FA0', fin: '#6B3FA0', win: 'ink', stripes: '#F2A900' },
     { id: 'record', name: 'Golden record', end: true, hull: '#E3B341', nose: '#1C2230', fin: '#F5F0E1', win: 'ink', stripes: '#9A6B14', how: 'Find Voyager 1.', ok: function () { return !!(store.trip && store.trip.end); } },
+    // One paint for each chapter of Space facts, given when all six of its facts are found.
+    { id: 'ch-ships', name: 'Apollo', ch: 'ships', hull: '#F4F1EA', nose: '#1C2230', fin: '#1C2230', win: 'ink', checks: '#1C2230', how: 'Finish the chapter \u201CShips and probes\u201D in Space facts.', ok: function () { return chapterDone('ships'); } },
+    { id: 'ch-flybys', name: 'Mariner', ch: 'flybys', hull: '#DDE3EA', nose: '#2D4A8A', fin: '#2D4A8A', win: 'ink', stripes: '#E2572B', how: 'Finish the chapter \u201CFlybys\u201D in Space facts.', ok: function () { return chapterDone('flybys'); } },
+    { id: 'ch-planets', name: 'Saturn', ch: 'planets', hull: '#E9D6A6', nose: '#B8742A', fin: '#8A5A2B', win: 'ink', stripes: '#B8742A', how: 'Finish the chapter \u201CPlanets and moons\u201D in Space facts.', ok: function () { return chapterDone('planets'); } },
+    { id: 'ch-sun', name: 'Corona', ch: 'sun', hull: '#FFB23E', nose: '#FFF3C4', fin: '#E2572B', win: 'ink', stripes: '#FFF3C4', how: 'Finish the chapter \u201CAround the Sun\u201D in Space facts.', ok: function () { return chapterDone('sun'); } },
+    { id: 'ch-strange', name: 'Wormhole', ch: 'strange', hull: '#2A1E4F', nose: '#7DE3E1', fin: '#7DE3E1', win: 'b', edge: '#7DE3E1', stripes: '#C77DFF', how: 'Finish the chapter \u201CStrange things\u201D in Space facts.', ok: function () { return chapterDone('strange'); } },
+    { id: 'ch-far', name: 'Andromeda', ch: 'far', hull: '#5B3FA8', nose: '#F4B6D8', fin: '#F4B6D8', win: 'ink', stripes: '#CFE3FF', how: 'Finish the chapter \u201CGravity and distance\u201D in Space facts.', ok: function () { return chapterDone('far'); } },
     { id: 'brass', name: 'Brass band', pack: true, hull: 'b', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
     { id: 'hotrod', name: 'Hot rod', pack: true, hull: 'a', nose: 'ink', fin: 'ink', win: 'ink', checks: 'fg', how: 'Supporter set', ok: backer }
   ];
@@ -1415,6 +1468,31 @@
     darts: 2, heavy: 13, tanks: 11, crumbs: 28, comet: 12, morse: 7, beads: 10, burst: 17, confetti: 26, stardust: 16, hoops: 21, needle: 24, capsule: 3 };
   // One fact a day, for finishing all 8. On a themed day it is a fact about that day's thing while there is one left; otherwise the next of the others.
   var FACT_FEATURE = { 4: 'hole', 5: 'hole', 25: 'hole', 6: 'pulsar', 7: 'pulsar', 27: 'pulsar', 26: 'gates', 28: 'dust', 9: 'wind', 29: 'wind', 21: 'giant', 22: 'giant', 23: 'giant' };
+  // Space facts is a book of six chapters, six facts each. A finished chapter gives a paint (ch-<id> in PAINTS) and a card to keep.
+  var CHAPTERS = [
+    { id: 'ships', name: 'Ships and probes', paint: 'ch-ships', facts: [0, 3, 8, 12, 14, 32] },
+    { id: 'flybys', name: 'Flybys', paint: 'ch-flybys', facts: [1, 2, 11, 13, 30, 33] },
+    { id: 'planets', name: 'Planets and moons', paint: 'ch-planets', facts: [18, 19, 20, 21, 22, 23] },
+    { id: 'sun', name: 'Around the Sun', paint: 'ch-sun', facts: [9, 15, 28, 29, 34, 35] },
+    { id: 'strange', name: 'Strange things', paint: 'ch-strange', facts: [4, 5, 6, 7, 26, 27] },
+    { id: 'far', name: 'Gravity and distance', paint: 'ch-far', facts: [10, 16, 17, 24, 25, 31] }
+  ];
+  // What a finished chapter opens to read on: free pages from NASA, each checked on 31 Dec 2026 to answer. They are in English.
+  var DEEPER = {
+    ships: [['Voyager, the mission (NASA)', 'https://science.nasa.gov/mission/voyager/'], ['Apollo 13 (NASA)', 'https://www.nasa.gov/mission/apollo-13/']],
+    flybys: [['A gravity assist primer (NASA)', 'https://science.nasa.gov/learn/basics-of-space-flight/primer/'], ['Basics of space flight: trajectories (NASA)', 'https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/'], ['Cassini, the mission (NASA)', 'https://science.nasa.gov/mission/cassini/']],
+    planets: [['The planets (NASA)', 'https://science.nasa.gov/solar-system/planets/'], ['The Moon (NASA)', 'https://science.nasa.gov/moon/'], ['The solar system for children (NASA Space Place)', 'https://spaceplace.nasa.gov/menu/solar-system/']],
+    sun: [['The Sun (NASA)', 'https://science.nasa.gov/sun/'], ['Comets (NASA)', 'https://science.nasa.gov/solar-system/comets/'], ['Comets for children (NASA Space Place)', 'https://spaceplace.nasa.gov/comets/en/']],
+    strange: [['Black holes (NASA)', 'https://science.nasa.gov/universe/black-holes/'], ['Black holes for children (NASA Space Place)', 'https://spaceplace.nasa.gov/black-holes/en/'], ['Neutron stars and pulsars (NASA)', 'https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html']],
+    far: [['What is gravity? (NASA Space Place)', 'https://spaceplace.nasa.gov/what-is-gravity/en/'], ['What is a light-year? (NASA Space Place)', 'https://spaceplace.nasa.gov/light-year/en/'], ['Galaxies (NASA)', 'https://science.nasa.gov/universe/galaxies/']]
+  };
+  // Facts come chapter by chapter, so a chapter gets finished about once a week and not all six in the last days.
+  var FACT_ORDER = [];
+  CHAPTERS.forEach(function (c) { c.facts.forEach(function (n) { FACT_ORDER.push(n); }); });
+  function chapterById(id) { for (var i = 0; i < CHAPTERS.length; i++) if (CHAPTERS[i].id === id) return CHAPTERS[i]; return null; }
+  function chapterOf(n) { for (var i = 0; i < CHAPTERS.length; i++) if (CHAPTERS[i].facts.indexOf(n) >= 0) return CHAPTERS[i]; return null; }
+  function chapterHave(c) { var k = 0; for (var i = 0; i < c.facts.length; i++) if (store.stories && store.stories[c.facts[i]]) k++; return k; }
+  function chapterDone(id) { var c = chapterById(id); return !!c && chapterHave(c) === c.facts.length; }
   var KIND_WORD = { paint: 'paint', boost: 'boosters', trail: 'trail', ring: 'ring effect', exit: 'finish effect', body: 'body' };
   var PART_OF = [];
   function hasFact(n) { return !!(store.stories && store.stories[n]); }
@@ -1434,17 +1512,22 @@
     if (first) { store.kept = kept; saveStore(); }
   }());
   function partShort(p) { return p ? p.item.name + ' ' + KIND_WORD[p.kind] : ''; }
-  function nextDayFact() { for (var i = 0; i < STORIES.length; i++) if (!FACT_FEATURE[i] && !hasFact(i)) return i; return -1; }
+  function nextDayFact() { for (var i = 0; i < FACT_ORDER.length; i++) if (PART_OF[FACT_ORDER[i]] && !hasFact(FACT_ORDER[i])) return FACT_ORDER[i]; return -1; }
   function nextFeatureFact(f) { for (var i = 0; i < STORIES.length; i++) if (FACT_FEATURE[i] === f && !hasFact(i)) return i; return -1; }
   function findFact(n) {
     store.stories = store.stories || {}; store.stories[n] = 1;
     game.rec.facts = (game.rec.facts || []).concat(n);
+    // the last fact of a chapter finishes it: remembered with its day, for the result and the card
+    var c = chapterOf(n);
+    if (c && chapterDone(c.id)) {
+      store.chapters = store.chapters || {};
+      if (!store.chapters[c.id]) store.chapters[c.id] = game.key;
+      game.rec.chapters = (game.rec.chapters || []).concat(c.id);
+    }
   }
-  function anyFact() { for (var i = 0; i < STORIES.length; i++) if (PART_OF[i] && !hasFact(i)) return i; return -1; }
   function todaysFact() {
     var th = C.themeOf(game.key), n = th ? nextFeatureFact(th) : -1;
-    if (n < 0) n = nextDayFact();
-    return n < 0 ? anyFact() : n;
+    return n < 0 ? nextDayFact() : n;
   }
   // A new player finds their first fact after level 3, so they see early that a fact gives the rocket a part.
   function firstFact() {
@@ -1454,16 +1537,10 @@
     return n;
   }
   function factLine(n) { return STORIES[n] ? 'New space fact: ' + STORIES[n].t + '. Your rocket got the ' + partShort(PART_OF[n]) + '.' : ''; }
-  // What to do to find a fact you don't have yet, and how near it is (0 is nearest).
+  // What to do to find a fact you don't have yet.
   var DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function themeLine() { var th = C.themeOf(game.key); return th ? 'Today is a ' + FEATURE_LEVEL[th] + ' day.' : 'Today mixes everything.'; }
   var FEATURE_LEVEL = { hole: 'black hole', pulsar: 'pulsar', gates: 'warp gate', dust: 'dust cloud', wind: 'solar wind', giant: 'gas giant' };
-  function factAway(n) {
-    var f = FACT_FEATURE[n], i, k = 0;
-    if (f) return nextFeatureFact(f) === n ? (C.themeOf(game.key) === f ? 0 : 2) : 3;
-    for (i = 0; i < n; i++) if (!FACT_FEATURE[i] && !hasFact(i)) k++;
-    return k ? 3 + k : 1;
-  }
   // When the next day of a theme is, in words: today, tomorrow, a weekday, or a count of days.
   function themeWhen(f) {
     var d = today(), i = game.rec && game.rec.done === 'won' ? 1 : 0;
@@ -1473,8 +1550,9 @@
   }
   function factHow(n) {
     var f = FACT_FEATURE[n];
-    if (f) return 'Finish a ' + FEATURE_LEVEL[f] + ' day (' + themeWhen(f) + ')';
-    return factAway(n) === 1 ? 'Finish all 8 levels' : 'Finish more days';
+    if (todaysFact() === n) return 'Finish all 8 levels';
+    if (f && nextFeatureFact(f) === n) return 'Finish a ' + FEATURE_LEVEL[f] + ' day (' + themeWhen(f) + ')';
+    return 'Finish more days';
   }
 
 
@@ -1781,7 +1859,8 @@
     kinds.forEach(function (kind) {
       var item = byId(LOOKS[kind], lookNow(kind)), line = document.createElement('span'), b = document.createElement('b');
       b.textContent = item.name; line.appendChild(b);
-      if (item.fact !== undefined && !hasFact(item.fact)) line.appendChild(document.createTextNode(': its space fact is one you haven\u2019t found yet.'));
+      if (item.ch) line.appendChild(document.createTextNode(': for finishing the chapter \u201C' + chapterById(item.ch).name + '\u201D.'));
+      else if (item.fact !== undefined && !hasFact(item.fact)) line.appendChild(document.createTextNode(': its space fact is one you haven\u2019t found yet.'));
       else if (item.fact !== undefined && STORIES[item.fact]) {
         line.appendChild(document.createTextNode(': from the space fact \u201C' + STORIES[item.fact].t + '\u201D. '));
         var go = document.createElement('button'); go.type = 'button'; go.className = 'text'; go.textContent = 'Read it';
@@ -2539,8 +2618,20 @@
       b.addEventListener('click', function () { showStats(true); showFact(n); });
       box.appendChild(b);
     });
+    var chaps = game.rec.chapters || [];
+    chaps.forEach(function (id) {
+      var ch = chapterById(id); if (!ch) return;
+      var paint = byId(PAINTS, ch.paint), b = document.createElement('button'), pic = document.createElement('span'), w = document.createElement('span'),
+        t = document.createElement('strong'), u = document.createElement('small');
+      b.type = 'button'; b.className = 'trip paper hop fact';
+      pic.className = 'trip-pic'; pic.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, 'paint', paint); }, 2));
+      w.className = 'trip-w'; t.textContent = 'Chapter finished: ' + ch.name; u.textContent = 'Your rocket got the ' + paint.name + ' paint. Tap for your card.';
+      w.appendChild(t); w.appendChild(u); b.appendChild(pic); b.appendChild(w);
+      b.addEventListener('click', function () { showStats(true); showCard(id); });
+      box.appendChild(b);
+    });
     var fresh = freshLooks(), names = [];
-    for (var f = 0; f < fresh.length; f++) if (todays.indexOf(fresh[f].fact) < 0) names.push(fresh[f].name);
+    for (var f = 0; f < fresh.length; f++) if (todays.indexOf(fresh[f].fact) < 0 && chaps.indexOf(fresh[f].ch) < 0) names.push(fresh[f].name);
     $('result-new').hidden = !names.length;
     $('btn-hangar-result').hidden = !fresh.length;
     $('result-new').textContent = names.length ? 'New for your rocket: ' + names.join(', ') + '.' : '';
@@ -2578,31 +2669,134 @@
       saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome();
       use.textContent = '\u2713 On your rocket'; use.disabled = true; use.classList.add('on');
     };
-    $('stats-list').hidden = true; $('fact-view').hidden = false;
+    $('stats-list').hidden = true; $('card-view').hidden = true; $('fact-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
+  // ---------- The card for a finished chapter ----------
+  // A picture the player can save, share or print: their rocket in the chapter's paint, the chapter, its six facts, the day.
+  // Text on a canvas is not seen by the German layer, so every word goes through say().
+  function say(t) { var L = window.FlybyLang; return L && L.t ? L.t(t) : t; }
+  var cardNow = '';
+  function fitText(g, text, weight, size, max) {
+    for (; size > 18; size -= 2) { g.font = weight + ' ' + size + 'px Jost, Futura, sans-serif'; if (g.measureText(text).width <= max) break; }
+    return size;
+  }
+  function drawCard(c, ch) {
+    var g = c.getContext('2d'), e = game.ed, paint = byId(PAINTS, ch.paint), ink = '#1C2230', W = 1080, H = 1350, i;
+    c.width = W; c.height = H;
+    g.fillStyle = '#F3ECDA'; g.fillRect(0, 0, W, H);
+    var px = 60, py = 60, pw = 960, ph = 640;
+    g.save();
+    g.beginPath(); if (g.roundRect) g.roundRect(px, py, pw, ph, 36); else g.rect(px, py, pw, ph); g.clip();
+    g.fillStyle = e.bg; g.fillRect(px, py, pw, ph);
+    var lamp = g.createRadialGradient(px + pw * 0.3, py + ph * 0.25, 20, px + pw * 0.3, py + ph * 0.25, pw * 0.8);
+    lamp.addColorStop(0, 'rgba(255, 255, 255, 0.22)'); lamp.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = lamp; g.fillRect(px, py, pw, ph);
+    var seed = 7 + ch.facts[0] * 31;
+    for (i = 0; i < 90; i++) {
+      var r1 = Math.abs(Math.sin(i * 127.1 + seed) * 43758.5453) % 1, r2 = Math.abs(Math.sin(i * 311.7 + seed * 1.7) * 24634.6345) % 1;
+      var sx = px + r1 * pw, sy = py + r2 * ph;
+      g.fillStyle = 'rgba(255, 246, 216, ' + (0.25 + (i % 5) * 0.14) + ')';
+      g.beginPath(); g.arc(sx, sy, 1.4 + (i % 4) * 0.9, 0, Math.PI * 2); g.fill();
+    }
+    g.translate(px + pw / 2 - 30, py + ph / 2 + 30); g.scale(9.4, 9.4);
+    drawProbe(g, e, 0, 0, 0.94, -0.34, 4, true, 0, paint, 2.9, byId(BODIES, lookNow('body')));
+    g.restore();
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.fillStyle = 'rgba(255, 246, 216, 0.92)'; g.font = '700 46px Jost, Futura, sans-serif'; g.fillText('Flyby', px + 40, py + 78);
+    // the stamp, across the corner of the picture
+    var words = say('Chapter complete').toUpperCase().split(' ');
+    g.save(); g.translate(838, 706); g.rotate(-0.12);
+    g.fillStyle = '#F3ECDA'; g.fillRect(-150, -66, 300, 132);
+    g.strokeStyle = '#B8322A'; g.lineWidth = 7; g.strokeRect(-150, -66, 300, 132);
+    g.fillStyle = '#B8322A'; g.textAlign = 'center';
+    fitText(g, words[0], 700, 44, 264); g.fillText(words[0], 0, -8);
+    fitText(g, words.slice(1).join(' '), 700, 48, 264); g.fillText(words.slice(1).join(' '), 0, 44);
+    g.restore();
+    g.fillStyle = 'rgba(28, 34, 48, 0.72)'; g.font = '500 34px Jost, Futura, sans-serif';
+    g.fillText(say('Space facts') + ' \u00B7 ' + say('Chapter ' + (CHAPTERS.indexOf(ch) + 1) + ' of ' + CHAPTERS.length), px, 790);
+    g.fillStyle = ink; var title = say(ch.name);
+    fitText(g, title, 700, 92, pw); g.fillText(title, px, 892);
+    for (i = 0; i < ch.facts.length; i++) {
+      var tx = px + (i % 2) * 490, ty = 986 + Math.floor(i / 2) * 64, name = say(STORIES[ch.facts[i]].t);
+      g.fillStyle = '#B8322A'; g.beginPath(); g.arc(tx + 9, ty - 12, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = ink; fitText(g, name, 500, 36, 430); g.fillText(name, tx + 30, ty);
+    }
+    g.fillStyle = 'rgba(28, 34, 48, 0.25)'; g.fillRect(px, 1196, pw, 2);
+    var day = (store.chapters && store.chapters[ch.id]) || dayKey(today()), dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    var left = (store.name ? store.name + ' \u00B7 ' : '') + (dm ? dm[3] + '.' + dm[2] + '.' + dm[1] : '');
+    g.fillStyle = 'rgba(28, 34, 48, 0.78)'; fitText(g, left, 500, 34, 520); g.fillText(left, px, 1262);
+    g.textAlign = 'right'; g.font = '500 30px Jost, Futura, sans-serif'; g.fillText('dunneworks.github.io/flyby', px + pw, 1262);
+    g.textAlign = 'left';
+  }
+  function showCard(id) {
+    var ch = chapterById(id), c = $('card-pic'); if (!ch || !chapterDone(id)) return;
+    cardNow = id;
+    drawCard(c, ch);
+    c.setAttribute('aria-label', 'Card: chapter complete, ' + ch.name);
+    // once more when the typeface is surely there
+    if (document.fonts && document.fonts.load) document.fonts.load('700 92px Jost').then(function () { if (cardNow === id) drawCard(c, ch); }, function () { /* the fallback face will do */ });
+    // the lessons this chapter opened, and ESA's children's pages in the player's language
+    var links = $('card-links'), de = document.documentElement.lang === 'de';
+    links.textContent = '';
+    (DEEPER[id] || []).concat([[de ? 'ESA Kids (Deutsch)' : 'ESA Kids', de ? 'https://kids.esa.int/de/' : 'https://kids.esa.int/']]).forEach(function (L) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      a.className = 'text more'; a.target = '_blank'; a.rel = 'noopener'; a.href = L[1]; a.textContent = L[0];
+      li.appendChild(a); links.appendChild(li);
+    });
+    $('stats-list').hidden = true; $('fact-view').hidden = true; $('card-view').hidden = false;
+    $('sheet-stats').scrollTop = 0;
+  }
+  $('card-back').addEventListener('click', function () { $('card-view').hidden = true; $('stats-list').hidden = false; });
+  // Share where the phone can share a picture (that is also how it gets saved or printed there); otherwise a plain download.
+  $('card-save').addEventListener('click', function () {
+    var name = 'flyby-' + cardNow + '.png';
+    $('card-pic').toBlob(function (b) {
+      if (!b) return;
+      var file = null;
+      try { file = new File([b], name, { type: 'image/png' }); } catch (err) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Flyby' }).catch(function () { /* closed without sharing */ }); return; }
+      var a = document.createElement('a'), u = URL.createObjectURL(b);
+      a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    }, 'image/png');
+  });
   $('fact-back').addEventListener('click', function () { $('fact-view').hidden = true; $('stats-list').hidden = false; });
   function showStats(back) {
     var st = store.stats;
     var pairs = [['Days played', st.played], ['Days finished', st.cleared], ['Days in a row', st.streak], ['Fewest tries', st.bestRun || '\u2013']];
-    var box = $('log-cards'), e = game.ed, have = [], todo = [], i;
-    for (i = 0; i < STORIES.length; i++) if (PART_OF[i]) (hasFact(i) ? have : todo).push(i);
-    // the ones nearest to hand first
-    todo.sort(function (a, b) { return factAway(a) - factAway(b) || a - b; });
+    var box = $('log-cards'), e = game.ed, have = storiesRead();
     box.textContent = '';
-    $('log-title').textContent = 'You\u2019ve found ' + have.length + ' of ' + STORIES.length;
-    have.concat(todo).forEach(function (n) {
-      var p = PART_OF[n], ok = hasFact(n), b = document.createElement('button'), name = document.createElement('strong'), sub = document.createElement('span');
-      b.type = 'button'; b.className = 'tile' + (ok ? '' : ' locked'); b.disabled = !ok;
-      b.appendChild(tileCanvas(function (g) { partDraw(g, e, p.kind, p.item); }));
-      name.textContent = ok ? STORIES[n].t : factHow(n);
-      sub.textContent = (ok ? '' : 'Gives the ') + partShort(p);
-      b.appendChild(name); b.appendChild(sub);
-      if (ok) b.addEventListener('click', function () { showFact(n); });
-      box.appendChild(b);
+    $('log-title').textContent = 'You\u2019ve found ' + have + ' of ' + STORIES.length;
+    CHAPTERS.forEach(function (ch) {
+      var got = chapterHave(ch), done = got === ch.facts.length, paint = byId(PAINTS, ch.paint);
+      var sec = document.createElement('section'), head = document.createElement(done ? 'button' : 'div'), pic = document.createElement('span'),
+        w = document.createElement('span'), t = document.createElement('strong'), u = document.createElement('small'), grid = document.createElement('div');
+      sec.className = 'chapter' + (done ? ' done' : '');
+      if (done) head.type = 'button';
+      head.className = 'trip paper fact chap' + (done ? ' hop' : ' still');
+      pic.className = 'trip-pic'; pic.appendChild(tileCanvas(function (g) { partDraw(g, e, 'paint', paint); }, 2));
+      w.className = 'trip-w'; t.textContent = ch.name;
+      u.textContent = done ? 'All ' + got + ' found. You got the ' + paint.name + ' paint, a card to keep and lessons to go deeper.'
+        : got + ' of ' + ch.facts.length + ' found. Finish the chapter for the ' + paint.name + ' paint.';
+      w.appendChild(t); w.appendChild(u); head.appendChild(pic); head.appendChild(w);
+      if (done) head.addEventListener('click', function () { showCard(ch.id); });
+      grid.className = 'tiles facts';
+      ch.facts.forEach(function (n) {
+        var p = PART_OF[n], ok = hasFact(n), b = document.createElement('button'), name = document.createElement('strong'), sub = document.createElement('span');
+        if (!p) return;
+        b.type = 'button'; b.className = 'tile' + (ok ? '' : ' locked'); b.disabled = !ok;
+        b.appendChild(tileCanvas(function (g) { partDraw(g, e, p.kind, p.item); }));
+        name.textContent = ok ? STORIES[n].t : factHow(n);
+        sub.textContent = (ok ? '' : 'Gives the ') + partShort(p);
+        b.appendChild(name); b.appendChild(sub);
+        if (ok) b.addEventListener('click', function () { showFact(n); });
+        grid.appendChild(b);
+      });
+      sec.appendChild(head); sec.appendChild(grid); box.appendChild(sec);
     });
-    $('log-more').textContent = have.length >= STORIES.length ? 'You have them all.' : 'Tap a fact you\u2019ve found to read it.';
-    $('fact-view').hidden = true; $('stats-list').hidden = false;
+    $('log-more').textContent = have >= STORIES.length ? 'You have them all.' : 'Tap a fact you\u2019ve found to read it.';
+    $('fact-view').hidden = true; $('card-view').hidden = true; $('stats-list').hidden = false;
     figures($('stats-figures'), pairs);
     var rec = store.days[dayKey(today())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;

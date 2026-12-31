@@ -162,10 +162,19 @@
     <p class="note new" id="fact-got"></p>
     <div class="actions"><button type="button" class="btn primary" id="fact-use"></button></div>
   </div>
+  <div id="card-view" hidden>
+    <button type="button" class="text" id="card-back">All space facts</button>
+    <canvas class="card-pic" id="card-pic" width="1080" height="1350" role="img"></canvas>
+    <p class="note" id="card-note">Your card for finishing this chapter. Save it, share it or print it.</p>
+    <div class="actions"><button type="button" class="btn primary" id="card-save">Save the card</button></div>
+    <h3>Go deeper</h3>
+    <p class="note">Finishing this chapter opens these free lessons from NASA and ESA. The NASA pages are in English.</p>
+    <ul class="deeper" id="card-links"></ul>
+  </div>
   <div id="stats-list">
-  <p class="note lede">Every space fact you find gives your rocket a new part.</p>
+  <p class="note lede">Every space fact gives your rocket a new part. Finish a chapter of six and you get a paint, a card to keep and free lessons from NASA to go deeper.</p>
   <h3 id="log-title"></h3>
-  <div class="tiles facts" id="log-cards"></div>
+  <div class="chapters" id="log-cards"></div>
   <p class="note" id="log-more"></p>
   <h3>Your flying so far</h3>
   <dl class="figures" id="stats-figures"></dl>
