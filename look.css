@@ -340,3 +340,4 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .card-pic { display: block; width: 100%; max-width: 420px; height: auto; margin: 12px auto 0; border-radius: 14px; box-shadow: 0 8px 22px rgba(8, 10, 30, 0.22); }
 .deeper { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
 .deeper a { display: inline-block; padding: 4px 0; }
+.why-by { font-weight: 600; }
