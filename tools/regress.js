@@ -89,7 +89,8 @@
     if (got) { got.click(); await sleep(500); note(rep, 'one fact'); }
     await shut();
     $('home-trip').click(); await sleep(900);
-    if ($('sheet-album').hidden) rep.album = ['the album did not open'];
+    if ($('sheet-stats').hidden || $('trip-view').hidden) rep.album = ['My trip did not open in the logbook'];
+    if (document.querySelectorAll('#log-cards .chapter').length !== 6) rep.albumFacts = ['opened on My trip, the Space facts tab is empty'];
     note(rep, 'album');
     await shut();
     $('home-help').click(); await sleep(800);
@@ -163,7 +164,7 @@
       'first day': { big: '8 new levels today', dim: 'Today mixes everything.', key: 'Play' },
       'started': { big: 'Level 8 of 8', dim: 'Today is a black hole day. You\u2019ve played 128 days in a row. Your best: 32 tries.', key: 'Keep playing', n: '12 new', rank: 'You\u2019re 100th', log: '36 of 36', tt: 'Next stop: The edge', ts: 'Trip 12 \u00B7 24 of 24 badges' },
       'won': { big: 'Done for today!', dim: 'You finished all 8 levels in 32 tries. New levels in 23 h 59 min.', key: 'See today\u2019s result',
-        got: ['New space fact: Dust from elsewhere (Breadcrumbs trail)', 'New for your rocket: Sunday best, Night flight and 3 more'], n: '3 new', tt: 'All 12 places reached', ts: 'Open your album',
+        got: ['New space fact: Dust from elsewhere (Breadcrumbs trail)', 'New for your rocket: Sunday best, Night flight and 3 more'], n: '3 new', tt: 'All 12 places reached', ts: 'Open your logbook',
         prize: 'you\u2019re 10th. Stay in the top 10 until Sunday and win the Pennant paint. 6 days left.' },
       'won, two facts': { big: 'Done for today!', dim: 'You finished all 8 levels in 8 tries. New levels in 7 h 2 min.', key: 'See today\u2019s result',
         got: ['2 new space facts, and 2 new parts for your rocket'], prize: 'be in the top 10 on Sunday and win the Pennant paint. It ends tonight.' },
@@ -216,17 +217,26 @@
     bad = [].filter.call(document.querySelectorAll('#log-cards .chph'), function (im) { return !im.complete || !im.naturalWidth; });
     if (bad.length) rep.photos = [bad.length + ' chapter photos did not load'];
     for (i = 0; i < secs.length; i++) { secs[i].scrollIntoView({ block: 'start' }); await sleep(160); note(rep, 'chapter ' + (i + 1)); }
+    // the two tabs of the logbook: over to My trip and back
+    var tabs = $('log-tabs').querySelectorAll('button');
+    tabs[0].click(); await sleep(400);
+    if ($('trip-view').hidden || !$('stats-list').hidden) rep.tabTrip = ['the My trip tab did not show the trip'];
+    if (document.querySelectorAll('#album-page .slot').length !== 12) rep.places = ['expected 12 places on My trip'];
+    note(rep, 'my trip');
+    tabs[1].click(); await sleep(400);
+    if (!$('trip-view').hidden || $('stats-list').hidden) rep.tabFacts = ['the Space facts tab did not come back'];
     var open = document.querySelector('#log-cards button.chfact');
     if (open) { open.click(); await sleep(500); note(rep, 'one fact'); $('fact-back').click(); await sleep(300); }
     var done = document.querySelector('#log-cards .chapter.done .chopen');
     if (done) {
       done.click(); await sleep(900);
       if ($('card-view').hidden) rep.card = ['the card did not open'];
+      if (!$('log-tabs').hidden) rep.cardTabs = ['the tabs still show over the card'];
       note(rep, 'card');
       if (document.querySelectorAll('#card-links a').length < 3) rep.links = ['the lessons of the chapter are missing'];
       $('card-links').scrollIntoView({ block: 'end' }); await sleep(200); note(rep, 'lessons');
       $('card-back').click(); await sleep(300);
-      if (!$('card-view').hidden || $('stats-list').hidden) rep.cardBack = ['the card did not close'];
+      if (!$('card-view').hidden || $('stats-list').hidden || $('log-tabs').hidden) rep.cardBack = ['the card did not close'];
     }
     await shut();
     return await finish(rep);

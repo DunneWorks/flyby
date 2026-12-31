@@ -2612,9 +2612,6 @@
     $('result-trip').classList.toggle('hop', last >= 0);
     $('result-trip-t').textContent = last >= 0 ? 'You reached ' + PLACES[last].to + '!' : (nb === 1 ? '1 badge today.' : nb + ' badges today.');
     $('result-trip-s').textContent = (last >= 0 ? (nb === 1 ? '1 badge today. ' : nb + ' badges today. ') : '') + tripLine();
-    $('result-stamp').innerHTML = '<svg viewBox="0 0 112 60" aria-hidden="true"><g filter="url(#inkstamp)" opacity=".86"><rect x="2" y="2" width="108" height="56" rx="4" fill="none" stroke-width="3"/>' +
-      '<text class="pt" x="56" y="25" text-anchor="middle" font-size="13" letter-spacing="2">' + (won ? 'MISSION' : 'OUT OF') + '</text><text class="pt" x="56" y="45" text-anchor="middle" font-size="15.5" letter-spacing="1.6">' + (won ? 'COMPLETE' : 'PROBES') + '</text></g></svg>';
-    $('result-stamp').className = 'stamp' + (won ? '' : ' lost');
     var st = store.stats;
     figures($('result-figures'), [['Days in a row', st.streak], ['Most in a row', st.best], ['Fewest tries', st.bestRun || '\u2013']]);
     var todays = game.rec.facts || [];
@@ -2682,7 +2679,7 @@
       saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome();
       use.textContent = '\u2713 On your rocket'; use.disabled = true; use.classList.add('on');
     };
-    $('stats-list').hidden = true; $('card-view').hidden = true; $('fact-view').hidden = false;
+    $('stats-list').hidden = true; $('card-view').hidden = true; $('trip-view').hidden = true; $('log-tabs').hidden = true; $('fact-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
   // ---------- The card for a finished chapter ----------
@@ -2736,10 +2733,10 @@
       a.className = 'text more'; a.target = '_blank'; a.rel = 'noopener'; a.href = L[1]; a.textContent = L[0];
       li.appendChild(a); links.appendChild(li);
     });
-    $('stats-list').hidden = true; $('fact-view').hidden = true; $('card-view').hidden = false;
+    $('stats-list').hidden = true; $('fact-view').hidden = true; $('trip-view').hidden = true; $('log-tabs').hidden = true; $('card-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
-  $('card-back').addEventListener('click', function () { $('card-view').hidden = true; $('stats-list').hidden = false; });
+  $('card-back').addEventListener('click', function () { logTab('facts'); });
   // Share where the phone can share a picture (that is also how it gets saved or printed there); otherwise a plain download.
   $('card-save').addEventListener('click', function () {
     var name = 'flyby-' + cardNow + '.png';
@@ -2753,7 +2750,21 @@
       setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
     }, 'image/png');
   });
-  $('fact-back').addEventListener('click', function () { $('fact-view').hidden = true; $('stats-list').hidden = false; });
+  $('fact-back').addEventListener('click', function () { logTab('facts'); });
+  // The Logbook is one page with two tabs: My trip (the places reached, once its own page called Album) and Space facts (the chapters).
+  // He found the rewards "not merged well" when they lived on separate pages.
+  function logTab(which) {
+    var trip = which === 'trip', bs = $('log-tabs').querySelectorAll('button'), i;
+    for (i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-tab') === which ? 'true' : 'false');
+    $('log-tabs').hidden = false; $('fact-view').hidden = true; $('card-view').hidden = true;
+    $('trip-view').hidden = !trip; $('stats-list').hidden = trip;
+    if (trip) paintAlbum();
+  }
+  $('log-tabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('button'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    if (b.getAttribute('data-tab') === 'trip') albumPick = albumLast();
+    logTab(b.getAttribute('data-tab')); $('sheet-stats').scrollTop = 0; buzz(8);
+  });
   function showStats(back) {
     var st = store.stats;
     var pairs = [['Days played', st.played], ['Days finished', st.cleared], ['Days in a row', st.streak], ['Fewest tries', st.bestRun || '\u2013']];
@@ -2787,7 +2798,7 @@
       sec.appendChild(list); box.appendChild(sec);
     });
     $('log-more').textContent = have >= STORIES.length ? 'You have them all.' : 'Tap a fact you\u2019ve found to read it.';
-    $('fact-view').hidden = true; $('card-view').hidden = true; $('stats-list').hidden = false;
+    logTab('facts');
     figures($('stats-figures'), pairs);
     var rec = store.days[dayKey(today())];
     var done = rec && rec.done, at = rec ? rec.stage + 1 : 1;
@@ -3021,9 +3032,11 @@
   }
   var METAL_WORD = ['', 'Bronze', 'Silver', 'Gold'];
   var RIM_LINE = ['', 'You got there with a bronze rim.', 'You got there with a silver rim.', 'You got there with a gold rim.'];
+  function albumLast() { var w = tripNow(); return w.lap ? (w.n ? w.n - 1 : PLACES.length - 1) : store.trip.got.length - 1; }
   function showAlbum(pick, back) {
-    var w = tripNow(), last = w.lap ? (w.n ? w.n - 1 : PLACES.length - 1) : store.trip.got.length - 1;
-    albumPick = typeof pick === 'number' ? pick : last; paintAlbum(); showSheet('sheet-album', back);
+    albumPick = typeof pick === 'number' ? pick : albumLast();
+    showStats(back);      // fills the Space facts tab too, so both tabs are ready
+    logTab('trip');
   }
   $('album-page').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.slot'); if (!b) return;
@@ -3404,7 +3417,7 @@
     $('home-trip-pic').innerHTML = placeBadge(shown, w.next ? (w.lap ? store.trip.got[shown] : 0) : store.trip.got[shown]);
     $('home-trip').classList.toggle('all', !w.next);
     $('home-trip-t').textContent = w.next ? 'Next stop: ' + w.next.name : 'All 12 places reached';
-    $('home-trip-s').textContent = w.next ? (w.lap ? 'Trip ' + (w.lap + 1) + ' \u00B7 ' : '') + w.have + ' of ' + w.need + ' badges' : 'Open your album';
+    $('home-trip-s').textContent = w.next ? (w.lap ? 'Trip ' + (w.lap + 1) + ' \u00B7 ' : '') + w.have + ' of ' + w.need + ' badges' : 'Open your logbook';
     $('home-trip-bar').style.width = (w.next ? Math.round(w.have / w.need * 100) : 100) + '%';
     var nf = freshLooks().length;
     $('home-hangar').classList.toggle('fresh', nf > 0);
@@ -3412,7 +3425,7 @@
     var you = board && board.week && board.week.you;
     $('home-board').hidden = !BOARD;
     $('home-board-n').textContent = you ? 'You\u2019re ' + ordinal(you.rank) : '';
-    $('home-log-n').textContent = storiesRead() + ' of ' + STORIES.length;
+    $('home-log-n').textContent = storiesRead() + ' of ' + STORIES.length + ' facts';
     var strip = $('home-prize'); strip.hidden = !BOARD;
     if (BOARD) {
       var p = prizeFor(now), left = 6 - ((now.getDay() + 6) % 7), when = left ? left + (left === 1 ? ' day left.' : ' days left.') : 'It ends tonight.';
@@ -3778,7 +3791,7 @@
   // x, y is the middle of its body. Until the picture has loaded, or if it never does, a light line drawing stands in:
   // the big dish, the long boom, the power unit, the gold record.
   var voyArt = new Image(), voyOk = false;
-  voyArt.onload = function () { voyOk = true; if (openSheet && openSheet.id === 'sheet-album') paintAlbum(); };
+  voyArt.onload = function () { voyOk = true; if (openSheet && openSheet.id === 'sheet-stats' && !$('trip-view').hidden) paintAlbum(); };
   voyArt.src = 'art/voyager.webp';
   function drawVoyager(g, e, x, y, k, tt) {
     var gold = '#E9BC4A', bob = Math.sin(tt * 0.5) * 0.03;
@@ -3849,7 +3862,7 @@
     if (!endFilm) return;
     endFilm = null; elEnd.hidden = true;
     if (homeOn) { fillHome(); paintHome(); }
-    if (openSheet && openSheet.id === 'sheet-album') paintAlbum();
+    if (openSheet && openSheet.id === 'sheet-stats' && !$('trip-view').hidden) paintAlbum();
   }
   function endLoop(now) {
     if (!endFilm) return;
@@ -3974,7 +3987,7 @@
 
       s = section('Buttons', 'Every button is the same tin plate. The main one on a page and the picked tab are the plate in dark ink.');
       gr = el('div', 'lib-keys'); s.appendChild(gr);
-      [['launch', 'Play'], ['btn primary', 'Got it'], ['btn', 'My rocket'], ['pin', 'Space facts']].forEach(function (k) { var b = el('button', k[0], k[1]); b.type = 'button'; gr.appendChild(b); });
+      [['launch', 'Play'], ['btn primary', 'Got it'], ['btn', 'My rocket'], ['pin', 'Logbook']].forEach(function (k) { var b = el('button', k[0], k[1]); b.type = 'button'; gr.appendChild(b); });
       var tabs = el('div', 'tabs'); ['Body', 'Paint', 'Trail'].forEach(function (t, i) { var b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', i === 1 ? 'true' : 'false'); tabs.appendChild(b); }); gr.appendChild(tabs);
 
       s = section('Space objects', 'What you meet in a level. Each one moves here as it does in the game. The name in brackets is the function in app.js that draws it.');
@@ -4044,7 +4057,7 @@
         'When the phone asks for less motion, all of it stands still.'
       ]);
       s = section('Words');
-      list(s, ['Levels, tries, burn, My rocket, Ranking, Space facts, \u201CDone for today\u201D, \u201CBack home\u201D.', 'Not: systems, probes, launches, power, hangar, board, logbook, docked.']);
+      list(s, ['Levels, tries, burn, My rocket, Ranking, Logbook, Space facts, \u201CDone for today\u201D, \u201CBack home\u201D.', 'Not: systems, probes, launches, power, hangar, board, album, docked.']);
     }
     build();
     document.body.appendChild(root);
