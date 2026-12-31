@@ -459,6 +459,7 @@
   function layout() {
     var cw = window.innerWidth, ch = window.innerHeight;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    langFlush();
     var top = document.querySelector('.top').getBoundingClientRect().bottom + 6;
     var bottom = document.querySelector('.bottom').getBoundingClientRect().top - 6;
     if (bottom - top < 120) { top = 0; bottom = ch; }
@@ -3220,6 +3221,7 @@
   }());
   function paintHome() {
     if (!homeOn) return;
+    langFlush();
     var c = $('home-sky'), w = window.innerWidth, h = window.innerHeight, d = Math.min(window.devicePixelRatio || 1, 2.5), e = game.ed;
     c.width = homeSkyC.width = Math.round(w * d); c.height = homeSkyC.height = Math.round(h * d);
     var box = $('home-scene').getBoundingClientRect(), sg = homeSkyC.getContext('2d');
@@ -3238,8 +3240,11 @@
     homeKick();
   }
   // The three labels sit on the picture, each joined by a line to the thing you tap: the rocket, the station, the planet.
+  // In German the words are swapped in after the game writes them. Anything that measures text asks for the swap first.
+  function langFlush() { var L = window.FlybyLang; if (L && L.flush) L.flush(); }
   function placePins() {
     var G = homeGeo; if (!G || !homeOn) return;
+    langFlush();
     var S = G.S, top = $('home-sub').getBoundingClientRect().bottom + 8, low = G.box.bottom - 2;
     function put(id, x, y, ax, to, at) {
       var el = $(id);
@@ -3406,6 +3411,15 @@
   $('home-help').addEventListener('click', function () { showHelp(); });
   $('home-prize').addEventListener('click', function () { homeGo('station', 2.1, function () { boardWhich = 'week'; showBoard(); }); });
   window.addEventListener('resize', function () { if (homeOn) paintHome(); });
+  // The words under the picture can change height after it was measured: the German text is swapped in a moment later
+  // and may take one more line, and the font can arrive late. So the picture is laid out again whenever its room changes.
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(function () {
+      var G = homeGeo; if (!homeOn || !G) return;
+      var b = $('home-scene').getBoundingClientRect();
+      if (Math.abs(b.height - G.box.height) > 0.5 || Math.abs(b.top - G.box.top) > 0.5 || Math.abs(b.width - G.box.width) > 0.5) paintHome();
+    }).observe($('home-scene'));
+  }
 
   // For testers: opening the game with ?reset in the address clears today's run, so it can be flown again.
   if (/[?&]reset(=|&|$)/.test(location.search)) {

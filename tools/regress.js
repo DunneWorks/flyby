@@ -96,7 +96,7 @@
     if ($('sheet-help').hidden) rep.help = ['How to play did not open'];
     note(rep, 'how to play');
     await shut();
-    return finish(rep);
+    return await finish(rep);
   }
   // Checks the result page of a finished day. Start on the home screen of a day that is done.
   async function walkResult() {
@@ -105,13 +105,13 @@
     if ($('sheet-result').hidden) rep.result = ['the result did not open'];
     note(rep, 'result');
     await shut();
-    return finish(rep);
+    return await finish(rep);
   }
   // Checks the level screen at levels 1, 4 and 8. Start inside a level, in the test copy.
   async function walkLevels() {
     var rep = {}, F = window.__flyby, n, list = [1, 4, 8];
     for (n = 0; n < list.length; n++) { F.goTo(list[n]); await sleep(1300); note(rep, 'level ' + list[n]); }
-    return finish(rep);
+    return await finish(rep);
   }
   // Plays today's levels with the level maker's own solution until the result opens. Start on the home screen
   // or inside a level, in the test copy. `miss` is a list of level numbers to fail once first (for a silver day),
@@ -150,7 +150,7 @@
       if (a.length) rep[cases[i][0] + ' "' + l.textContent + '" ' + n.textContent] = a;
     }
     l.textContent = keep[0]; n.textContent = keep[1]; document.body.setAttribute('data-state', keep[2]);
-    return finish(rep);
+    return await finish(rep);
   }
   // The home screen with the longest text each of its states can show. Start on the home screen, in the test copy.
   // It writes the English text into the page, as the game does, so the German layer translates it on the way.
@@ -185,9 +185,13 @@
     ids.forEach(function (id, i) { $(id).textContent = keep[i]; });
     list.innerHTML = keepGot; list.hidden = keepHid; $('home-hangar').classList.toggle('fresh', fresh);
     window.dispatchEvent(new Event('resize'));
-    return finish(rep);
+    return await finish(rep);
   }
-  function finish(rep) {
+  // Every walk ends by looking once more at the screen it came back to. A page that closes fills the home screen again,
+  // and that is where the German words once came in after the measuring, leaving a label on the headline.
+  async function finish(rep) {
+    await sleep(700);
+    var back = audit(); if (back.length) rep['after coming back'] = back;
     if (errors.length) rep.errors = errors.slice();
     var miss = window.FlybyLang && window.FlybyLang.missed ? window.FlybyLang.missed() : [];
     if (miss.length) rep['left in English'] = miss;

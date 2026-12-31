@@ -45,17 +45,17 @@
     'Burn': 'Schub', 'launches left': 'Versuche übrig', 'Attempt': 'Versuch', '. Open My rocket to change how it looks.': '. Öffne «Meine Rakete», um ihr Aussehen zu ändern.',
     'Launch': 'Start', 'In flight': 'Im Flug', 'Hold to speed up.': 'Halten zum Vorspulen.',
     'Next level': 'Weiter', 'Today’s result': 'Ergebnis von heute', 'Mission report': 'Missionsbericht',
-    'Done for today': 'Fertig für heute', 'No tries used yet.': 'Noch keine Versuche verbraucht.',
+    'Done for today': 'Für heute geschafft', 'No tries used yet.': 'Noch keine Versuche verbraucht.',
     'Fly through the ring.': 'Flieg durch den Ring.', 'Fly through both rings in one go.': 'Flieg in einem Zug durch beide Ringe.', 'Fly through all three rings in one go.': 'Flieg in einem Zug durch alle drei Ringe.',
     'Missed the ring.': 'Ring verfehlt.', 'Try again.': 'Nochmal.', 'First try!': 'Auf Anhieb!', 'All 8 levels done!': 'Alle 8 Level geschafft!',
     'Black hole. It pulls hard.': 'Schwarzes Loch. Es zieht stark.',
-    'Warp gates. In one, out the other.': 'Warp-Tore. Eins rein, das andere raus.',
+    'Warp gates. In one, out the other.': 'Warp-Tore. Ins eine rein, aus dem anderen raus.',
     'Pulsar. It pushes you away.': 'Pulsar. Er stösst dich weg.',
     'Dust. It slows you down.': 'Staub. Er bremst dich.',
     'Solar wind. It blows you along the streaks.': 'Sonnenwind. Er bläst dich den Streifen entlang.',
     'Gas giant. You crash in its rings.': 'Gasriese. In seinen Ringen stürzt du ab.',
     'Last level.': 'Letztes Level.',
-    'Drag anywhere to turn the rocket.': 'Ziehe irgendwo, um die Rakete zu drehen.',
+    'Drag anywhere to turn the rocket.': 'Zieh mit dem Finger, um die Rakete zu drehen.',
     'Slide to set how hard the boosters burn.': 'Schiebe, um den Schub der Booster einzustellen.',
     'Press Launch.': 'Drücke Start.',
     'The mark on the slider is the right power. Now find the aim.': 'Die Marke am Regler ist der richtige Schub. Jetzt noch zielen.',
@@ -71,8 +71,8 @@
     'My rocket': 'Meine Rakete', 'Ranking': 'Rangliste', 'Space facts': 'Weltraum-Fakten',
     '8 new levels today': 'Heute 8 neue Level', '8 new levels are ready': '8 neue Level bereit',
     'Yesterday is over. Today is a new set.': 'Gestern ist vorbei. Heute gibt es neue Level.',
-    'Done for today!': 'Fertig für heute!', 'Today mixes everything.': 'Heute ist alles gemischt.',
-    'This week’s prize:': 'Preis der Woche:', 'It ends tonight.': 'Er endet heute Nacht.',
+    'Done for today!': 'Für heute geschafft!', 'Today mixes everything.': 'Heute ist alles gemischt.',
+    'This week’s prize:': 'Preis der Woche:', 'It ends tonight.': 'Heute ist der letzte Tag.',
     'Tap to skip': 'Überspringen', 'test day': 'Testtag',
     // result
     'Close': 'Schliessen', 'Back home': 'Nach Hause', 'Your name in the ranking': 'Dein Name in der Rangliste',
@@ -142,7 +142,7 @@
     'A level in 3 tries or fewer gives a badge. Gold means first try.': 'Ein Level in höchstens 3 Versuchen gibt ein Abzeichen. Gold: auf Anhieb.',
     'You have reached all 12 places.': 'Du hast alle 12 Orte erreicht.', 'All 12 places reached': 'Alle 12 Orte erreicht', 'Open your album': 'Öffne dein Album',
     'Tap a badge to read about the place.': 'Tippe auf ein Abzeichen und lies über den Ort.',
-    'Your first stop is the Moon. It takes 4 badges.': 'Dein erster Halt ist der Mond. Er braucht 4 Abzeichen.',
+    'Your first stop is the Moon. It takes 4 badges.': 'Dein erster Halt ist der Mond. Dafür brauchst du 4 Abzeichen.',
     'The rim shows how you flew there. Gold: two thirds of the badges on the way were first tries. Silver: one third. Bronze: fewer.': 'Der Rand zeigt, wie du hingeflogen bist. Gold: zwei Drittel der Abzeichen unterwegs auf Anhieb. Silber: ein Drittel. Bronze: weniger.',
     'You got there with a bronze rim.': 'Du bist mit Bronzerand angekommen.', 'You got there with a silver rim.': 'Du bist mit Silberrand angekommen.', 'You got there with a gold rim.': 'Du bist mit Goldrand angekommen.',
     'Bronze': 'Bronze', 'Silver': 'Silber', 'Gold': 'Gold',
@@ -229,7 +229,7 @@
     [/^You’ve played (\d+) days in a row\.$/, function (x) { return x[1] + ' Tage in Folge gespielt.'; }],
     [/^Your best: (\d+) tr(?:y|ies)\.$/, function (x) { return 'Dein Bestwert: ' + tries(x[1]) + '.'; }],
     [/^You finished all 8 levels in (\d+) tr(?:y|ies)\.$/, function (x) { return 'Alle 8 Level in ' + triesIn(x[1]) + ' geschafft.'; }],
-    [/^You got to level (\d+) of (\d+)\.$/, function (x) { return 'Du bist bei Level ' + x[1] + ' von ' + x[2] + '.'; }],
+    [/^You got to level (\d+) of (\d+)\.$/, function (x) { return 'Bis Level ' + x[1] + ' von ' + x[2] + ' gekommen.'; }],
     [/^New levels in (?:(\d+) h )?(\d+) min\.$/, function (x) { return 'Neue Level in ' + (x[1] ? x[1] + ' h ' : '') + x[2] + ' min.'; }],
     [/^New space fact: (.+) \((.+)\)$/, function (x) { return 'Neuer Fakt: ' + tr(x[1]) + ' (' + part(x[2]) + ')'; }],
     [/^(\d+) new space facts, and (\d+) new parts for your rocket$/, function (x) { return x[1] + ' neue Fakten und ' + x[2] + ' neue Teile für deine Rakete'; }],
@@ -368,12 +368,17 @@
     }
   }
   node(document.body);
-  new MutationObserver(function (list) {
+  function onChange(list) {
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       if (r.type === 'childList') for (var j = 0; j < r.addedNodes.length; j++) node(r.addedNodes[j]);
       else if (r.type === 'characterData') node(r.target);
       else { var v = r.target.getAttribute(r.attributeName); if (v !== null) { var w = swap(v); if (w !== v) r.target.setAttribute(r.attributeName, w); } }
     }
-  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
+  var watch = new MutationObserver(onChange);
+  watch.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  // The game calls this before it measures anything it has just written. Without it the measuring happens while the
+  // words are still English, and the German words that follow are wider or take one more line.
+  root.FlybyLang.flush = function () { onChange(watch.takeRecords()); };
 })(window);
