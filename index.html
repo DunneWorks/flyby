@@ -23,8 +23,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/tilt-warp-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=0a9ca4f3">
-<link rel="stylesheet" href="look.css?v=0a9ca4f3">
+<link rel="stylesheet" href="style.css?v=703f2727">
+<link rel="stylesheet" href="look.css?v=703f2727">
 <style>
 /* The loading picture: the app's own sign, on the same blue the phone shows while it opens the app. It stays until the home screen is complete. */
 html { background: #2340C4; }
@@ -136,8 +136,7 @@ html { background: #2340C4; }
   <div class="flown-head" id="flown-head"><h2 id="flown-title">You flew this today</h2></div>
   <p class="opening-skip">Tap to skip</p>
   <div class="flown-foot" id="flown-foot">
-    <p class="flown-tom"><strong id="flown-tom"></strong></p>
-    <button type="button" class="launch" id="flown-next">Next</button>
+    <button type="button" class="launch" id="flown-next">Back to the Logbook</button>
     <button type="button" class="text" id="flown-again">Watch again</button>
   </div>
 </div>
@@ -152,14 +151,14 @@ html { background: #2340C4; }
 <div class="scrim" id="scrim" hidden></div>
 
 <section class="sheet" id="sheet-result" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="result-title" hidden>
-  <button type="button" class="icon close" data-close aria-label="Close">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
-  </button>
-  <h2 id="result-title" data-keep></h2>
-  <p class="sub" id="result-sub"></p>
-  <button type="button" class="result-sky" id="result-sky" data-keep hidden><canvas id="result-sky-pic" aria-hidden="true"></canvas></button>
-  <div class="res-rows" id="result-rows"></div>
-  <div class="actions"><button type="button" class="btn primary" id="btn-dock">Back home</button></div>
+  <canvas class="result-night" id="result-night" aria-hidden="true"></canvas>
+  <button type="button" class="result-sky" id="result-sky" data-keep></button>
+  <div class="result-words">
+    <h2 id="result-title" data-keep></h2>
+    <p class="sub" id="result-sub"></p>
+    <div class="res-rows" id="result-rows"></div>
+  </div>
+  <button type="button" class="launch" id="btn-dock">Back home</button>
 </section>
 
 <section class="sheet" id="sheet-arrive" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="arrive-title" hidden>
@@ -396,13 +395,13 @@ html { background: #2340C4; }
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="core.js?v=0a9ca4f3"></script>
-<script src="stories.js?v=0a9ca4f3"></script>
-<script src="de.js?v=0a9ca4f3"></script>
-<script src="space.js?v=0a9ca4f3"></script>
-<script src="flown.js?v=0a9ca4f3"></script>
-<script src="stars.js?v=0a9ca4f3"></script>
-<script src="app.js?v=0a9ca4f3"></script>
+<script src="core.js?v=703f2727"></script>
+<script src="stories.js?v=703f2727"></script>
+<script src="de.js?v=703f2727"></script>
+<script src="space.js?v=703f2727"></script>
+<script src="flown.js?v=703f2727"></script>
+<script src="stars.js?v=703f2727"></script>
+<script src="app.js?v=703f2727"></script>
 <script>
 /* If the game did not start, say so and offer a way out, instead of a page that does nothing.
  * A save is only touched when this version's own app.js ran and broke on it: then it is kept under another name for a fresh start. */

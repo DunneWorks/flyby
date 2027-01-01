@@ -24,7 +24,7 @@
   function audit() {
     var out = [], W = window.innerWidth, H = window.innerHeight;
     // the top open layer: a sheet if one is open, else home if shown, else the level
-    var sheet = document.querySelector('.sheet:not([hidden])'), home = document.getElementById('home');
+    var sheet = document.querySelector('.sheet:not([hidden]):not(.behind)'), home = document.getElementById('home');
     var fl = document.getElementById('flown');
     var root = fl && !fl.hidden && !fl.classList.contains('under') ? fl : (sheet || (home && !home.hidden ? home : document.body));
     // the ink stamp on the result floats over the page: it must not lie on the title, the date or the badges
@@ -71,18 +71,24 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function $(id) { return document.getElementById(id); }
   async function until(fn, ms) { for (var t = Date.now(); Date.now() - t < (ms || 9000) && !fn();) await sleep(50); }      // a busy computer needs longer, a broken page never gets there
-  async function shut() { [].forEach.call(document.querySelectorAll('.sheet:not([hidden]) [data-close]'), function (b) { b.click(); }); await sleep(1500); }   // the view flies back for 0.7 s and takes no taps meanwhile
+  async function shut() { [].forEach.call(document.querySelectorAll('.sheet:not([hidden]) [data-close]'), function (b) { b.click(); }); if (!$('sheet-result').hidden) { await sleep(700); $('btn-dock').click(); } await sleep(1500); }   // the view flies back for 0.7 s and takes no taps meanwhile
+  // A page off the home screen. A tap is ignored while the view still flies back, and on a busy computer that takes longer than a fixed
+  // wait: so look for the page, and tap once more if it is not there. Then wait until it stands still.
+  async function openPage(key, sheet) {
+    for (var i = 0; i < 2 && $(sheet).hidden; i++) { $(key).click(); await until(function () { return !$(sheet).hidden; }, 6000); }
+    await sleep(1100);
+  }
   function note(rep, key) { var a = audit(); if (a.length) rep[key] = a; }
   // Opens every page that hangs off the home screen and checks each one. Start on the home screen.
   async function walkHome() {
     var rep = {}, i, tabs;
     note(rep, 'home');
-    $('home-hangar').click(); await sleep(2700);
+    await openPage('home-hangar', 'sheet-hangar');
     if ($('sheet-hangar').hidden) rep.hangar = ['My rocket did not open'];
     tabs = document.querySelectorAll('#hangar-tabs button');
     for (i = 0; i < tabs.length; i++) { tabs[i].click(); await sleep(350); note(rep, 'my rocket, tab ' + (i + 1)); }
     await shut();
-    $('home-log').click(); await sleep(2300);
+    await openPage('home-log', 'sheet-stats');
     if ($('sheet-stats').hidden) rep.facts = ['Space facts did not open'];
     note(rep, 'space facts');
     var got = document.querySelector('#log-cards .tile:not(.locked)');
@@ -102,16 +108,17 @@
   // Checks the result page of a finished day. Start on the home screen of a day that is done.
   async function walkResult() {
     var rep = {};
-    // the day's flight comes first: the finished picture, then its key leads to the result
-    $('home-play').click(); await until(function () { return !$('flown').hidden; }); await until(function () { return $('flown').classList.contains('late'); }); await sleep(500);
-    if ($('flown').hidden) rep.flown = ['the picture of the day did not open'];
-    else { note(rep, 'flown'); $('flown-next').click(); await until(function () { return $('flown').hidden; }); await sleep(500); if (!$('flown').hidden) rep.flown = (rep.flown || []).concat('the picture of the day did not close'); }
+    // from home it goes straight to the result; the film plays only right after the last level
+    $('home-play').click(); await until(function () { return !$('sheet-result').hidden; }); await sleep(700);
+    if (!$('flown').hidden) rep.flown = ['the film started again from home'];
     if ($('sheet-result').hidden) rep.result = ['the result did not open'];
     note(rep, 'result');
     // it has to stay calm: one screen and few words
     var sh = $('sheet-result'), words = sh.innerText.trim().split(/\s+/).length;
     if (words > 40) rep.words = [words + ' words on the result page'];
-    if (innerWidth >= 360 && sh.scrollHeight > sh.clientHeight + 2) rep.tall = ['the result page scrolls: ' + sh.scrollHeight + ' of ' + sh.clientHeight];
+    var wd = sh.querySelector('.result-words'), sky = $('result-sky').getBoundingClientRect(), key = $('btn-dock').getBoundingClientRect();
+    if (innerWidth >= 360 && wd.scrollHeight > wd.clientHeight + 2) rep.tall = ['the result page scrolls: ' + wd.scrollHeight + ' of ' + wd.clientHeight];
+    if (sky.height < 84 || sky.top < 0 || key.bottom > innerHeight) rep.room = ['no room: stars ' + Math.round(sky.height) + ', key ends at ' + Math.round(key.bottom) + ' of ' + innerHeight];
     // the ranking opens from it, holds the name form while the day is not sent, and leads back
     if ($('result-rank')) {
       var sent = window.__flyby.game.rec.sent === true;
@@ -138,8 +145,8 @@
     if (!$('home').hidden) { $('home-play').click(); setTimeout(function () { if (!$('home').hidden) $('home-play').click(); }, 400); }
     var iv = setInterval(function () {
       if (!$('sheet-result').hidden) { clearInterval(iv); window.__regress.played = 'done'; return; }
-      // the flight at the end of the day: leave it alone if the caller wants to look, otherwise go on when its key is there
-      if (!$('flown').hidden) { if (window.__regress.hold) { clearInterval(iv); window.__regress.played = 'flown'; } else if ($('flown').classList.contains('late')) $('flown-next').click(); return; }
+      // the flight at the end of the day leads to the result by itself
+      if (!$('flown').hidden) { if (window.__regress.hold) { clearInterval(iv); window.__regress.played = 'flown'; } return; }
       if (Date.now() - t0 > 240000) { clearInterval(iv); window.__regress.played = 'stuck'; return; }
       if (!$('home').hidden) return;
       if (!$('sheet-arrive').hidden) { $('arrive-go').click(); return; }      // a place was reached
@@ -223,7 +230,7 @@
   // Checks the ending's last picture and its card. Needs a save that has found Voyager (store.trip.end); start on the home screen.
   async function walkEnding() {
     var rep = {};
-    $('home-trip').click(); await sleep(2600);
+    await openPage('home-trip', 'sheet-stats');
     note(rep, 'album');
     if ($('album-far').disabled) { rep.ending = ['Voyager has not been found in this save, so the film cannot be opened from the album']; await shut(); return await finish(rep); }
     $('album-far').click(); await sleep(900);
@@ -239,7 +246,7 @@
   // Space facts: every chapter in view once, a fact opened, and the card of a finished chapter if there is one.
   async function walkFacts() {
     var rep = {}, secs, i;
-    $('home-log').click(); await sleep(2400);
+    await openPage('home-log', 'sheet-stats');
     note(rep, 'facts top');
     secs = document.querySelectorAll('#log-cards .chapter');
     if (secs.length !== 6) rep.chapters = ['expected 6 chapters, found ' + secs.length];
@@ -311,7 +318,7 @@
       if (top > 320 && innerWidth < 500) rep.speed = ['the film goes too fast: ' + Math.round(top) + ' px a second'];
       $('flown').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(900);
       note(rep, 'an old day'); if (!$('flown').classList.contains('late')) rep.skip = ['a tap did not skip'];
-      if (document.querySelector('.flown-tom').offsetParent) rep.tom = ['an old day speaks about tomorrow'];
+      if (!$('flown-next').offsetParent) rep.key = ['an old day has no key back to the Logbook'];
       $('flown-next').click(); await sleep(500);
       if (!$('flown').hidden || $('sheet-stats').hidden || $('con-view').hidden) rep.back = ['did not come back to the constellation'];
     }
@@ -360,7 +367,7 @@
   // My rocket: every tab, every body put on in turn, and every locked part says how to get it
   async function walkRocket() {
     var rep = {}, a, i, tabs, n = 0;
-    $('home-hangar').click(); await sleep(2200);
+    await openPage('home-hangar', 'sheet-hangar');
     if ($('sheet-hangar').hidden) return { open: ['My rocket did not open'] };
     tabs = document.querySelectorAll('#hangar-tabs button');
     for (i = 0; i < tabs.length; i++) { tabs[i].click(); await sleep(350); a = audit(); if (a.length) rep['tab ' + tabs[i].getAttribute('data-tab')] = a; }
