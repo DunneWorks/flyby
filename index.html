@@ -38,6 +38,8 @@
       return '#from=' + out;
     } catch (e) { return ''; }
   }
+  // Typed without https: the browser would keep the progress made there apart, so go on to the secure address at once.
+  if (location.protocol === 'http:' && location.hostname === 'moonerang.seandunne.ch') { location.replace('https:' + location.href.slice(5)); return; }
   if (location.hostname === OLD) {
     if (/[?&](stand|library)\b/.test(location.search) || navigator.standalone === true || !window.fetch || !window.matchMedia || !matchMedia('(display-mode: browser)').matches) return;
     var t0 = Date.now(), playing = false, on = function () { playing = true; };
