@@ -220,13 +220,34 @@ for (const lang of ['en', 'de']) for (const k in sizes) for (const walk of [['wa
     must(!bad, w + ': ' + bad.slice(0, 700)); must(!r[1].length, w + ': ' + r[1]); must(lang === 'en' || !r[2].length, w + ', not in German: ' + r[2].slice(0, 5)); await p.close(); }
 });
 
-// What a new player owns after each of the first days, if every day is finished. SAY=1 prints it.
-check('unlocks: the first week', async (s, bag) => { const p = await bag(s.url + '__empty'), days = []; await p.eval('localStorage.clear();'); let had = null;
-  await p.on('Page.addScriptToEvaluateOnNewDocument', { source: clock('2027-01-04T10:00:00') + `Date.now(); window.__shift(864e5 * (+sessionStorage.getItem('n') || 0));` });
-  for (let d = 0; d <= 7; d++) { await p.eval(`sessionStorage.setItem('n', ${Math.max(0, d - 1)});`); await p.load(s.url + '?lang=en'); await p.eval('await T.up();'); if (d) { await p.eval(`__regress_day = 1;`).catch(() => 0); await p.eval(`if (!T.$('opening').hidden) T.$('opening').click(); await T.play(); await T.day({ 2: 1, 4: 1, 6: 2 });`); }
-    const own = await p.eval(`T.$('sheet-result') && !T.$('sheet-result').hidden && T.$('btn-dock').click(); await T.sleep(700); T.$('home-hangar').click(); await T.until('My rocket', function () { return !T.$('sheet-hangar').hidden; }); await T.sleep(200); var o = {}; ['body', 'paint', 'boost', 'trail', 'fx'].forEach(function (t) { document.querySelector('#hangar-tabs [data-tab="' + t + '"]').click(); var box = document.querySelector('[data-pane="' + t + '"]'); o[t] = [].map.call(box.querySelectorAll('.tile:not(.locked) strong'), function (x) { return x.textContent; }); }); return o;`);
-    const names = Object.entries(own).flatMap(([k, v]) => v.map(x => k + ': ' + x)), fresh = had ? names.filter(x => !had.includes(x)) : names; had = names; days.push(fresh.length); if (process.env.SAY) console.log('   ' + (d ? 'day ' + d : 'start') + '  ' + fresh.join(', ') + '   [' + Object.values(own).map(v => v.length).join(' ') + ']'); }
-  must(days[1] <= 2, 'the first day gives ' + days[1] + ' new things'); must(days.slice(1).every(n => n <= 3), 'too many in one day: ' + days); });
+// ---------- what you win and when ----------
+// Time runs six times as fast, so a whole week is played in a minute.
+const FAST = `(function () { var K = 6, p = performance.now.bind(performance), st = window.setTimeout, raf = window.requestAnimationFrame.bind(window); performance.now = function () { return p() * K; }; window.setTimeout = function (f, ms) { return st.apply(window, [f, (ms || 0) / K].concat([].slice.call(arguments, 2))); }; window.requestAnimationFrame = function (f) { return raf(function () { f(performance.now()); }); }; window.__real = function (ms) { return new Promise(function (r) { st(r, ms); }); }; })();`;
+const OWN = `T.$('home-hangar').click(); await T.until('My rocket', function () { return !T.$('sheet-hangar').hidden; }); var o = {}; ['body', 'paint', 'boost', 'trail', 'fx'].forEach(function (t) { document.querySelector('#hangar-tabs [data-tab="' + t + '"]').click(); o[t] = [].map.call(document.querySelectorAll('[data-pane="' + t + '"] .tile:not(.locked) strong'), function (x) { return x.textContent; }); }); return o;`;
+// What My rocket says will come today.
+const DUE = OWN.replace('.tile:not(.locked) strong', '.tile.locked').replace("return x.textContent; }); }); return o;", "return /Finish all 8 levels$|\\(today\\)/.test(x.textContent) ? x.querySelector('strong').textContent : ''; }).filter(Boolean); }); document.querySelector('#sheet-hangar [data-close]').click(); await T.sleep(600); return o;");
+const flat = own => Object.entries(own).flatMap(([k, v]) => v.map(x => k + ': ' + x));
+// He chose the start himself: two bodies, three paints, one pair of boosters, one trail, the plain effects. After that a finished day gives one thing.
+check('unlocks: a slow start, then one thing a day', async (s, bag) => { const p = await bag(s.url + '__empty'), days = []; await p.eval('localStorage.clear();'); let had = null;
+  await p.on('Page.addScriptToEvaluateOnNewDocument', { source: FAST + clock('2027-01-04T10:00:00') + `window.__shift(864e5 * (+sessionStorage.getItem('n') || 0));` });
+  for (let d = 0; d <= 7; d++) { await p.eval(`sessionStorage.setItem('n', ${Math.max(0, d - 1)});`); await p.load(s.url + '?lang=en'); await p.eval('await T.up();');
+    const due = d ? flat(await p.eval(DUE)) : [];
+    if (d) { await p.eval(`var skip = setInterval(function () { if (!T.$('flown').hidden && !T.$('flown').classList.contains('late')) T.$('flown').click(); }, 200); await T.play(); await T.day({ 2: 1, 4: 1 }); clearInterval(skip);`); await p.load(s.url + '?lang=en'); await p.eval('await T.up();'); }
+    const own = await p.eval(OWN), names = flat(own), fresh = had ? names.filter(x => !had.includes(x)) : names; had = names; days.push(fresh.length); if (process.env.SAY) console.log('   ' + (d ? 'day ' + d : 'start') + '  ' + fresh.join(', '));
+    const place = fresh.some(x => /Saturn V|Four-pack|Redstone|Storm|Apollo capsule/.test(x)); if (d) must(due.join() === (place ? '' : fresh.join()), 'day ' + d + ' promised "' + due + '" and gave "' + fresh + '"');
+    if (!d) must(Object.values(own).map(v => v.length).join() === '2,3,2,1,2', 'a new player has ' + JSON.stringify(own)); }
+  must(days.slice(1).every(n => n === 1), 'new things on each day: ' + days.slice(1)); });
+// A new version may move where a part comes from, but never takes one away.
+if (process.env.OLD) for (const [what, save] of Object.entries({
+  'a new player': {}, 'after Mars': { trip: { fuel: 14, got: [3, 2], leg: [0, 0], days: {} }, stories: { 0: 1, 9: 1 }, look: { body: 'lander', paint: 'bluebird', trail: 'line', boost: 'none' } },
+  'after Europa': { trip: { fuel: 60, got: [3, 2, 1, 3, 2, 2], leg: [0, 0], days: {} }, stories: { 0: 1, 3: 1, 6: 1, 8: 1, 9: 1, 12: 1, 26: 1 }, look: { body: 'plane', paint: 'mint', trail: 'line', boost: 'darts' } },
+  'after the whole trip': { trip: { fuel: 170, got: [3, 2, 1, 3, 2, 2, 3, 3, 3, 1, 1, 2], leg: [0, 0], days: {}, lap: 1, pos: 0, lf: 0, end: '2026-12-30' }, stories: Object.fromEntries([...Array(36).keys()].map(n => [n, 1])), look: { body: 'shuttle', paint: 'classic', trail: 'comet', boost: 'none' } },
+  'from before the facts': { kept: undefined, stories: undefined, stats: { played: 6, cleared: 5, streak: 3, best: 3, last: '2026-12-31', bestRun: 18 }, look: { body: 'capsule', paint: 'night', trail: 'morse', boost: 'tanks' } } })) check('unlocks: nobody loses a part, ' + what, async (s, bag) => {
+  const look = `var L = __flyby.store.look; return [L.body, L.paint, L.boost, L.trail].join();`, seed = seedSave(save).replace('kept: []', save.kept === undefined && 'kept' in save ? 'kept: undefined' : 'kept: []');
+  s.old = true; const a = await bag(s.url + '?lang=en', { init: seed }); const was = flat(await a.eval('await T.up();' + OWN)), wore = await a.eval(look), kept = await a.eval(`return localStorage.getItem('flyby.v3');`);
+  s.old = false; const b = await bag(s.url + '?lang=en', { init: `if (!localStorage.getItem('flyby.v3')) localStorage.setItem('flyby.v3', ${JSON.stringify(kept)});` }); const is = flat(await b.eval('await T.up();' + OWN)), wears = await b.eval(look);
+  if (process.env.SAY) console.log('   ' + what + ': ' + was.length + ' before, ' + is.length + ' now, new: ' + is.filter(x => !was.includes(x)).join(', '));
+  must(was.every(x => is.includes(x)), 'lost: ' + was.filter(x => !is.includes(x))); must(wears === wore, 'flew ' + wore + ', now ' + wears); });
 // Not a check: a strip of pictures of the start, for the eye. STRIP=/folder node tools/audit.mjs strip
 if (process.env.STRIP) check('strip', async (s, bag) => { s.net = 'uneven'; const p = await bag('', { dpr: 1, cpu: 3, init: seedSave({ kept: ['shuttle'], look: { body: 'shuttle', paint: 'classic', boost: 'none', trail: 'line' } }) }); p.load(s.url, 1); const t = Date.now(); for (let i = 0; i < 16; i++) { await sleep(Math.max(0, t + (i + 1) * 200 - Date.now())); await p.shot(path.join(process.env.STRIP, 's' + String(i).padStart(2, '0') + '.png')).catch(() => 0); } });
 // ---------- run ----------

@@ -127,6 +127,7 @@
     if (!r.shots.every(function (v) { return Array.isArray(v) && isFinite(v[0]) && isFinite(v[1]) && typeof v[0] === 'number' && typeof v[1] === 'number'; })) return false;
     if (r.done === 'won' && r.used.length < C.STAGES) r.done = null;
     ['log', 'hops', 'chapters', 'facts'].forEach(function (p) { if (r[p] !== undefined && !Array.isArray(r[p])) delete r[p]; });
+    if (r.prize !== undefined && !(r.prize >= 0 && r.prize < PLACES_N && r.prize % 1 === 0)) delete r.prize;
     if (r.hops) r.hops = r.hops.filter(function (i) { return PLACES_N > i && i >= 0; });
     return true;
   }
@@ -1355,19 +1356,24 @@
   // therefore turned to the same view: a little shorter, and everything that runs round the hull bends down in the middle, because the
   // near side of a tube sits lower in such a view. Works on the finished picture, so every paint, mural and booster is turned too.
   var VIEW = { cos: 0.889, sin: 0.458 }, turned = false;
+  // Where the boosters sit: [how far from the middle, how far back]. The outer two of four are drawn first, behind the inner two.
+  function boosterSpots(Bp, offp) { return (Bp.four ? [[offp + Bp.wid * 1.7, 1.5]] : []).concat([[offp, 0]]); }
+  function putBoosters(g, bs, Bp, offp) {
+    boosterSpots(Bp, offp).forEach(function (p) { for (var sd = -1; sd <= 1; sd += 2) g.drawImage(bs, -4.3 - Bp.len - p[1], sd * p[0] - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1); });
+  }
   function turnedSprite(spr, Bd, bs, Bp, offp) {
     var key = Bp ? Bp.id : 'none', kept = spr.turned || (spr.turned = {});
     if (kept[key] && kept[key].bs === bs) return kept[key];
     var q = Math.min(44, spr.width / Bd.draw[1]), sh = Bd.draw[1] * spr.height / spr.width, dy = Bd.dy || 0;
-    var half = Math.max(sh / 2 + Math.abs(dy), Bp ? offp + Bp.wid * 1.1 : 0) + 0.2, x0 = Math.min(Bd.draw[0], Bp ? -4.5 - Bp.len : 0) - 0.2, x1 = Bd.draw[0] + Bd.draw[1] + 0.2;
+    var half = Math.max(sh / 2 + Math.abs(dy), Bp ? boosterSpots(Bp, offp)[0][0] + Bp.wid * 1.1 : 0) + 0.2, x0 = Math.min(Bd.draw[0], Bp ? -4.5 - Bp.len - boosterSpots(Bp, offp)[0][1] : 0) - 0.2, x1 = Bd.draw[0] + Bd.draw[1] + 0.2;
     var w = Math.ceil((x1 - x0) * q), h = Math.ceil(half * 2 * q), flat = document.createElement('canvas'); flat.width = w; flat.height = h;
     var f = flat.getContext('2d'); f.setTransform(q, 0, 0, q, -x0 * q, half * q); f.imageSmoothingQuality = 'high';
     f.drawImage(spr, Bd.draw[0], -sh / 2 + dy, Bd.draw[1], sh);
-    if (Bp) for (var sd = -1; sd <= 1; sd += 2) f.drawImage(bs, -4.3 - Bp.len, sd * offp - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1);
+    if (Bp) putBoosters(f, bs, Bp, offp);
     var src = f.getImageData(0, 0, w, h).data, out = document.createElement('canvas'); out.width = w; out.height = h;
     var o = out.getContext('2d'), im = o.createImageData(w, h), dst = im.data, X, Y, i, mid = half * q;
     // the round parts side by side: where their middle line is and how thick they are; the hull gets thinner with its outline towards the nose
-    var rounds = (Bd.rounds || [[0, Bd.hw]]).concat(Bp ? [[-offp, Bp.wid], [offp, Bp.wid]] : []), hull = new Float32Array(w);
+    var rounds = (Bd.rounds || [[0, Bd.hw]]).concat(Bp ? [].concat.apply([], boosterSpots(Bp, offp).reverse().map(function (p) { return [[-p[0], Bp.wid], [p[0], Bp.wid]]; })) : []), hull = new Float32Array(w);
     for (X = 0; X < w; X++) { for (Y = Math.round(mid), i = 0; Y > 0 && src[((Y - 1) * w + X) * 4 + 3] > 128; Y--) i++; hull[X] = i; }
     for (Y = 0; Y < h; Y++) {
       var ya = (Y - mid) / q, best = null;
@@ -1432,16 +1438,14 @@
       // The painted rocket, with its boosters over the fins.
       var spr = rocketSprite(e, P, Bd), sh = Bd.draw[1] * spr.height / spr.width;
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      var withB = boosters && ART.booster, Bp = withB ? (boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters) : null, offp = withB ? Bd.hw + Bp.wid : 0, bs = withB ? boosterSprite(e, Bp, P) : null, sd;
+      var withB = boosters && ART.booster, Bp = withB ? (boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters) : null, offp = withB ? Bd.hw + Bp.wid : 0, bs = withB ? boosterSprite(e, Bp, P) : null;
       if (turned) {
         var T = turnedSprite(spr, Bd, bs, Bp, offp); g.drawImage(T.c, T.x, T.y, T.w, T.h);
         if (P.mural && now && !reduceMotion) { g.scale(VIEW.cos, 1); glitter(g, spr, P, Bd, sh, now, flame); }
         g.restore(); return;
       }
       g.drawImage(spr, Bd.draw[0], -sh / 2 + (Bd.dy || 0), Bd.draw[1], sh);
-      if (withB) {
-        for (sd = -1; sd <= 1; sd += 2) g.drawImage(bs, -4.3 - Bp.len, sd * offp - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1);
-      }
+      if (withB) putBoosters(g, bs, Bp, offp);
       if (P.mural && now && !reduceMotion) glitter(g, spr, P, Bd, sh, now, flame);
       g.restore();
       return;
@@ -1529,13 +1533,13 @@
   function pc(e, key) { return key && key.charAt(0) === '#' ? key : e[key]; }
   var PAINTS = [
     { id: 'classic', name: 'Factory', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', how: '', ok: function () { return true; } },
+    { id: 'bluebird', name: 'Pale blue', hull: '#F5F0E1', nose: '#2B6FD6', fin: '#2B6FD6', win: 'ink', stripes: '#2B6FD6', how: '', ok: function () { return true; } },
+    { id: 'mint', name: 'Little green', hull: '#DFF5E6', nose: '#1E9E7A', fin: '#1E9E7A', win: 'ink', how: '', ok: function () { return true; } },
     { id: 'sunday', name: 'Sunday best', hull: 'fg', nose: 'b', fin: 'b', win: 'ink', how: 'Finish all 8 levels in a day.', ok: function (s) { return s.cleared >= 1; } },
     { id: 'racer', name: 'Grand Tour', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', stripes: 'a', how: 'Finish all 8, 3 days in a row.', ok: function (s) { return s.best >= 3; } },
     { id: 'pilot', name: 'Test pilot', hull: 'fg', nose: 'ink', fin: 'ink', win: 'ink', checks: 'ink', how: 'Finish all 8 on 5 days.', ok: function (s) { return s.cleared >= 5; } },
     { id: 'night', name: 'Night flight', hull: 'ink', nose: 'b', fin: 'fg', win: 'b', edge: 'fg', how: 'Finish all 8 in 20 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 20; } },
     { id: 'candy', name: 'Sunbeam', hull: 'a', nose: 'fg', fin: 'b', win: 'ink', stripes: 'fg', how: 'Finish all 8, 7 days in a row.', ok: function (s) { return s.best >= 7; } },
-    { id: 'bluebird', name: 'Pale blue', hull: '#F5F0E1', nose: '#2B6FD6', fin: '#2B6FD6', win: 'ink', stripes: '#2B6FD6', how: 'Play on 2 days.', ok: function (s) { return s.played >= 2; } },
-    { id: 'mint', name: 'Little green', hull: '#DFF5E6', nose: '#1E9E7A', fin: '#1E9E7A', win: 'ink', how: 'Play on 4 days.', ok: function (s) { return s.played >= 4; } },
     { id: 'flamingo', name: 'Venus', hull: '#FF9DBB', nose: '#FBEFE3', fin: '#C22C74', win: 'ink', how: 'Finish all 8, 2 days in a row.', ok: function (s) { return s.best >= 2; } },
     { id: 'bumble', name: 'Pioneer', hull: '#F6C453', nose: '#1C2230', fin: '#1C2230', win: 'ink', stripes: '#1C2230', how: 'Finish all 8 on 10 days.', ok: function (s) { return s.cleared >= 10; } },
     { id: 'shadow', name: 'Shadow', hull: '#14151C', nose: '#FF8A2B', fin: '#FF8A2B', win: 'b', edge: '#FF8A2B' },
@@ -1583,6 +1587,10 @@
     { id: 'darts', name: 'Darts', len: 4.6, wid: 0.95, tip: 'point', how: 'Play on 3 days.', ok: function (s) { return s.played >= 3; } },
     { id: 'heavy', name: 'Heavy lifters', len: 4.1, wid: 1.7, band: 'fg', how: 'Finish all 8 on 2 days.', ok: function (s) { return s.cleared >= 2; } },
     { id: 'tanks', name: 'Gold tanks', len: 3.6, wid: 1.35, col: 'b', band: 'ink', how: 'Finish all 8 in 24 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 24; } },
+    // four: two on each side
+    { id: 'four', name: 'Four-pack', place: 1, four: true, len: 3.3, wid: 0.95 },
+    { id: 'long', name: 'Long tanks', len: 6, wid: 1, col: 'fg', band: 'a', ok: function () { return false; } },
+    { id: 'titans', name: 'Titans', place: 7, len: 5.6, wid: 1.8, col: '#B9BBC2', band: '#FF8A2B' },
     { id: 'white', name: 'Whitewalls', pack: true, len: 3.9, wid: 1.45, col: 'fg', band: 'a', how: 'Supporter set', ok: backer }
   ];
   BOOSTS.push({ id: 'none', name: 'None', none: true, len: 0, wid: 0, how: '', ok: function () { return true; } });
@@ -1598,12 +1606,18 @@
   var RINGS = [
     { id: 'ripple', name: 'Ripple', how: '', ok: function () { return true; } },
     { id: 'burst', name: 'Starburst', how: 'Finish all 8 levels in a day.', ok: function (s) { return s.cleared >= 1; } },
-    { id: 'confetti', name: 'Confetti', how: 'Clear four days.', ok: function (s) { return s.cleared >= 4; } }
+    { id: 'confetti', name: 'Confetti', how: 'Clear four days.', ok: function (s) { return s.cleared >= 4; } },
+    { id: 'pulsar', name: 'Pulsar', ok: function () { return false; } },
+    { id: 'storm', name: 'Storm', place: 3 },
+    { id: 'works', name: 'Fireworks', place: 9 }
   ];
   var EXITS = [
     { id: 'burn', name: 'Burn', how: '', ok: function () { return true; } },
     { id: 'stardust', name: 'Stardust', how: 'Play on 3 days.', ok: function (s) { return s.played >= 3; } },
-    { id: 'hoops', name: 'Hoops', how: 'Finish all 8 in 22 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 22; } }
+    { id: 'hoops', name: 'Hoops', how: 'Finish all 8 in 22 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 22; } },
+    { id: 'dots', name: 'Blue dots', ok: function () { return false; } },
+    { id: 'rainbow', name: 'Rainbow', place: 5 },
+    { id: 'light', name: 'Light speed', place: 11 }
   ];
   function trailStyle(g, e, id) {
     if (id === 'crumbs') { g.lineWidth = 3.8; g.lineCap = 'round'; g.setLineDash([0.1, 7.5]); }
@@ -1643,6 +1657,43 @@
         g.save(); g.translate(x + Math.cos(a) * r0, y + Math.sin(a) * r0 + t * t * 12); g.rotate(t * 5 + j);
         g.fillStyle = rgba(cols[j % 3], 1 - t * t); g.fillRect(-1.8, -1.2, 3.6, 2.4); g.restore();
       }
+    } else if (style === 'pulsar') {
+      // two beams sweep round like a lighthouse, as a pulsar's do
+      var sweep = 0.5 + t * 7.5, far = R + reach * 1.5, beam = g.createRadialGradient(x, y, R, x, y, far), side;
+      beam.addColorStop(0, rgba(e.b, 1 - t * t * t)); beam.addColorStop(0.5, rgba(e.fg, 0.7 * (1 - t * t))); beam.addColorStop(1, rgba(e.fg, 0));
+      g.fillStyle = beam;
+      for (side = 0; side < 2; side++) {
+        a = sweep + side * Math.PI;
+        g.beginPath(); g.arc(x, y, R, a - 0.1, a + 0.1); g.lineTo(x + Math.cos(a + 0.26) * far, y + Math.sin(a + 0.26) * far);
+        g.arc(x, y, far, a + 0.26, a - 0.26, true); g.fill();
+      }
+      g.strokeStyle = rgba(e.b, 1 - t); g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, R + 2.4, 0, Math.PI * 2); g.stroke();
+    } else if (style === 'storm') {
+      // three arms wind outwards, like a storm on Jupiter seen from above: each is one shape, thick at the ring and pointed at the end
+      for (j = 0; j < 3; j++) {
+        var arm = j * Math.PI * 2 / 3 + t * 5, s, a1, r1, w1, inner = [], n = 26;
+        g.fillStyle = rgba([e.b, e.fg, e.a][j], 1 - t * t); g.beginPath();
+        for (s = 0; s <= n; s++) {
+          a1 = arm + s / n * 2.7; r1 = R + 1.5 + k * reach * 1.1 * s / n; w1 = (1.2 + 3.4 * (1 - t)) * Math.sin(Math.PI * Math.pow((s + 1) / (n + 1), 0.55));
+          g.lineTo(x + Math.cos(a1) * (r1 + w1), y + Math.sin(a1) * (r1 + w1)); inner.push([x + Math.cos(a1) * (r1 - w1), y + Math.sin(a1) * (r1 - w1)]);
+        }
+        inner.reverse().forEach(function (q) { g.lineTo(q[0], q[1]); }); g.closePath(); g.fill();
+      }
+    } else if (style === 'works') {
+      // five small fireworks around the ring, one after the other
+      var hues = ['#FFD152', '#FF6F91', '#7FE3FF', '#B8F26B', '#FF9A4A'], q, u, cx, cy, ca, m;
+      g.lineCap = 'round';
+      for (j = 0; j < 5; j++) {
+        u = (t - j * 0.1) / 0.56; if (u <= 0 || u >= 1) continue;
+        a = j * 2.513 - 1.2; r0 = R + reach * 0.62; cx = x + Math.cos(a) * r0; cy = y + Math.sin(a) * r0; m = 1 - Math.pow(1 - u, 3);
+        for (q = 0; q < 26; q++) {
+          // long and short sparks by turns: a fading tail, a bright point at its end, falling a little
+          ca = q * Math.PI / 13 + j; r1 = reach * (q % 2 ? 0.6 : 0.36) * m; var tx = cx + Math.cos(ca) * r1, ty = cy + Math.sin(ca) * r1 + u * u * reach * 0.16;
+          g.strokeStyle = rgba(hues[j], 0.55 * (1 - u)); g.lineWidth = 1.1;
+          g.beginPath(); g.moveTo(cx + Math.cos(ca) * r1 * 0.35, cy + Math.sin(ca) * r1 * 0.35); g.lineTo(tx, ty); g.stroke();
+          g.fillStyle = rgba(q % 4 === 1 ? '#FFFFFF' : hues[j], 1 - u * u * u); g.beginPath(); g.arc(tx, ty, 1.5 * (1 - u * 0.6), 0, Math.PI * 2); g.fill();
+        }
+      }
     } else {
       g.strokeStyle = rgba(e.b, 1 - t); g.lineWidth = 3 * (1 - t) + 0.6;
       g.beginPath(); g.arc(x, y, R + k * reach, 0, Math.PI * 2); g.stroke();
@@ -1653,8 +1704,41 @@
     var dd = 30 * t + 900 * t * t, dx = f.x + f.ux * dd, dy = f.y + f.uy * dd, tail = Math.min(dd, 260), j, s, age, sx, sy;
     var tg = g.createLinearGradient(dx, dy, dx - f.ux * tail, dy - f.uy * tail);
     tg.addColorStop(0, rgba(e.fg, 0.85)); tg.addColorStop(1, rgba(e.fg, 0));
+    if (style === 'rainbow') {
+      // five bands behind the rocket, one next to the other
+      ['#FF5A4F', '#FF9F3D', '#FFD94A', '#58D68A', '#4FA8FF'].forEach(function (c, n) {
+        var o = (n - 2) * 2.5, bg = g.createLinearGradient(dx, dy, dx - f.ux * tail, dy - f.uy * tail);
+        bg.addColorStop(0, rgba(c, 0.95)); bg.addColorStop(0.55, rgba(c, 0.8)); bg.addColorStop(1, rgba(c, 0));
+        g.strokeStyle = bg; g.lineWidth = 2.7; g.lineCap = 'butt';
+        g.beginPath(); g.moveTo(dx - f.uy * o, dy + f.ux * o); g.lineTo(dx - f.ux * tail - f.uy * o, dy - f.uy * tail + f.ux * o); g.stroke();
+      });
+      return { x: dx, y: dy };
+    }
+    if (style === 'light') {
+      // everything around the rocket is drawn out into lines, the nearer to it the longer
+      for (j = 0; j < 22; j++) {
+        var across = (j * 17 % 45) - 22, near = 1 - Math.abs(across) / 26, head = dd - 6 - (j * 29 % 50) * 0.5, len = Math.min(Math.max(0, head), (30 + 190 * near) * Math.min(1, dd / 160)), o2 = across * 0.62;
+        if (len < 3) continue;
+        sx = f.x + f.ux * head - f.uy * o2; sy = f.y + f.uy * head + f.ux * o2;
+        var lg = g.createLinearGradient(sx, sy, sx - f.ux * len, sy - f.uy * len);
+        lg.addColorStop(0, rgba(j % 3 ? '#FFFFFF' : '#8FD3FF', 0.95 * (0.35 + 0.65 * near))); lg.addColorStop(1, rgba('#8FD3FF', 0));
+        g.strokeStyle = lg; g.lineWidth = 0.7 + 1.5 * near; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - f.ux * len, sy - f.uy * len); g.stroke();
+      }
+      return { x: dx, y: dy };
+    }
     g.strokeStyle = tg; g.lineWidth = 3.4; g.lineCap = 'round';
     g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx - f.ux * tail, dy - f.uy * tail); g.stroke();
+    if (style === 'dots') {
+      // pale blue dots stay behind and drift apart
+      for (j = 1; j < 34; j++) {
+        s = j * 8; if (dd < s) break; age = Math.min(1, (dd - s) / 330);
+        var out = ((j * 7) % 5 - 2) * (2.4 + 5 * age), rr = (1.5 + (j * 3) % 4 * 0.75) * (1 + 0.7 * age);
+        sx = f.x + f.ux * s - f.uy * out; sy = f.y + f.uy * s + f.ux * out;
+        g.fillStyle = rgba(j % 3 ? '#8CC4FF' : '#CFE6FF', 0.95 * (1 - age)); g.beginPath(); g.arc(sx, sy, rr, 0, Math.PI * 2); g.fill();
+      }
+      return { x: dx, y: dy };
+    }
     if (style === 'stardust') {
       for (j = 1; j < 14; j++) {
         s = j * 24; if (dd < s) break; age = Math.min(1, (dd - s) / 320);
@@ -1679,7 +1763,7 @@
     { id: 'needle', name: 'Needle', art: 'needle', nose: 0.78, noseAll: 0.82, fin: 0.25, bell: 0.05, glass: [0.52, 0.61],
       stripes: [[0.27, 0.288], [0.302, 0.32]], checks: [0.27, 0.33, 0.0145], draw: [-10.4, 24], hw: 1.15, flame: [-2.3, 0.8], how: 'Finish all 8 levels in a day.', ok: function (s) { return s.cleared >= 1; } },
     { id: 'capsule', name: 'Capsule', art: 'capsule', nose: 0.84, noseAll: 0.885, fin: 0.36, bell: 0.108, glass: [0.49, 0.67],
-      stripes: [[0.4, 0.42], [0.44, 0.46]], checks: [0.395, 0.465, 0.0235], draw: [-7.4, 17.5], hw: 3.2, flame: [0.9, 1.25], how: 'Play on 3 days.', ok: function (s) { return s.played >= 3; } },
+      stripes: [[0.4, 0.42], [0.44, 0.46]], checks: [0.395, 0.465, 0.0235], draw: [-7.4, 17.5], hw: 3.2, flame: [0.9, 1.25], how: '', ok: function () { return true; } },
     // Seven real ones, built to their real measurements as tin toys (flyby-looks/bodies/build.py, sources in SOURCES.md there).
     // No maker's names or logos. Six come with places on the trip. The Space Shuttle is the hardest thing to get in the game: it takes all 36 space facts.
     // gold: gold and orange parts keep their own colour. real: what Factory paint looks like on it, the colours it really had.
@@ -1688,7 +1772,7 @@
       stripes: [[0.515, 0.525], [0.535, 0.545]], checks: [0.5, 0.55, 0.0125], draw: [-13, 27], hw: 1.5, flame: [-4.6, 0.85],
       real: { hull: '#FFFEFA', nose: '#FFFEFA', fin: '#FFFEFA', win: 'ink' },
       photo: ['A Saturn V before its first flight, November 1967', 'NASA', 1], line: 'The Saturn V took people to the Moon from 1968 to 1972. It was 111 metres tall and flew 13 times.' },
-    { id: 'lander', name: 'Moon lander', art: 'lander', place: 1, gold: true, nose: 2, noseAll: 3, fin: 2, bell: 0.228, glass: [0.69, 0.9],
+    { id: 'lander', name: 'Moon lander', art: 'lander', place: 8, gold: true, nose: 2, noseAll: 3, fin: 2, bell: 0.228, glass: [0.69, 0.9],
       stripes: [[0.532, 0.557], [0.582, 0.607]], checks: [0.526, 0.625, 0.02], draw: [-5.5, 9.27], hw: 3.2, flame: [3.78, 0.9],
       // at the station its legs are folded under it, as on the way to the Moon
       docked: { id: 'landerfold', art: 'landerfold', dockSize: 0.92, port: 0.66, draw: [-5.95, 9.72], hw: 2.9, bell: 0.263, glass: [0.71, 0.9], stripes: [[0.553, 0.577], [0.6, 0.624]], checks: [0.548, 0.642, 0.02] },
@@ -1698,7 +1782,7 @@
       stripes: [[0.19, 0.2], [0.21, 0.22]], checks: [0.16, 0.22, 0.012], draw: [-12, 25], hw: 1.1, flame: [-3.6, 0.7],
       real: { hull: '#FFFEFA', nose: '#D8412C', fin: '#26272B', rim: '#D8412C', win: 'ink' },
       photo: ['The rocket with Freedom 7 lifts off, 5 May 1961', 'NASA', 1], line: 'On 5 May 1961 a Redstone took Alan Shepard into space, the first American up there. The flight lasted 15 minutes.' },
-    { id: 'plane', name: 'X-15', art: 'plane', place: 3, port: 0.64, nose: 0.85, noseAll: 2, fin: 0.6, bell: 0.04, glass: [0.77, 0.87],
+    { id: 'plane', name: 'X-15', art: 'plane', place: 10, port: 0.64, nose: 0.85, noseAll: 2, fin: 0.6, bell: 0.04, glass: [0.77, 0.87],
       stripes: [[0.55, 0.565], [0.58, 0.595]], checks: [0.55, 0.61, 0.02], draw: [-10.4, 22], hw: 1.9, flame: [-1.9, 0.9],
       real: { hull: '#55565E', nose: '#55565E', fin: '#4C4D55', win: '#8FA6B5' },
       photo: ['A NASA drawing of the X-15, 1961', 'NASA', 0.8], line: 'In 1967 the X-15 flew at 7,274 kilometres an hour. It was dropped from under the wing of a bomber and flew for about ten minutes.' },
@@ -1715,21 +1799,29 @@
       real: { hull: '#FFFEFA', nose: '#FFFEFA', fin: '#FBF9F2', win: 'ink' },
       photo: ['Endeavour near the space station, February 2010', 'NASA', 0.656], line: 'The Space Shuttle took off like a rocket and came home like a plane. It flew 135 times between 1981 and 2011, four of them with the Swiss astronaut Claude Nicollier on board.' }
   ];
-  BODIES.forEach(function (b) {
-    if (b.place === undefined && !b.every) return;
-    b.real.id = 'real-' + b.id;
-    b.how = b.every ? 'Find all 36 space facts.' : 'Reach ' + PLACES[b.place].to;
-    b.ok = function () { return isKept(b.id) || (b.every ? factsHave() === FACT_ORDER.length : store.trip.got.length > b.place); };
-  });
+  // In the order in which they come, so the next one to get is never at the end.
+  BODIES.sort(function (a, b) { var at = function (x) { return x.every ? 99 : x.place !== undefined ? 10 + x.place : x.id === 'classic' ? 0 : x.id === 'capsule' ? 1 : 2; }; return at(a) - at(b); });
+  BODIES.forEach(function (b) { if (b.real) b.real.id = 'real-' + b.id; });
   function isKept(id) { return !!store.kept && store.kept.indexOf(id) >= 0; }
   function factsHave() { var k = 0; CHAPTERS.forEach(function (c) { k += chapterHave(c); }); return k; }
   var LOOKS = { paint: PAINTS, boost: BOOSTS, trail: TRAILS, ring: RINGS, exit: EXITS, body: BODIES };
+  // Every place of the trip gives something: a real rocket at every second one, boosters or an effect at those in between (place: its number in PLACES).
+  function placeWord(i) { return i === PLACES.length - 1 ? 'the edge' : PLACES[i].to; }
+  Object.keys(LOOKS).forEach(function (kind) {
+    LOOKS[kind].forEach(function (item) {
+      item.kind = kind;
+      if (item.place === undefined && !item.every) return;
+      item.how = item.every ? 'Find all 36 space facts.' : 'Reach ' + placeWord(item.place);
+      item.ok = function () { return isKept(item.id) || (item.every ? factsHave() === FACT_ORDER.length : store.trip.got.length > item.place); };
+    });
+  });
+  function prizeAt(i) { for (var k in LOOKS) for (var j = 0; j < LOOKS[k].length; j++) if (LOOKS[k][j].place === i) return LOOKS[k][j]; return null; }
   // ---------- Space facts give the rocket its parts ----------
   // Every part you can win comes from one of the 36 facts in stories.js; the number is the fact's place there.
-  var FACT_OF = { sunday: 22, racer: 1, pilot: 27, night: 4, candy: 34, bluebird: 0, mint: 6, flamingo: 19, bumble: 32,
+  var FACT_OF = { sunday: 22, racer: 1, pilot: 27, night: 4, candy: 34, flamingo: 19, bumble: 32,
     shadow: 5, shield: 8, solar: 9, farside: 14, mirror: 15, moondust: 18, neptune: 20, jupiter: 23, eclipse: 25, tail: 29, mercury: 30, deep: 31, polar: 33, halley: 35,
-    darts: 2, heavy: 13, tanks: 11, crumbs: 28, comet: 12, morse: 7, beads: 10, burst: 17, confetti: 26, stardust: 16, hoops: 21, needle: 24, capsule: 3 };
-  // One fact a day, for finishing all 8. On a themed day it is a fact about that day's thing while there is one left; otherwise the next of the others.
+    darts: 2, heavy: 13, tanks: 11, crumbs: 28, comet: 12, morse: 7, beads: 10, burst: 17, confetti: 26, stardust: 16, hoops: 21, needle: 24, dots: 0, long: 3, pulsar: 6 };
+  // A finished day gives one new thing and never two: what waits at the place reached that day, or else one fact with its part. On a themed day it is a fact about that day's thing while there is one left; otherwise the next of the others.
   var FACT_FEATURE = { 4: 'hole', 5: 'hole', 25: 'hole', 6: 'pulsar', 7: 'pulsar', 27: 'pulsar', 26: 'gates', 28: 'dust', 9: 'wind', 29: 'wind', 21: 'giant', 22: 'giant', 23: 'giant' };
   // Each chapter has a real photograph (art/ch-<id>.webp, 1080 by 810; sources in flyby-looks/real/SOURCES.md), with a line
   // saying what it shows. NASA asks to be named as the source, and the black hole picture must carry its credit next to it,
@@ -1786,6 +1878,12 @@
       });
     });
     if (first) { store.kept = kept; saveStore(); }
+    // In flyby-82 two rockets moved to places further out. Whoever had them keeps them.
+    if (store.rules !== 2) {
+      var been = isObj(store.trip) && Array.isArray(store.trip.got) ? store.trip.got.length : 0;
+      [['lander', 1], ['plane', 3]].forEach(function (m) { if (been > m[1] && !isKept(m[0])) store.kept.push(m[0]); });
+      store.rules = 2; saveStore();
+    }
   }());
   // A present: a link with ?gift=<word> puts parts on this phone for good and flies them straight away. As with the badges,
   // only a fingerprint of the word is here.
@@ -1800,7 +1898,7 @@
     });
     try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]gift=[^&]*/, '').replace(/^&/, '?')); } catch (e) { /* stays in the address */ }
   }());
-  function partShort(p) { return p ? p.item.name + ' ' + KIND_WORD[p.kind] : ''; }
+  function partShort(p) { var x = p && (p.item || p); return x ? x.name + ' ' + KIND_WORD[x.kind] : ''; }
   function nextDayFact() { for (var i = 0; i < FACT_ORDER.length; i++) if (PART_OF[FACT_ORDER[i]] && !hasFact(FACT_ORDER[i])) return FACT_ORDER[i]; return -1; }
   function nextFeatureFact(f) { for (var i = 0; i < STORIES.length; i++) if (FACT_FEATURE[i] === f && !hasFact(i)) return i; return -1; }
   function findFact(n) {
@@ -1818,31 +1916,41 @@
     var th = C.themeOf(game.key), n = th ? nextFeatureFact(th) : -1;
     return n < 0 ? nextDayFact() : n;
   }
-  // A new player finds their first fact after level 3, so they see early that a fact gives the rocket a part.
-  function firstFact() {
-    if (game.stage !== 3 || Object.keys(store.stories || {}).length) return -1;
-    var n = nextDayFact();
-    if (n >= 0) findFact(n);
-    return n;
+  // Which of the coming days bring a fact, if every level is finished: true for each day from today on that does not reach a new place.
+  function factDaysAhead(many) {
+    var t = store.trip, n = t.got.length, fuel = t.fuel, rec = game.rec, out = [], i, at;
+    for (i = 0; i < many; i++) {
+      fuel += i || !rec ? STAGES : rec.done ? 0 : STAGES - rec.used.length;
+      at = n < PLACES.length && fuel >= PLACES[n].at; if (at) n++;
+      out.push(!at && !(i === 0 && rec && (rec.done || rec.prize !== undefined)));
+    }
+    return out;
   }
-  function factLine(n) { return STORIES[n] ? 'New space fact: ' + STORIES[n].t + '. Your rocket got the ' + partShort(PART_OF[n]) + '.' : ''; }
+  // In how many finished days the k-th fact from now comes.
+  function factDays(k) {
+    var over = game.rec && game.rec.done ? 1 : 0, days = factDaysAhead(80), i;
+    for (i = 0; i < days.length; i++) if (days[i] && !--k) return i + 1 - over;
+    return days.length;
+  }
   // What to do to find a fact you don't have yet.
   var DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function themeLine() { var th = C.themeOf(game.key); return th ? 'Today is a ' + FEATURE_LEVEL[th] + ' day.' : 'Today mixes everything.'; }
   var FEATURE_LEVEL = { hole: 'black hole', pulsar: 'pulsar', gates: 'warp gate', dust: 'dust cloud', wind: 'solar wind', giant: 'gas giant' };
   // When the next day of a theme is, in words: today, tomorrow, a weekday, or a count of days.
   function themeWhen(f) {
-    var d = today(), i = game.rec && game.rec.done === 'won' ? 1 : 0;
+    var d = today(), i = game.rec && game.rec.done ? 1 : 0, facts = factDaysAhead(29);
     d.setDate(d.getDate() + i);
-    for (; i < 15; i++, d.setDate(d.getDate() + 1)) if (C.themeOf(dayKey(d)) === f) return i === 0 ? 'today' : (i === 1 ? 'tomorrow' : (i < 7 ? DAY_NAME[d.getDay()] : 'in ' + i + ' days'));
+    for (; i < 29; i++, d.setDate(d.getDate() + 1)) if (facts[i] && C.themeOf(dayKey(d)) === f) return i === 0 ? 'today' : (i === 1 ? 'tomorrow' : (i < 7 ? DAY_NAME[d.getDay()] : 'in ' + i + ' days'));
     return 'soon';
   }
   function factHow(n) {
     var f = FACT_FEATURE[n];
-    if (todaysFact() === n) return 'Finish all 8 levels';
+    var open = !(game.rec && game.rec.done), next = factDays(1);
+    if (todaysFact() === n && open && next === 1) return 'Finish all 8 levels';
     if (f && nextFeatureFact(f) === n) return 'Finish a ' + FEATURE_LEVEL[f] + ' day (' + themeWhen(f) + ')';
     // how many finished days it is away: the facts come in a fixed order, and a themed day can bring one of its own in between
     for (var i = 0, days = 0; i < FACT_ORDER.length; i++) { if (PART_OF[FACT_ORDER[i]] && !hasFact(FACT_ORDER[i])) days++; if (FACT_ORDER[i] === n) break; }
+    days = factDays(days);
     return days < 2 ? 'Finish 1 more day' : 'In about ' + days + ' days';
   }
 
@@ -2212,7 +2320,7 @@
         var go = document.createElement('button'); go.type = 'button'; go.className = 'text'; go.textContent = 'Read it';
         go.addEventListener('click', function () { showStats(); showFact(item.fact); });
         line.appendChild(go);
-      } else if (item.place !== undefined || item.every) line.appendChild(document.createTextNode(isKept(item.id) ? ': a present.' : item.every ? ': for finding all 36 space facts.' : ': for reaching ' + PLACES[item.place].to + '.'));
+      } else if (item.place !== undefined || item.every) line.appendChild(document.createTextNode(item.every ? (factsHave() === FACT_ORDER.length ? ': for finding all 36 space facts.' : ': a present.') : store.trip.got.length > item.place ? ': for reaching ' + placeWord(item.place) + '.' : ': yours from before.'));
       else if (item.none) line.appendChild(document.createTextNode(': the rocket on its own.'));
       else line.appendChild(document.createTextNode(item.end ? ': for finding Voyager 1.' : item.prize ? ': a weekly prize.' : (item.pack ? ': from the supporter set.' : ': the ' + KIND_WORD[kind] + ' you start with.')));
       if (item.real) {
@@ -2388,8 +2496,9 @@
         g.beginPath(); g.arc(f.x, f.y, 1.6 + k * 4.2, 0, Math.PI * 2); g.fill();
       } else if (f.type === 'boost') {
         // Shed just after lift-off: they carry on a little, tumble and fade.
-        for (var side = -1; side <= 1; side += 2) {
-          var shed = byId(BOOSTS, lookNow('boost')), along = 12 + 18 * k, out = (3 + shed.wid) * PROBE_K + 16 * k;
+        var shed = byId(BOOSTS, lookNow('boost'));
+        for (var sn = shed.four ? 4 : 2; sn > 0; sn--) {
+          var side = sn % 2 ? 1 : -1, along = 12 + 18 * k, out = (3 + shed.wid * (sn > 2 ? 2.7 : 1)) * PROBE_K + (sn > 2 ? 24 : 16) * k;
           g.save();
           g.translate(f.x + f.ux * along - f.uy * out * side, f.y + f.uy * along + f.ux * out * side);
           g.rotate(Math.atan2(f.uy, f.ux) + side * t * 2.6);
@@ -2595,10 +2704,9 @@
       }
       var runWon = false, spent = false, rec = game.rec;
       rec.used.push(rec.shots.length);
-      var found = firstFact();
-      if (found >= 0) setTimeout(function () { toast(factLine(found), 4600); }, 1100);
-      var hops = tripCount();
+      var firstTrip = !store.trip.lap, hops = tripCount();
       if (hops.length) {
+        if (firstTrip) rec.prize = hops[hops.length - 1];                    // something waited there, so today brings no fact
         rec.hops = (rec.hops || []).concat(hops);
         new Image().src = 'art/at-' + PLACE_PIC[hops[hops.length - 1]][0] + '.webp';       // for the page that Next level opens
       }
@@ -2674,7 +2782,7 @@
     if (st.streak > st.best) st.best = st.streak;
     if (!st.bestRun || n < st.bestRun) st.bestRun = n;
     st.last = game.key;
-    var dayFact = todaysFact();
+    var dayFact = game.rec.prize === undefined ? todaysFact() : -1;
     if (dayFact >= 0) findFact(dayFact);
   }
 
@@ -2988,7 +3096,7 @@
     else if (todays.length) row(inTongue(todays.length + ' new space facts', todays.length + ' neue Weltraum-Fakten'), function () { showStats(true); logTab('facts'); }, true);
     var news = freshLooks().filter(function (x) { return todays.indexOf(x.fact) < 0 && chaps.indexOf(x.ch) < 0; });
     var ship = news.filter(function (x) { return x.place !== undefined || x.every; })[0]; news = news.length;
-    if (ship) row(inTongue('New rocket: ', 'Neue Rakete: ') + say(ship.name), showHangar, true);
+    if (ship) row(ship.kind === 'body' ? inTongue('New rocket: ', 'Neue Rakete: ') + say(ship.name) : inTongue('New: ', 'Neu: ') + say(partShort(ship)), showHangar, true);
     else if (news) row(inTongue(news === 1 ? 'A new part for your rocket' : news + ' new parts for your rocket', news === 1 ? 'Ein neues Teil für deine Rakete' : news + ' neue Teile für deine Rakete'), showHangar, true);
     if (BOARD) row('Ranking', function () { showBoard(true); }).id = 'result-rank';
     boardEdit = false;
@@ -3404,27 +3512,28 @@
     $('place-state').textContent = i === w.n && w.next ? (w.left === 1 ? 'Your next stop. 1 more badge.' : 'Your next stop. ' + w.left + ' more badges.')
       : i < t.got.length ? RIM_LINE[t.got[i]] : 'It takes ' + p.at + ' badges in all. You have ' + t.fuel + '.';
     var b = prizeAt(i), had = i < t.got.length; $('place-prize').hidden = !b;
-    if (b) $('place-prize').textContent = (had ? inTongue('It gave you a rocket: ', 'Dort gab es eine Rakete: ') : inTongue('A rocket waits there: ', 'Dort wartet eine Rakete: ')) + say(b.name) + '.';
+    if (b) $('place-prize').textContent = (b.kind !== 'body' ? (had ? inTongue('It gave you: ', 'Dort gab es: ') : inTongue('Waiting there: ', 'Dort wartet: ')) + say(partShort(b))
+      : (had ? inTongue('It gave you a rocket: ', 'Dort gab es eine Rakete: ') : inTongue('A rocket waits there: ', 'Dort wartet eine Rakete: ')) + say(b.name)) + '.';
     fitLog = function () { fitPic($('place-view'), img, 1); };
     fitLog();
   }
   // A place just reached. It used to be a message over the level, for a few seconds: nobody knew what it meant, and the made-up planet of
   // the level behind it was a different one. Now it is a page of its own between two levels: the real place, and the rocket it gave.
   // rec.arrive keeps it until it has been seen, also when the app is closed in between. back: opened from the day's result.
-  function prizeAt(i) { return BODIES.filter(function (b) { return b.place === i; })[0]; }
   function showArrive(i, back) {
-    var p = PLACES[i], ph = PLACE_PIC[i], img = $('arrive-pic'), fly = $('arrive-fly'), b = store.trip.lap ? null : prizeAt(i), w = tripNow();
+    var p = PLACES[i], ph = PLACE_PIC[i], img = $('arrive-pic'), fly = $('arrive-fly'), b = store.trip.lap && !(game.rec && game.rec.prize === i) ? null : prizeAt(i), w = tripNow();
     $('arrive-title').textContent = 'You reached ' + p.to + '!';
     img.hidden = false; img.classList.toggle('whole', ph[0] === 'saturn' || ph[0] === 'europa'); img.src = 'art/at-' + ph[0] + '.webp';
     $('arrive-cap').textContent = ph[1]; $('arrive-by').textContent = ph[2];
     $('arrive-got').hidden = !b;
     if (b) {
-      $('arrive-name').textContent = inTongue('New rocket: ', 'Neue Rakete: ');
-      var nm = document.createElement('span'); nm.style.whiteSpace = 'nowrap'; nm.textContent = say(b.name); $('arrive-name').appendChild(nm);    // X-15 stays on one line
-      var box = $('arrive-ship'); box.textContent = ''; box.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, 'body', b); }, 2));
-      var paint = function () { var on = lookNow('body') === b.id; fly.textContent = on ? '\u2713 Flying now' : 'Fly it now'; fly.disabled = on; fly.classList.toggle('on', on); };
+      var ship = b.kind === 'body';
+      $('arrive-name').textContent = ship ? inTongue('New rocket: ', 'Neue Rakete: ') : inTongue('New: ', 'Neu: ');
+      var nm = document.createElement('span'); if (ship) nm.style.whiteSpace = 'nowrap'; nm.textContent = say(ship ? b.name : partShort(b)); $('arrive-name').appendChild(nm);    // X-15 stays on one line
+      var box = $('arrive-ship'); box.textContent = ''; box.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, b.kind, b); }, 2));
+      var paint = function () { var on = lookNow(b.kind) === b.id; fly.textContent = ship ? (on ? '\u2713 Flying now' : 'Fly it now') : on ? '\u2713 In use' : 'Use it now'; fly.disabled = on; fly.classList.toggle('on', on); };
       fly.onclick = function () {
-        buzz(8); store.look.body = b.id; if (store.seen.indexOf(b.id) < 0) store.seen.push(b.id);
+        buzz(8); putOn(b.kind, b); if (store.seen.indexOf(b.id) < 0) store.seen.push(b.id);
         saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome(); paint();
       };
       paint();
@@ -3453,7 +3562,7 @@
     img.hidden = false; img.alt = ''; img.classList.remove('whole'); img.src = 'art/real-' + id + '.webp';
     $('place-cap').textContent = b.photo[0]; $('place-by').textContent = b.photo[1];
     $('place-title').textContent = b.name; $('place-fact').textContent = b.line; $('place-prize').hidden = true;
-    $('place-state').textContent = b.ok() ? 'You have this rocket.' : b.every ? 'You get it for all 36 space facts. You have ' + factsHave() + '.' : 'You get it for reaching ' + PLACES[b.place].to + '.';
+    $('place-state').textContent = b.ok() ? 'You have this rocket.' : b.every ? 'You get it for all 36 space facts. You have ' + factsHave() + '.' : 'You get it for reaching ' + placeWord(b.place) + '.';
     fitLog = function () { fitPic($('place-view'), img, b.photo[2]); };
     fitLog();
   }
