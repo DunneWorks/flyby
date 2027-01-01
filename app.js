@@ -6,6 +6,7 @@
  */
 (function () {
   'use strict';
+  window.__flybyRan = true;     // index.html tells by this that this file is here, see the script at its end
 
   var C = window.FlybyCore;
   var W = C.W, DT = C.DT, STAGES = C.STAGES;
@@ -85,6 +86,7 @@
   function loadStore() {
     var s = null, k;
     try { s = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { s = null; }
+    s = broughtBack(s);
     if (!isObj(s) || s.v !== 3) s = { v: 3, sound: true, days: {}, stats: blankStats() };
     // A missing or damaged part of the save is replaced and the rest is kept, so the game always opens.
     if (!isObj(s.days)) s.days = {};
@@ -101,6 +103,20 @@
     ['kept', 'prizes'].forEach(function (p) { if (s[p] !== undefined && !Array.isArray(s[p])) delete s[p]; });
     ['name', 'id'].forEach(function (p) { if (s[p] !== undefined && typeof s[p] !== 'string') delete s[p]; });
     return s;
+  }
+  // flyby-80 could put a healthy save aside by mistake, right after an update, and start from nothing. Here it comes back, once,
+  // together with whatever was played since.
+  function broughtBack(s) {
+    var a = null, k;
+    if (TRY || STAND) return s;
+    try { a = JSON.parse(localStorage.getItem(STORE_KEY + '.aside')); localStorage.removeItem(STORE_KEY + '.aside'); } catch (e) { a = null; }
+    if (!isObj(a) || a.v !== 3 || !isObj(a.days)) return s;
+    if (!isObj(s) || s.v !== 3 || !isObj(s.days)) return a;
+    var far = function (x) { return (isObj(x.trip) && x.trip.fuel > 0 ? x.trip.fuel * 1000 : 0) + (isObj(x.stats) && x.stats.played > 0 ? x.stats.played : 0); };
+    var big = far(a) >= far(s) ? a : s, small = big === a ? s : a, size = function (r) { return isObj(r) && Array.isArray(r.used) ? r.used.length : -1; };
+    for (k in small.days) if (size(small.days[k]) > size(big.days[k])) big.days[k] = small.days[k];
+    if (isObj(small.stories)) { if (!isObj(big.stories)) big.stories = {}; for (k in small.stories) big.stories[k] = small.stories[k]; }
+    return big;
   }
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   // A day's run as it was saved: every number the game counts with has to be one.
@@ -331,7 +347,8 @@
   // slow phone, so they must be done long before they are needed.
   var builder = null, ahead = {}, asked = {}, waiting = '';
   try {
-    builder = new Worker('build.js');
+    var ownSrc = document.currentScript ? document.currentScript.src : '';
+    builder = new Worker('build.js' + (ownSrc.indexOf('?') > 0 ? ownSrc.slice(ownSrc.indexOf('?')) : ''));      // the same version as this file
     builder.onmessage = function (e) { if (e.data && 'flown' in e.data) { flownIn(e.data); return; } if (!e.data || !e.data.seed) return; if (e.data.level && e.data.gen === C.GEN) ahead[e.data.seed] = e.data.level; asked[e.data.seed] = 'done'; waited(e.data.seed); };
     builder.onerror = function () { builder = null; waited(waiting); };
   } catch (err) { builder = null; }
@@ -1197,21 +1214,63 @@
   // ---------- Painted art: one photo of a tin rocket and one of a booster, repainted for every paint job ----------
   // The photos are cream with red parts. Each pixel is sorted into hull, nose, fin, porthole rim, glass or bare
   // metal, and the painted parts take the paint job's colour while keeping the photo's light and shade.
-  var ART = {}, artTint = {}, artCount = 0;
+  var ART = {}, artTint = {}, artCount = 0, artVer = 0, artAsked = {};
   function loadArt(name, src, wide) {
+    if (artAsked[name]) return;
+    artAsked[name] = 1;
     var im = new Image();
+    im.onerror = function () { artAsked[name] = 2; artHere(name); };
     im.onload = function () {
       var c = document.createElement('canvas'); c.width = wide; c.height = Math.round(wide * im.height / im.width);
       var cg = c.getContext('2d', { willReadFrequently: true }); cg.drawImage(im, 0, 0, c.width, c.height);
       ART[name] = name === 'clouds' || name === 'pad' ? c : { w: c.width, h: c.height, px: cg.getImageData(0, 0, c.width, c.height) };
-      artTint = {}; artCount = 0;
-      paintBackdrop(); paintCountShip();
-      if (homeOn) { fillHome(); paintHome(); }
-      if (openSheet && openSheet.id === 'sheet-hangar') paintHangar();
-      requestFrame();
+      artHere(name);
     };
     im.src = src;
   }
+  // A picture has arrived. Before the start it only counts as one less to wait for. After it, only what shows this picture is painted again.
+  function artHere(name) {
+    artVer++;
+    if (!booted) { bootDone(name); return; }
+    var own = byId(BODIES, lookNow('body'));
+    if (name === own.art || (own.docked && name === own.docked.art) || /^(booster|clouds|pad|mural-.*)$/.test(name)) {
+      paintBackdrop(); paintCountShip(); requestFrame();
+      if (homeOn) { fillHome(); paintHome(); }
+    }
+    if (openSheet && openSheet.id === 'sheet-hangar') paintHangar();
+  }
+
+  // ---------- The start: one loading picture until everything the home screen shows is here, then all of it at once ----------
+  // Why: the pictures used to appear one after the other, and the station, the rocket and the sky changed three or four times.
+  // The loading picture is in index.html (#boot), so it is there before this file is.
+  var booted = false, bootLeft = {}, bootTimer = 0;
+  function bootDone(name) { delete bootLeft[name]; if (!booted && !Object.keys(bootLeft).length) bootEnd(); }
+  function bootStart() {
+    var Bd = byId(BODIES, lookNow('body')), P = byId(PAINTS, lookNow('paint')), need = ['font', 'station', 'tunnel', 'booster', 'clouds', 'pad', Bd.art];
+    if (Bd.docked) need.push(Bd.docked.art);
+    var Z = BOARD ? prizeFor(game.date) : null;                                  // the little rocket in the prize strip
+    if (P.mural) need.push('mural-' + P.mural);
+    if (Z && Z.mural) need.push('mural-' + Z.mural);
+    need.forEach(function (n) { if (!ART[n]) bootLeft[n] = 1; });
+    bootTimer = setTimeout(bootEnd, 6000);          // never wait longer than this, whatever is missing
+    if (stationOk || stationLost) delete bootLeft.station;
+    if (TUNNEL.ok || TUNNEL.lost) delete bootLeft.tunnel;
+    if (document.fonts && document.fonts.load) { var f = function () { bootDone('font'); }; document.fonts.load('600 20px Jost').then(f, f); } else delete bootLeft.font;
+    need.forEach(function (n) { if (ART_SRC[n]) loadArt(n, ART_SRC[n][0], ART_SRC[n][1]); });
+    muralAt(P); if (Z) muralAt(Z);
+    bootDone('');
+  }
+  function bootEnd() {
+    if (booted) return;
+    booted = true; clearTimeout(bootTimer);
+    paintBackdrop(); paintCountShip(); requestFrame();
+    if (homeOn) { fillHome(); paintHome(); }
+    var b = $('boot');
+    if (b) { setTimeout(function () { b.classList.add('gone'); }, 40); setTimeout(function () { b.hidden = true; }, 440); }
+    if (bootThen) bootThen();
+    setTimeout(function () { for (var n in ART_SRC) loadArt(n, ART_SRC[n][0], ART_SRC[n][1]); }, 300);   // the other rockets, for My rocket
+  }
+  var bootThen = null;
   function tintArt(name, key, paintPx) {
     var a = ART[name], c = document.createElement('canvas'), cg, out, s = a.px.data, d, n = a.w * a.h, i;
     c.width = a.w; c.height = a.h; cg = c.getContext('2d'); out = cg.createImageData(a.w, a.h); d = out.data;
@@ -1276,13 +1335,9 @@
       tinPx(d, o, mural ? mural(0.2 + fx * 0.4, (fy - 0.5) * 0.15 + 0.12) : band && fx > 0.2 && fx < 0.3 ? band : col, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
     });
   }
-  loadArt('rocket', 'art/rocket.webp', 440);
-  loadArt('needle', 'art/rocket-needle.webp', 500);
-  loadArt('capsule', 'art/rocket-capsule.webp', 400);
-  ['moonrocket', 'lander', 'landerfold', 'redstone', 'plane', 'apollo', 'sls', 'shuttle'].forEach(function (n) { loadArt(n, 'art/rocket-' + n + '.webp', n.indexOf('lander') === 0 ? 420 : 600); });
-  loadArt('booster', 'art/booster.webp', 200);
-  loadArt('clouds', 'art/clouds.webp', 256);
-  loadArt('pad', 'art/pad.webp', 256);
+  // What there is to load, and how wide it is kept.
+  var ART_SRC = { rocket: ['art/rocket.webp', 440], needle: ['art/rocket-needle.webp', 500], capsule: ['art/rocket-capsule.webp', 400], booster: ['art/booster.webp', 200], clouds: ['art/clouds.webp', 256], pad: ['art/pad.webp', 256] };
+  ['moonrocket', 'lander', 'landerfold', 'redstone', 'plane', 'apollo', 'sls', 'shuttle'].forEach(function (n) { ART_SRC[n] = ['art/rocket-' + n + '.webp', n.indexOf('lander') === 0 ? 420 : 600]; });
   // The launch pad the rocket stands and turns on: the painted tin one, or a plain ring until it has loaded.
   function drawPad(g, e, x, y, r, k) {
     if (ART.pad) {
@@ -1813,13 +1868,26 @@
   }
   function hangarBadge() { $('btn-hangar').classList.toggle('fresh', freshLooks().length > 0); }
   // The hardest rocket in the game gets a picture as wide as the page, so it is something to look forward to.
-  function wideCanvas(item) {
-    var c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d'), i;
-    c.width = 336 * d; c.height = 132 * d; g.scale(d, d); g.fillStyle = game.ed.bg; g.fillRect(0, 0, 336, 132);
+  // Repainting a rocket takes time, so the small pictures are drawn a few at a time between two frames: the page answers a tap at
+  // once and the rest follows. A picture is kept as long as nothing it shows has changed.
+  var tileJobs = [], tileRaf = 0, tileKept = {};
+  function tilePump(ms) {
+    var t = performance.now();
+    tileRaf = 0;
+    while (tileJobs.length && performance.now() - t < ms) { var j = tileJobs.shift(); if (document.contains(j.c)) j.draw(j.c.getContext('2d')); }
+    if (tileJobs.length) tileRaf = requestAnimationFrame(function () { tilePump(12); });
+  }
+  function tileLater(w, h, draw) {
+    var c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d');
+    c.width = w * d; c.height = h * d; g.scale(d, d); g.fillStyle = game.ed.bg; g.fillRect(0, 0, w, h);
+    tileJobs.push({ c: c, draw: draw });
+    return c;
+  }
+  function widePaint(g, item) {
+    var i;
     if (ART.clouds) { g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.5; g.drawImage(ART.clouds, 0, -60, 336, 260); g.restore(); }
     for (i = 0; i < 40; i++) { g.fillStyle = rgba(game.ed.fg, i % 3 ? 0.45 : 0.85); g.beginPath(); g.arc((i * 97.3) % 336, (i * 53.7) % 132, i % 7 ? 0.8 : 1.4, 0, Math.PI * 2); g.fill(); }
     drawProbe(g, game.ed, 166, 68, 0.985, -0.174, 4, false, 0, null, 7.4, item);
-    return c;
   }
   function tileCanvas(draw, big) {
     var c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3) * (big || 1), g;
@@ -1866,7 +1934,9 @@
   }
   function fillTiles(root, list, kind) {
     root.textContent = '';
-    var flying = lookNow(kind);
+    var flying = lookNow(kind), ctx = game.ed.name + artVer + ['body', 'paint', 'boost', 'trail', 'ring', 'exit'].map(function (k) { return k === kind ? '' : lookNow(k); }).join('|');
+    var kept = tileKept[root.id] && tileKept[root.id].ctx === ctx ? tileKept[root.id].pic : {};
+    tileKept[root.id] = { ctx: ctx, pic: kept };
     list.forEach(function (item) {
       if (item.pack && !game.support && !backer()) return;
       var ok = item.ok(store.stats), on = flying === item.id, e = game.ed;
@@ -1875,7 +1945,9 @@
       b.className = 'tile' + (on ? ' on' : '') + (ok ? '' : ' locked');
       b.disabled = !ok && !item.real;
       if (ok) b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (item.every) { b.classList.add('wide'); b.appendChild(wideCanvas(item)); } else b.appendChild(tileCanvas(function (g) { partDraw(g, e, kind, item); }));
+      if (item.every) b.classList.add('wide');
+      if (!kept[item.id]) kept[item.id] = item.every ? tileLater(336, 132, function (g) { widePaint(g, item); }) : tileLater(88, 68, function (g) { if (kind !== 'body' || ART[item.art] || artAsked[item.art] === 2) partDraw(g, e, kind, item); });
+      b.appendChild(kept[item.id]);
       var name = document.createElement('strong'); name.textContent = item.name;
       var how = document.createElement('span'); var fx = kind === 'ring' || kind === 'exit'; how.textContent = on ? (fx ? 'In use' : 'Flying now') : (ok ? (fx ? 'Tap to use it' : 'Tap to fly it') : (item.fact !== undefined ? factHow(item.fact) : item.every ? factsHave() + ' of ' + FACT_ORDER.length + ' space facts' : item.how));
       b.appendChild(name); b.appendChild(how);
@@ -1894,10 +1966,10 @@
   // and an arm with the player's own rocket on the end of it.
   // The painted station (art/station.webp). Until it has loaded, or if it is missing, the drawn one below is used.
   var stationArt = new Image(), stationOk = false, stationLost = false;
-  stationArt.onload = function () { stationOk = true; if (homeOn) paintHome(); if (openSheet && openSheet.id === 'sheet-hangar') paintDock(); };
+  stationArt.onload = function () { stationOk = true; bootDone('station'); if (homeOn) paintHome(); if (openSheet && openSheet.id === 'sheet-hangar') paintDock(); };
   // The drawn station is only a stand-in for a painting that cannot be loaded. While the painting is on its way nothing is drawn,
   // so a reload never shows the rough one first.
-  stationArt.onerror = function () { stationLost = true; if (homeOn) paintHome(); };
+  stationArt.onerror = function () { stationLost = true; bootDone('station'); if (homeOn) paintHome(); };
   stationArt.src = 'art/station.webp';
   // The tin plate once more in the day's dark ink, for the main button on a page and for the tab that is picked.
   var plateImg = null, plateInk = '', plateUrl = '';
@@ -1926,7 +1998,7 @@
   // side of the hull sits; ux, uy is where the nose points: along the station's own axis, which leans a little. Each body has its
   // place for the hatch in port, 0 at the tail to 1 at the nose.
   var DOCK = { x: 165.5, y: -16, ux: -0.0993, uy: -0.9951, k: 9.2 };
-  var TUNNEL = new Image(); TUNNEL.onload = function () { TUNNEL.ok = true; if (homeOn) paintHome(); }; TUNNEL.src = 'art/dock-tunnel.webp';
+  var TUNNEL = new Image(); TUNNEL.onload = function () { TUNNEL.ok = true; bootDone('tunnel'); if (homeOn) paintHome(); }; TUNNEL.onerror = function () { TUNNEL.lost = true; bootDone('tunnel'); }; TUNNEL.src = 'art/dock-tunnel.webp';
   // How far the hull reaches from its middle line at a place along it, 0 at the tail to 1 at the nose: [up, down] in the body's own units.
   function hullEdge(e, Bd, f) {
     if (!ART[Bd.art]) return [2.6, 2.6];
@@ -2118,6 +2190,7 @@
     for (i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-pressed', tabs[i].getAttribute('data-tab') === which ? 'true' : 'false');
     for (i = 0; i < panes.length; i++) panes[i].hidden = panes[i].getAttribute('data-pane') !== which;
     $('hangar-panes').scrollTop = 0;
+    fillPane(which);
     stageTab = which; stageKick(); hangarFrom();
     if (which === 'fx') { stageFx = { kind: 'ring', id: lookNow('ring'), t0: performance.now() }; stageKick(); }
   }
@@ -2150,18 +2223,25 @@
       box.appendChild(line);
     });
   }
+  // Only the page that is open is made; the others when somebody opens them.
+  var paneOld = {};
+  function fillPane(which) {
+    if (!paneOld[which]) return;
+    delete paneOld[which];
+    if (which === 'body') fillTiles($('hangar-bodies'), BODIES, 'body');
+    if (which === 'paint') { fillTiles($('hangar-paints'), SHOP, 'paint'); fillTiles($('hangar-prizes'), PRIZES, 'paint'); }
+    if (which === 'boost') fillTiles($('hangar-boosts'), BOOSTS, 'boost');
+    if (which === 'trail') fillTiles($('hangar-trails'), TRAILS, 'trail');
+    if (which === 'fx') { fillTiles($('hangar-rings'), RINGS, 'ring'); fillTiles($('hangar-exits'), EXITS, 'exit'); }
+    if (!tileRaf) tilePump(24);
+  }
   function paintHangar() {
     paintDock(); hangarFrom();
     var flyingBody = byId(BODIES, lookNow('body'));
     $('hangar-now').textContent = flyingBody.name + (flyingBody.place === undefined && !flyingBody.every ? ' body' : '') + ' \u00B7 ' + byId(PAINTS, lookNow('paint')).name + ' paint' + (lookNow('boost') === 'none' ? '' : ' \u00B7 ' + byId(BOOSTS, lookNow('boost')).name);
-    fillTiles($('hangar-bodies'), BODIES, 'body');
-    fillTiles($('hangar-paints'), SHOP, 'paint');
-    fillTiles($('hangar-prizes'), PRIZES, 'paint');
+    paneOld = { body: 1, paint: 1, boost: 1, trail: 1, fx: 1 };
+    fillPane(stageTab || 'body');
     $('hangar-prizes').previousElementSibling.hidden = $('hangar-prizes').previousElementSibling.previousElementSibling.hidden = $('hangar-prizes').hidden = !BOARD;
-    fillTiles($('hangar-boosts'), BOOSTS, 'boost');
-    fillTiles($('hangar-trails'), TRAILS, 'trail');
-    fillTiles($('hangar-rings'), RINGS, 'ring');
-    fillTiles($('hangar-exits'), EXITS, 'exit');
     $('support').hidden = !game.support || backer();
     if (game.support) $('support-link').href = game.support;
   }
@@ -3584,12 +3664,13 @@
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; swAt = Date.now(); }, function () { /* offline play is optional */ });
     });
-    // A new version has been fetched whole and is ready. It is shown as soon as the player is on the home screen with nothing open, never in a level.
+    // A new version has been fetched whole and is ready. It shows the next time the game is opened, or when the player comes back to it
+    // from another app, never while somebody is looking: a page that starts again by itself looks broken.
     var hadWorker = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } updateReady = true; freshen(); });
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } updateReady = true; if (document.hidden) freshen(); });
   }
   var swReg, swAt;
-  function freshen() { if (updateReady && homeOn && !openSheet && !flown && !film && !homeLeave && cam.mode === 'idle' && !document.hidden) location.reload(); }
+  function freshen() { if (updateReady && homeOn && !openSheet && !flown && !film && !homeLeave && cam.mode === 'idle') location.reload(); }
   // An installed game asks the phone to keep its save when room gets short. Chrome decides by itself and asks nobody.
   if (standalone && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* then not */ });
   // A day played without a connection goes to the ranking when the connection is back.
@@ -3824,7 +3905,7 @@
   var HOME_WORLD = [[3, 1, 1], [3, 0], [3, 1, 1], [2, 0], [2, 1], [0, 2], [1, 0], [2, 1], [0, 0], [0, 0], [3, 1], [1, 0]];
   function homeWorld() { var hw = HOME_WORLD[tripNow().n] || [1, 0]; return { kind: hw[0], tint: hw[1], bare: !!hw[2] }; }
   function paintHome() {
-    if (!homeOn) return;
+    if (!homeOn || !booted) return;
     langFlush();
     var c = $('home-sky'), w = window.innerWidth, h = window.innerHeight, d = Math.min(window.devicePixelRatio || 1, 2.5), e = game.ed;
     c.width = homeSkyC.width = Math.round(w * d); c.height = homeSkyC.height = Math.round(h * d);
@@ -3973,7 +4054,6 @@
     document.querySelector('.top').inert = document.querySelector('.bottom').inert = true;
     calm(); setTimeout(backSync, 0);
     fillHome(); paintHome();
-    if (updateReady) setTimeout(freshen, 400);
     clearInterval(homeTimer); homeTimer = setInterval(fillHome, 20000);
     if (BOARD && store.id && !board) loadBoard();
   }
@@ -4899,7 +4979,8 @@
   landLeft();
   showHome();
   if (/[?&]library\b/.test(location.search)) showLibrary();
-  else if (!TRY && !(store.coached || store.stats.played)) playOpening();
+  else if (!TRY && !(store.coached || store.stats.played)) bootThen = playOpening;
+  bootStart();
   checkPrize();
   // A badge code in the address: once the home screen is up (after the opening film, for a new player), show the album with it.
   if (specialNow) {

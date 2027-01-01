@@ -70,6 +70,7 @@
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function $(id) { return document.getElementById(id); }
+  async function until(fn, ms) { for (var t = Date.now(); Date.now() - t < (ms || 9000) && !fn();) await sleep(50); }      // a busy computer needs longer, a broken page never gets there
   async function shut() { [].forEach.call(document.querySelectorAll('.sheet:not([hidden]) [data-close]'), function (b) { b.click(); }); await sleep(1500); }   // the view flies back for 0.7 s and takes no taps meanwhile
   function note(rep, key) { var a = audit(); if (a.length) rep[key] = a; }
   // Opens every page that hangs off the home screen and checks each one. Start on the home screen.
@@ -102,9 +103,9 @@
   async function walkResult() {
     var rep = {};
     // the day's flight comes first: the finished picture, then its key leads to the result
-    $('home-play').click(); await sleep(2200);
+    $('home-play').click(); await until(function () { return !$('flown').hidden; }); await until(function () { return $('flown').classList.contains('late'); }); await sleep(500);
     if ($('flown').hidden) rep.flown = ['the picture of the day did not open'];
-    else { note(rep, 'flown'); $('flown-next').click(); await sleep(1200); if (!$('flown').hidden) rep.flown = (rep.flown || []).concat('the picture of the day did not close'); }
+    else { note(rep, 'flown'); $('flown-next').click(); await until(function () { return $('flown').hidden; }); await sleep(500); if (!$('flown').hidden) rep.flown = (rep.flown || []).concat('the picture of the day did not close'); }
     if ($('sheet-result').hidden) rep.result = ['the result did not open'];
     note(rep, 'result');
     // it has to stay calm: one screen and few words
