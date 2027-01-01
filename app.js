@@ -3726,6 +3726,11 @@
       if (game.state === 'fly') { standLast = Date.now(); return; }
       if (standTouched ? Date.now() - standLast > STAND_IDLE * 1000 : dayKey(today()) !== game.key) standReset();
     }, 5000);
+    // Keep the stand's screen on. A page may ask for this while it is showing; the browser drops it when the page is hidden, so ask again then.
+    var standWake = function () {
+      try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () { /* the tablet's own settings decide then */ }); } catch (e) { /* no wake lock in this browser */ }
+    };
+    standWake(); document.addEventListener('visibilitychange', standWake);
     $('stand-new').addEventListener('click', standReset);
     $('stand-next').addEventListener('click', standReset);
   }

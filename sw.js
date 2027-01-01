@@ -1,7 +1,7 @@
-/* Flyby service worker: lets the installed app open with no connection.
- * Network first, so testers always get the newest build when they are online;
- * the cache is only the fallback. Bump VERSION to drop old caches. */
-var VERSION = 'flyby-74';
+/* Flyby service worker: lets the game open with no connection, or with a bad one.
+ * Network first, so players get the newest build when they are online; the saved
+ * copy is the fallback, also when the network takes too long. Bump VERSION to drop old caches. */
+var VERSION = 'flyby-75';
 var SHELL = [
   './', 'index.html', 'style.css', 'look.css', 'core.js', 'stories.js', 'de.js', 'space.js', 'build.js', 'app.js', 'manifest.webmanifest', 'privacy.html', 'art/qr-home.svg',
   'fonts/jost-latin-wght-normal.woff2', 'art/station.webp', 'art/latch-l.webp', 'art/latch-r.webp', 'art/rocket.webp', 'art/rocket-needle.webp', 'art/rocket-capsule.webp', 'art/booster.webp', 'art/clouds.webp', 'art/plate.webp', 'art/places.webp', 'art/album.webp', 'art/badge-guest.webp', 'art/voyager.webp', 'art/ch-ships.webp', 'art/ch-flybys.webp', 'art/ch-planets.webp', 'art/ch-sun.webp', 'art/ch-strange.webp', 'art/ch-far.webp',
@@ -22,17 +22,30 @@ self.addEventListener('activate', function (ev) {
 self.addEventListener('fetch', function (ev) {
   var req = ev.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  ev.respondWith(
-    fetch(req).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(VERSION).then(function (c) { c.put(req, copy); });
-      }
-      return res;
-    }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (hit) {
-        return hit || caches.match('index.html');
-      });
-    })
-  );
+  ev.respondWith(answer(req));
 });
+
+// Network first, but never wait long for it. On a weak connection, or on a wifi that is up but leads nowhere
+// (a museum stand, a train), the saved copy is shown after 3 seconds. The network's answer, when it does come,
+// still refreshes the saved copy for next time.
+var WAIT = 3000;
+function answer(req) {
+  var saved = caches.match(req, { ignoreSearch: true });
+  var net = fetch(req).then(function (res) {
+    // Keep only the game's own files. A wifi login page that answers in their place must never be saved as the game.
+    if (res && res.ok && !res.redirected && res.type === 'basic') {
+      var copy = res.clone();
+      caches.open(VERSION).then(function (c) { c.put(req, copy); });
+    }
+    return res;
+  });
+  return new Promise(function (resolve) {
+    var done = false;
+    function give(r) { if (!done && r) { done = true; resolve(r); } }
+    var timer = setTimeout(function () { saved.then(give); }, WAIT);
+    net.then(function (res) { clearTimeout(timer); give(res); }, function () {
+      clearTimeout(timer);
+      saved.then(function (hit) { return hit || caches.match('index.html'); }).then(function (r) { give(r || Response.error()); });
+    });
+  });
+}
