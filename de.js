@@ -74,11 +74,16 @@
     'Yesterday is over. Today is a new set.': 'Gestern ist vorbei. Heute gibt es neue Level.',
     'Done for today!': 'Für heute geschafft!', 'Today mixes everything.': 'Heute ist alles gemischt.',
     'This week’s prize:': 'Preis der Woche:', 'It ends tonight.': 'Heute ist der letzte Tag.',
+    'Every day you play lights a real constellation. A first try turns its stars gold.': 'Jeder Tag bringt ein echtes Sternbild zum Leuchten. Beim ersten Versuch werden seine Sterne golden.',
+    'Every day you play lights a real constellation. Your first one comes when today’s levels are done.': 'Jeder Tag bringt ein echtes Sternbild zum Leuchten. Das erste kommt, wenn die Level von heute fertig sind.',
+    'You have all 88. From now on every day brings one of them back, so stars that aren’t gold yet get another chance.': 'Du hast alle 88. Ab jetzt bringt jeder Tag eines davon zurück, und Sterne, die noch nicht golden sind, bekommen eine neue Chance.',
+    'Stars of the constellations: Hipparcos catalogue, from d3-celestial by Olaf Frohn.': 'Sterne der Sternbilder: Hipparcos-Katalog, aus d3-celestial von Olaf Frohn.',
+    'Fly this day again': 'Diesen Tag nochmal fliegen', 'Back to the Logbook': 'Zurück zum Logbuch', 'Your winning flights of that day, joined into one line.': 'Deine geschafften Flüge von diesem Tag, zu einer Linie verbunden.',
     'Tap to skip': 'Überspringen', 'You flew this today': 'Das bist du heute geflogen', 'All on the first try.': 'Alle auf Anhieb.', 'Gold means first try.': 'Gold: auf Anhieb.',
     'Tomorrow mixes everything.': 'Morgen ist alles gemischt.', 'Next': 'Weiter', 'Watch again': 'Nochmal ansehen', 'Your winning flights today, joined into one line.': 'Deine geschafften Flüge von heute, zu einer Linie verbunden.', 'test day': 'Testtag',
     // result
     'Close': 'Schliessen', 'Back home': 'Nach Hause', 'Your name in the ranking': 'Dein Name in der Rangliste',
-    'Join': 'Mitmachen', 'Save': 'Speichern', 'Try again': 'Nochmal', 'Change name': 'Namen ändern', 'Another name': 'Anderer Name',
+    'Join the ranking': 'In die Rangliste', 'Join': 'Mitmachen', 'Save': 'Speichern', 'Try again': 'Nochmal', 'Change name': 'Namen ändern', 'Another name': 'Anderer Name',
     'Only this name, your tries and a random number for this phone are sent. No account, no email.': 'Gesendet werden nur dieser Name, deine Versuche und eine Zufallszahl für dieses Handy. Kein Konto, keine E-Mail.',
     'You get a badge for every level you finish in 3 tries or fewer. Gold means first try.': 'Ein Abzeichen für jedes Level in höchstens 3 Versuchen. Gold: auf Anhieb.',
     'You get a badge for every level you finish in 3 tries or fewer.': 'Ein Abzeichen für jedes Level in höchstens 3 Versuchen.',
@@ -173,7 +178,7 @@
     'Watch the opening': 'Vorspann ansehen', 'Got it': 'Alles klar',
     'Flyby': 'Flyby', 'Voyager 1': 'Voyager 1',
     // the trip and the album
-    'Logbook': 'Logbuch', 'My trip': 'Meine Reise', 'Pages of the logbook': 'Seiten des Logbuchs', 'Every badge is fuel. Fuel takes your rocket to real places, out to where Voyager 1 flies.': 'Jedes Abzeichen ist Treibstoff. Er bringt deine Rakete an echte Orte, bis hinaus zu Voyager 1.',
+    'Logbook': 'Logbuch', 'My trip': 'Reise', 'My sky': 'Himmel', 'Pages of the logbook': 'Seiten des Logbuchs', 'Every badge is fuel. Fuel takes your rocket to real places, out to where Voyager 1 flies.': 'Jedes Abzeichen ist Treibstoff. Er bringt deine Rakete an echte Orte, bis hinaus zu Voyager 1.',
     // the ending and the trips after it
     'Past the edge, there is almost nothing.': 'Hinter dem Rand ist fast nichts mehr.',
     'But something out here is still calling home.': 'Aber etwas hier draussen funkt noch nach Hause.',
@@ -285,6 +290,8 @@
     [new RegExp('^Collected on ' + DATE + '\\.$'), function (x) { return ('Gesammelt am ' + date(x[1], x[2], x[3]) + '.').replace('..', '.'); }],
     // dates and the day line
     [/^Day (\d+)$/, function (x) { return 'Tag ' + x[1]; }],
+    [new RegExp('^You flew this on ' + DATE + '$'), function (x) { return 'Das bist du am ' + date(x[1], x[2], x[3]) + ' geflogen'; }],
+    [/^(\d+) of 88$/, function (x) { return x[1] + ' von 88'; }],
     [new RegExp('^' + DATE + '$'), function (x) { return date(x[1], x[2], x[3]); }],
     [new RegExp('^' + DATE + ' to ' + DATE + '$'), function (x) { return date(x[1], x[2], x[3]) + ' bis ' + date(x[4], x[5], x[6]); }],
     [/^(\d+) pilots?$/, function (x) { return x[1] + (+x[1] === 1 ? ' Pilot' : ' Piloten'); }],
@@ -428,7 +435,7 @@
   function node(n) {
     if (n.nodeType === 3) {
       var p = n.parentNode;
-      if (p && (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-keep], .nm')))) return;
+      if (!p || (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-keep], .nm')))) return;
       var t = swap(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t;
     } else if (n.nodeType === 1) {
       if (n.hasAttribute('data-keep')) return;
@@ -442,7 +449,7 @@
       var r = list[i];
       if (r.type === 'childList') for (var j = 0; j < r.addedNodes.length; j++) node(r.addedNodes[j]);
       else if (r.type === 'characterData') node(r.target);
-      else { var v = r.target.getAttribute(r.attributeName); if (v !== null) { var w = swap(v); if (w !== v) r.target.setAttribute(r.attributeName, w); } }
+      else if (!(r.target.closest && r.target.closest('[data-keep]'))) { var v = r.target.getAttribute(r.attributeName); if (v !== null) { var w = swap(v); if (w !== v) r.target.setAttribute(r.attributeName, w); } }
     }
   }
   var watch = new MutationObserver(onChange);

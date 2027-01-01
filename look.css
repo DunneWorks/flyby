@@ -12,7 +12,7 @@ body::after {
 }
 
 /* Jost everywhere; names, numbers and keys a little heavier. */
-.count, .launch, .maker, .sheet h2, .bars i, .figures dd, .join .rank, .board .rk, .board .sc,
+.count, .launch, .maker, .sheet h2, .figures dd, .join .rank, .board .rk, .board .sc,
 .title-card .word, .title-card .seal, .voyage .line, .demo figcaption strong, .turn {
   font-family: var(--display); font-weight: 600; letter-spacing: 0;
 }
@@ -61,7 +61,6 @@ body[data-state="over"] .console { justify-content: flex-end; }
 .stamp svg { display: block; width: 100%; height: auto; overflow: visible; background: none; }
 .stamp rect { stroke: currentColor; } .stamp text { fill: currentColor; }
 .stamp.lost { color: #5D6270; }
-#sheet-result h2 { max-width: 11ch; }
 
 /* ---------- Home: the station. You start here and you dock here. ---------- */
 .home { position: fixed; inset: 0; z-index: 4; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; }
@@ -74,10 +73,6 @@ body[data-state="over"] .console { justify-content: flex-end; }
 .home-scene { flex: 1; min-height: 0; }
 .home-big { margin: 0; font: 600 29px/1.1 var(--display); letter-spacing: -0.01em; text-shadow: 0 1px 14px rgba(0, 0, 20, 0.5); }
 .home-dim { margin: 6px 0 0; font: 500 16px/1.3 var(--text); color: var(--dim); }
-.home-got { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; font: 500 16px/1.3 var(--text); }
-.home-got[hidden] { display: none; }
-.home-got li { display: flex; gap: 10px; align-items: baseline; }
-.home-got li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--b); transform: translateY(-1px); }
 .home .launch { display: block; width: 100%; height: 58px; margin: 16px 0 0; }
 /* The first-run lesson dims the Launch key in play. The key on the home screen is never dimmed. */
 body[data-coach] .home .launch { opacity: 1; animation: none; }
@@ -243,7 +238,6 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .slot:focus-visible .pb { outline: 2px solid #B8322A; outline-offset: 2px; }
 .stamp { top: 84px; }
 /* A short phone has no room for the list of what you earned as well: the trip strip stays, the list goes. It is all on the result page. */
-@media (max-height: 700px) { .home-got { display: none; } }
 #album-fact strong { display: block; color: var(--ink); }
 #album-fact { min-height: 5.6em; }
 /* A badge collected at a place: smaller, on the page's top band. */
@@ -257,13 +251,8 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .trip.fact { margin-top: 8px; }
 .trip.paper.fact .trip-pic { width: 52px; height: 40px; border-radius: 8px; overflow: hidden; }
 .trip.fact .trip-pic canvas { display: block; width: 100%; height: 100%; }
-#result-facts:empty { display: none; }
 /* The three figures are a footnote to the day, not its headline. */
-#sheet-result .figrow { margin-top: 14px; }
-#sheet-result .figures dd { font-size: 24px; }
 /* The ink stamp sits beside the date line, under the title's right end, at every width. */
-.result-head { position: relative; }
-.result-head .stamp { top: auto; right: -2px; bottom: -18px; width: clamp(80px, 26vw, 104px); }
 /* The bottom bar of a level: the try counter keeps its size, the key takes what is left and never leaves the screen.
    Before this, the key hung off the edge at 320 px, and in German after every cleared level. */
 .console { min-width: 0; }
@@ -281,10 +270,7 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
   .console .count small { font-size: 15px; }
 }
 /* Short phones: the weekly prize strip took three lines and pushed the labels onto the date. It says only the prize there. */
-.home-prize .short { display: none; }
 @media (max-height: 620px) {
-  .home-prize #home-prize-s { display: none; }
-  .home-prize .short { display: inline; }
   .home-prize canvas { width: 40px; height: 28px; }
   .home-prize { padding-bottom: 5px; }
 }
@@ -339,6 +325,43 @@ button.chfact { cursor: pointer; }
 .deeper { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
 .deeper a { display: inline-block; padding: 4px 0; }
 .why-by { font-weight: 600; }
+
+/* My sky: while it is open the whole page is the night, and the constellations lie free on it. No tiles, no frames. */
+#sheet-stats.night { --cream: #F5F0E1; background: #1A2767 var(--night, none) center top / 100% 100% no-repeat; color: var(--cream); }
+.tabs[hidden] { display: none; }
+.sheet.night .close { background-color: transparent; color: var(--cream); }
+.sheet.night .close svg { stroke: currentColor; }
+.sheet.night h2, .sheet.night h3, .sheet.night .note, .sheet.night > div > .text { color: var(--cream); }
+.sky-count { margin: 10px 0 0; font: 600 17px/1.3 var(--text); }
+.sky-list { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; margin-top: 6px; padding-bottom: 20px; }
+.con { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.con canvas { display: block; width: 100%; height: 124px; }
+.con.big { grid-column: 1 / -1; text-align: left; }
+.con.big canvas { height: clamp(220px, 74vw, 320px); }
+.con:not(.big):nth-child(odd) { margin-top: 30px; margin-bottom: -30px; }      /* the two columns are not in step, as stars are not */
+.con-w strong { display: block; font: 600 16px/1.2 var(--text); }
+.con-w span { display: block; margin-top: 2px; font: 500 13.5px/1.3 var(--text); opacity: 0.86; }
+.con.big .con-w { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.con.big .con-w strong { font-size: 24px; }
+.con.big .con-w span { font-size: 15px; }
+.con:focus-visible { outline: 2px solid #FFD66E; outline-offset: 3px; border-radius: 6px; }
+.con-pic { display: block; width: 100%; height: clamp(260px, 92vw, 400px); }
+#sheet-stats #con-title { margin-top: 4px; font-size: 28px; line-height: 1.12; }
+#con-view .note { margin-top: 8px; }
+.con-from strong { font-weight: 600; }
+.sheet.night #con-fly { color: #1C2230; }
+.result-sky { display: block; width: 100%; margin: 16px 0 4px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.result-sky[hidden] { display: none; }
+.result-sky canvas { display: block; width: 100%; height: clamp(170px, min(76vw, 38vh), 340px); border-radius: 6px; background: #1A2767; }
+.result-sky:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+/* The end of the day: a plain list, one line each, no boxes. */
+.res-rows { margin-top: 10px; }
+.res-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 50px; padding: 11px 0; border: 0; background: none; color: var(--ink); font: 500 17px/1.25 var(--text); text-align: left; cursor: pointer; }
+.res-row + .res-row { border-top: 1px solid color-mix(in srgb, var(--ink) 16%, var(--fg)); }
+.res-row::after { content: "\203A"; content: "\203A" / ""; font-size: 22px; line-height: 1; }
+.res-row:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+@media (max-height: 640px) { .result-sky { margin-top: 12px; } .result-sky canvas { height: 128px; } .res-rows { margin-top: 4px; } .res-row { min-height: 46px; padding: 8px 0; } #sheet-result .actions { margin-top: 10px; } }
+.flown-tom[hidden] { display: none; }
 
 /* Stand mode (?stand): one shared screen, a short visit. See STAND in app.js. */
 .trip[hidden] { display: none; }

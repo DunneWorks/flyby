@@ -10,6 +10,7 @@ You turn a tin toy rocket, choose how hard the boosters burn and press Launch. A
 - From level 4 the day adds stranger things, in a different order every day: **black holes**, **pulsars**, **warp gates**, **dust clouds**, **solar wind** and **gas giants**.
 - Every miss stays drawn and makes the dotted line longer. After three misses at one level, a mark on the slider shows a power that works, so nobody is left searching two things at once.
 - **Your day in one picture**: at the end the rocket flies all your winning flights again, joined into one line, with your misses faint beside it.
+- **My sky**: every day you play lights one of the 88 real constellations in your Logbook, with its stars where they really are and when to look for it outside. First tries turn stars gold, and a tap flies that day again.
 - **36 real space facts** to find, in six chapters with photos from NASA, and a trip that leads from the Moon out to where Voyager 1 flies.
 - In English and German.
 
@@ -71,5 +72,7 @@ redraws the app icons.
 Typeface: Jost by Owen Earl, under the SIL Open Font License (see `fonts/OFL.txt`).
 
 Second typeface: Tilt Warp, under the SIL Open Font License (see `fonts/OFL-TiltWarp.txt`).
+
+Star places: Hipparcos catalogue, from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD license, in `stars.js`).
 
 Photos in the Logbook: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.

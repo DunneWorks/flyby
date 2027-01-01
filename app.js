@@ -2504,7 +2504,7 @@
 
   // ---------- Sheets ----------
 
-  var openSheet = null, lastFocus = null, countdownTimer = 0;
+  var openSheet = null, lastFocus = null;
   var scrim = $('scrim');
 
   // `back` is true for a page opened from the result: closing it shows the result again.
@@ -2526,7 +2526,6 @@
     if (!el) return;
     returnTo = false;
     openSheet = null;
-    clearInterval(countdownTimer);
     el.classList.remove('open'); scrim.classList.remove('open');
     var done = function () { if (openSheet !== el) el.hidden = true; if (!openSheet) scrim.hidden = true; };
     if (instant) done(); else setTimeout(done, reduceMotion ? 10 : 480);
@@ -2583,83 +2582,32 @@
   }
   function showResult() {
     if (STAND) { showStandEnd(); return; }
-    var rec = game.rec, won = rec.done === 'won', tally = runTally();
-    $('result-title').textContent = won ? 'All 8 levels in ' + probesText(usedSoFar())
-      : 'No tries left at level ' + (rec.stage + 1);
-    $('result-sub').textContent = 'Day ' + dayNumber(game.date) + ' \u00B7 ' + dayLabel(game.date);
-
-    // One bar per system: its height is the probes it cost.
-    var bars = $('result-bars'), max = 1, i;
-    for (i = 0; i < tally.length; i++) max = Math.max(max, tally[i]);
-    bars.textContent = '';
-    bars.setAttribute('aria-label', 'Tries used at each level: ' + tally.join(', ') + (won ? '' : ' (no tries left at the last one)'));
-    for (i = 0; i < STAGES; i++) {
-      var b = document.createElement('i');
-      if (i < tally.length) {
-        b.style.height = Math.max(14, tally[i] / max * 100) + '%';
-        b.textContent = tally[i];
-        b.className = !won && i === tally.length - 1 ? 'lost' : 'win';
-      } else {
-        b.className = 'none';
-      }
-      b.style.animationDelay = (i * 45) + 'ms';
-      bars.appendChild(b);
-    }
-    $('tour-note').textContent = 'A level in 3 tries or fewer gives a badge.';
-    // What today's badges did: fuel for the trip, and a place if one was reached.
-    var hops = rec.hops || [], nb = badgesOf(rec), last = hops.length ? hops[hops.length - 1] : -1;
-    $('result-trip-pic').innerHTML = last >= 0 ? placeBadge(last, store.trip.got[last]) : '';
-    $('result-trip').classList.toggle('hop', last >= 0);
-    $('result-trip-t').textContent = last >= 0 ? 'You reached ' + PLACES[last].to + '!' : (nb === 1 ? '1 badge today.' : nb + ' badges today.');
-    $('result-trip-s').textContent = (last >= 0 ? (nb === 1 ? '1 badge today. ' : nb + ' badges today. ') : '') + tripLine();
-    var st = store.stats;
-    figures($('result-figures'), [['Days in a row', st.streak], ['Most in a row', st.best], ['Fewest tries', st.bestRun || '\u2013']]);
-    var todays = game.rec.facts || [];
-    // Each fact found today is a card: the part it gave, the fact's name, and a tap opens the fact.
-    var box = $('result-facts'); box.textContent = '';
-    todays.forEach(function (n) {
-      var p = PART_OF[n], st = STORIES[n]; if (!p || !st) return;
-      var b = document.createElement('button'), pic = document.createElement('span'), w = document.createElement('span'),
-        t = document.createElement('strong'), u = document.createElement('small');
-      b.type = 'button'; b.className = 'trip paper hop fact';
-      pic.className = 'trip-pic'; pic.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, p.kind, p.item); }, 2));
-      w.className = 'trip-w'; t.textContent = st.t; u.textContent = 'New space fact. Your rocket got: ' + partShort(p) + '.';
-      w.appendChild(t); w.appendChild(u); b.appendChild(pic); b.appendChild(w);
-      b.addEventListener('click', function () { showStats(true); showFact(n); });
-      box.appendChild(b);
-    });
-    var chaps = game.rec.chapters || [];
-    chaps.forEach(function (id) {
-      var ch = chapterById(id); if (!ch) return;
-      var paint = byId(PAINTS, ch.paint), b = document.createElement('button'), pic = document.createElement('span'), w = document.createElement('span'),
-        t = document.createElement('strong'), u = document.createElement('small');
-      b.type = 'button'; b.className = 'trip paper hop fact';
-      pic.className = 'trip-pic'; pic.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, 'paint', paint); }, 2));
-      w.className = 'trip-w'; t.textContent = 'Chapter finished: ' + ch.name; u.textContent = 'Your rocket got the ' + paint.name + ' paint. Tap for your card.';
-      w.appendChild(t); w.appendChild(u); b.appendChild(pic); b.appendChild(w);
-      b.addEventListener('click', function () { showStats(true); showCard(id); });
-      box.appendChild(b);
-    });
-    var fresh = freshLooks(), names = [];
-    for (var f = 0; f < fresh.length; f++) if (todays.indexOf(fresh[f].fact) < 0 && chaps.indexOf(fresh[f].ch) < 0) names.push(fresh[f].name);
-    $('result-new').hidden = !names.length;
-    $('btn-hangar-result').hidden = !fresh.length;
-    $('result-new').textContent = names.length ? 'New for your rocket: ' + names.join(', ') + '.' : '';
+    var rec = game.rec, won = rec.done === 'won';
+    // One headline, one line, the picture, a short list and one button. Numbers and forms live where they belong:
+    // the days in the Logbook, the name in the Ranking, the time to the next levels on the home screen.
+    $('result-sub').textContent = won ? 'All 8 levels in ' + probesText(usedSoFar()) : 'No tries left at level ' + (rec.stage + 1);
+    skyResult();
+    var box = $('result-rows'); box.textContent = '';
+    var row = function (text, go, keep) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'res-row'; b.textContent = text;
+      if (keep) b.setAttribute('data-keep', '');
+      b.addEventListener('click', function () { buzz(8); go(); }); box.appendChild(b); return b;
+    };
+    var hops = rec.hops || [], nb = badgesOf(rec), last = hops.length ? hops[hops.length - 1] : -1, w = tripNow(), album = function () { showAlbum(undefined, true); };
+    if (last >= 0) row('You reached ' + PLACES[last].to + '!', album);
+    else if (w.next) row((nb ? inTongue(nb === 1 ? '1 badge. ' : nb + ' badges. ', nb === 1 ? '1 Abzeichen. ' : nb + ' Abzeichen. ') : '') + inTongue(w.left + ' more to ' + w.next.to, 'Noch ' + w.left + ' bis ' + (w.next.name === 'The Moon' ? 'zum Mond' : w.next.name === 'The edge' ? 'zum Rand des Sonnenwinds' : say(w.next.name))), album, true);
+    else row(nb === 1 ? '1 badge today.' : nb + ' badges today.', album);
+    var chaps = rec.chapters || [], todays = (rec.facts || []).filter(function (n) { return PART_OF[n] && STORIES[n]; });
+    chaps.forEach(function (id) { var ch = chapterById(id); if (ch) row('Chapter finished: ' + ch.name, function () { showStats(true); showCard(id); }); });
+    if (todays.length === 1) row(inTongue('New space fact: ', 'Neuer Weltraum-Fakt: ') + say(STORIES[todays[0]].t), function () { showStats(true); showFact(todays[0]); }, true);
+    else if (todays.length) row(inTongue(todays.length + ' new space facts', todays.length + ' neue Weltraum-Fakten'), function () { showStats(true); logTab('facts'); }, true);
+    var news = freshLooks().filter(function (x) { return todays.indexOf(x.fact) < 0 && chaps.indexOf(x.ch) < 0; }).length;
+    if (news) row(inTongue(news === 1 ? 'A new part for your rocket' : news + ' new parts for your rocket', news === 1 ? 'Ein neues Teil für deine Rakete' : news + ' neue Teile für deine Rakete'), showHangar, true);
+    if (BOARD) row('Ranking', function () { showBoard(true); }).id = 'result-rank';
     boardEdit = false;
     paintJoin();
     if (canSend(rec) && store.name && rec.sent !== true) sendRun();
     else if (BOARD && rec.sent === true && !board) loadBoard();
-    clearInterval(countdownTimer);
-    var next = $('result-next');
-    var tick = function () {
-      var now = today();
-      if (dayKey(now) !== game.key) { next.textContent = 'A new run is waiting.'; return; }
-      var mid = new Date(now); mid.setHours(24, 0, 0, 0);
-      var s = Math.max(0, Math.floor((mid - now) / 1000));
-      next.textContent = 'Next run in ' + pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60);
-    };
-    tick();
-    countdownTimer = setInterval(tick, 1000);
     showSheet('sheet-result');
   }
 
@@ -2679,7 +2627,7 @@
       saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome();
       use.textContent = '\u2713 On your rocket'; use.disabled = true; use.classList.add('on');
     };
-    $('stats-list').hidden = true; $('card-view').hidden = true; $('trip-view').hidden = true; $('log-tabs').hidden = true; $('fact-view').hidden = false;
+    $('stats-list').hidden = true; $('card-view').hidden = true; $('trip-view').hidden = true; $('sky-view').hidden = true; $('con-view').hidden = true; skyNight(false); $('log-tabs').hidden = true; $('fact-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
   // ---------- The card for a finished chapter ----------
@@ -2733,7 +2681,7 @@
       a.className = 'text more'; a.target = '_blank'; a.rel = 'noopener'; a.href = L[1]; a.textContent = L[0];
       li.appendChild(a); links.appendChild(li);
     });
-    $('stats-list').hidden = true; $('fact-view').hidden = true; $('trip-view').hidden = true; $('log-tabs').hidden = true; $('card-view').hidden = false;
+    $('stats-list').hidden = true; $('fact-view').hidden = true; $('trip-view').hidden = true; $('sky-view').hidden = true; $('con-view').hidden = true; skyNight(false); $('log-tabs').hidden = true; $('card-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
   $('card-back').addEventListener('click', function () { logTab('facts'); });
@@ -2751,14 +2699,16 @@
     }, 'image/png');
   });
   $('fact-back').addEventListener('click', function () { logTab('facts'); });
-  // The Logbook is one page with two tabs: My trip (the places reached, once its own page called Album) and Space facts (the chapters).
+  // The Logbook is one page with three tabs: My trip (the places reached, once its own page called Album), My sky (a real constellation for every day) and Space facts (the chapters).
   // He found the rewards "not merged well" when they lived on separate pages.
   function logTab(which) {
-    var trip = which === 'trip', bs = $('log-tabs').querySelectorAll('button'), i;
+    var bs = $('log-tabs').querySelectorAll('button'), i;
     for (i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-tab') === which ? 'true' : 'false');
     $('log-tabs').hidden = false; $('fact-view').hidden = true; $('card-view').hidden = true;
-    $('trip-view').hidden = !trip; $('stats-list').hidden = trip;
-    if (trip) paintAlbum();
+    $('trip-view').hidden = which !== 'trip'; $('stats-list').hidden = which !== 'facts'; $('sky-view').hidden = which !== 'sky'; $('con-view').hidden = true;
+    skyNight(which === 'sky');
+    if (which === 'trip') paintAlbum();
+    if (which === 'sky') { paintSky(); flightsFill(); }
   }
   $('log-tabs').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('button'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
@@ -2767,7 +2717,7 @@
   });
   function showStats(back) {
     var st = store.stats;
-    var pairs = [['Days played', st.played], ['Days finished', st.cleared], ['Days in a row', st.streak], ['Fewest tries', st.bestRun || '\u2013']];
+    var pairs = [['Days played', st.played], ['Days in a row', st.streak], ['Most in a row', st.best], ['Fewest tries', st.bestRun || '\u2013']];
     var box = $('log-cards'), e = game.ed, have = storiesRead();
     box.textContent = '';
     $('log-title').textContent = 'You\u2019ve found ' + have + ' of ' + STORIES.length;
@@ -2816,7 +2766,6 @@
   $('btn-dock').addEventListener('click', function () { closeSheet(); });
   $('btn-hangar').addEventListener('click', showHangar);
   $('btn-hangar-log').addEventListener('click', showHangar);
-  $('btn-hangar-result').addEventListener('click', showHangar);
   $('btn-help').addEventListener('click', function () { showHelp(); });
 
   // ---------- The shared board ----------
@@ -2904,7 +2853,7 @@
     });
   }
 
-  // The part of the result sheet that puts the run on the board.
+  // The part of the ranking page that puts the run on the board.
   // Names for the ranking are drawn by the game, never typed: nothing personal and nothing rude to read, and no keyboard.
   // Two words and two digits, at most 16 characters, because the server cuts longer ones.
   var NAME_A = ['Wobbly', 'Turbo', 'Sleepy', 'Rusty', 'Lucky', 'Dizzy', 'Cosmic', 'Speedy', 'Tiny', 'Brave', 'Fuzzy', 'Jolly',
@@ -2918,25 +2867,21 @@
     return n;
   }
   function paintJoin() {
-    var rec = game.rec, box = $('board-join'), sent = rec && rec.sent === true;
-    var able = canSend(rec) && rec.sent !== 'refused';
-    box.hidden = !able && !(canSend(rec) && boardErr);
-    $('btn-board').hidden = !BOARD || !sent;
-    if (box.hidden) return;
-    var you = board && board.day.you, week = board && board.week.you, rank = '';
-    if (boardBusy && !sent) rank = 'Sending your run\u2026';
-    else if (boardErr) rank = boardErr;
-    else if (sent && you) {
-      rank = ordinal(you.rank) + ' of ' + board.day.count + ' today';
-      if (week && board.week.count > 1) rank += ', ' + ordinal(week.rank) + ' this week';
+    var rec = game.rec, sent = !!rec && rec.sent === true, able = canSend(rec) && rec.sent !== 'refused', go = $('result-rank');
+    // on the result page it is one line in the list
+    if (go) {
+      var you = sent && board && board.day.you;
+      go.textContent = boardBusy && able && !sent && store.name ? 'Sending your run\u2026' : you ? ordinal(you.rank) + ' of ' + board.day.count + ' today' : able && !sent ? 'Join the ranking' : 'Ranking';
     }
-    $('board-rank').textContent = rank;
-    var form = $('board-form'), showForm = able && (!store.name || boardEdit || (!sent && !boardBusy));
+    // on the ranking page, the name: to join, or to change it
+    var form = $('board-form'), showForm = able && (boardEdit || !sent);
+    $('board-join').hidden = !showForm && !(boardErr && board);
+    $('board-rank').textContent = boardErr && board ? boardErr : '';
     form.hidden = !showForm;
-    $('board-rename').hidden = !sent || showForm;
+    $('board-rename').hidden = !sent || !able || showForm;
     var send = $('board-send');
     send.disabled = boardBusy;
-    send.textContent = sent ? 'Save' : (boardErr ? 'Try again' : 'Join');
+    send.textContent = sent ? 'Save' : 'Join';
     if (showForm && !namePick) namePick = (!boardEdit && store.name) || randomName();
     // Change the text in place: a swapped-out text node would look like untranslated English to de.js.
     if (showForm) { var nm = $('board-name'); if (nm.firstChild) nm.firstChild.data = namePick; else nm.textContent = namePick; }
@@ -2970,6 +2915,8 @@
     $('seg-day').setAttribute('aria-pressed', String(!week));
     $('seg-week').setAttribute('aria-pressed', String(week));
     list.textContent = '';
+    var pz = prizeFor(today()), line = $('board-prize'); line.hidden = !week;
+    line.textContent = pz.ok() ? inTongue('You already have this week\u2019s paint.', 'Den Lack dieser Woche hast du schon.') : inTongue('The top 10 on Sunday win the ' + pz.name + ' paint.', 'Die Top 10 am Sonntag gewinnen: ' + say('the ' + pz.name + ' paint') + '.');
     $('board-actions').hidden = !(boardErr && !board);
     if (!board) {
       sub.textContent = dayLabel(game.date);
@@ -3056,15 +3003,14 @@
   });
   $('home-trip').addEventListener('click', function () { showAlbum(); });
   $('album-far').addEventListener('click', function () { if (store.trip.end) playEnding(); });
-  $('result-trip').addEventListener('click', function () { showAlbum(undefined, true); });
 
-  function showBoard() {
-    showSheet('sheet-board');
-    paintBoard();
+  function showBoard(back) {
+    boardEdit = false;
+    showSheet('sheet-board', back === true);
+    paintJoin(); paintBoard();
     loadBoard();
   }
-  $('btn-board').addEventListener('click', showBoard);
-  $('btn-board-log').addEventListener('click', showBoard);
+  $('btn-board-log').addEventListener('click', function () { showBoard(); });
   $('board-retry').addEventListener('click', loadBoard);
   $('seg-day').addEventListener('click', function () { boardWhich = 'day'; paintBoard(); });
   $('seg-week').addEventListener('click', function () { boardWhich = 'week'; paintBoard(); });
@@ -3406,18 +3352,12 @@
     var rec = game.rec, done = rec.done, st = store.stats, started = rec.stage > 0 || rec.shots.length > 0, now = today();
     var stale = dayKey(now) !== game.key;
     $('home-sub').textContent = 'Day ' + dayNumber(stale ? now : game.date) + ' \u00B7 ' + dayLabel(stale ? now : game.date) + (TRY ? ' \u00B7 test day' : '');
-    var big, dim, key, got = [], i;
+    var big, dim, key;
     if (stale) { big = '8 new levels are ready'; dim = 'Yesterday is over. Today is a new set.'; key = 'Play'; }
     else if (done) {
       big = done === 'won' ? 'Done for today!' : 'No tries left today';
-      dim = (done === 'won' ? 'You finished all 8 levels in ' + probesText(usedSoFar()) + '.' : 'You got to level ' + (rec.stage + 1) + ' of ' + STAGES + '.')
-        + ' New levels in ' + untilMidnight() + '.';
+      dim = 'New levels in ' + untilMidnight() + '.';      // the tries and what was found are on the result page
       key = 'See today\u2019s result';
-      var todays = rec.facts || [], fresh = freshLooks(), names = [];
-      if (todays.length === 1 && STORIES[todays[0]]) got.push('New space fact: ' + STORIES[todays[0]].t + ' (' + partShort(PART_OF[todays[0]]) + ')');
-      else if (todays.length > 1) got.push(todays.length + ' new space facts, and ' + todays.length + ' new parts for your rocket');
-      for (i = 0; i < fresh.length; i++) if (todays.indexOf(fresh[i].fact) < 0) names.push(fresh[i].name);
-      if (names.length) got.push('New for your rocket: ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : ''));
     } else {
       big = started ? 'Level ' + game.stage + ' of ' + STAGES : '8 new levels today';
       dim = (firstDay() && !started ? 'Fly through every ring. Planets bend your path.' : themeLine()) + (st.streak > 1 ? ' You\u2019ve played ' + st.streak + ' days in a row.' : '') + (st.bestRun ? ' Your best: ' + probesText(st.bestRun) + '.' : '');
@@ -3432,8 +3372,6 @@
       $('stand-new').hidden = !(started || done);
     }
     $('home-big').textContent = big; $('home-dim').textContent = dim; $('home-play').textContent = key;
-    var list = $('home-got'); list.textContent = ''; list.hidden = !got.length;
-    got.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; list.appendChild(li); });
     var w = tripNow(), shown = w.next ? w.n : PLACES.length - 1;
     $('home-trip-pic').innerHTML = placeBadge(shown, w.next ? (w.lap ? store.trip.got[shown] : 0) : store.trip.got[shown]);
     $('home-trip').classList.toggle('all', !w.next);
@@ -3447,15 +3385,11 @@
     var quiet = firstDay();   // nobody needs a ranking or a prize before the first flight
     $('home-board').hidden = !BOARD || quiet;
     $('home-board-n').textContent = you ? 'You\u2019re ' + ordinal(you.rank) : '';
-    $('home-log-n').textContent = storiesRead() + ' of ' + STORIES.length + ' facts';
-    var strip = $('home-prize'); strip.hidden = !BOARD || quiet;
-    if (BOARD && !quiet) {
-      var p = prizeFor(now), left = 6 - ((now.getDay() + 6) % 7), when = left ? left + (left === 1 ? ' day left.' : ' days left.') : 'It ends tonight.';
+    // One line; how to win it is said on the page it opens. Gone once the paint is yours.
+    var p = prizeFor(now), strip = $('home-prize'); strip.hidden = !BOARD || quiet || p.ok();
+    if (!strip.hidden) {
       $('home-prize-t').textContent = 'This week\u2019s prize:';
-      $('home-prize-s').textContent = p.ok() ? 'the ' + p.name + ' paint. You already have it.'
-        : (you && you.rank <= 10 ? 'you\u2019re ' + ordinal(you.rank) + '. Stay in the top 10 until Sunday and win the ' + p.name + ' paint. ' + when
-          : 'be in the top 10 on Sunday and win the ' + p.name + ' paint. ' + when);
-      $('home-prize-x').textContent = 'the ' + p.name + ' paint';   // the short form, shown on short phones where the long one crowds the picture
+      $('home-prize-s').textContent = 'the ' + p.name + ' paint';
       var c = $('home-prize-ship'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d');
       c.width = 52 * d; c.height = 36 * d; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, 52, 36);
       drawProbe(g, game.ed, 24, 20, 0.94, -0.34, 4, true, 0, p, 1.9);
@@ -3720,8 +3654,8 @@
   // the rocket goes through a ring, and the station catches it. The last shot is the home screen itself. A tap skips it. ----------
   var elOpen = $('opening'), elSay = $('opening-say'), film = null;
   var FILM_A = 1300, FILM_B = 3600, FILM_C = 4800, FILM_D = 6300;
-  function filmSky(i, w, h, d, worlds) {
-    var c = document.createElement('canvas'), g = c.getContext('2d'), e = game.ed;
+  function filmSky(i, w, h, d, worlds, ed) {
+    var c = document.createElement('canvas'), g = c.getContext('2d'), e = ed || game.ed;
     c.width = Math.round(w * d); c.height = Math.round(h * d);
     var real = !!(SPACE && SPACE.ok && SPACE.paint(g, w, h, d, worlds, 60 + i * 7, rgb01(e.bg).map(function (x) { return x * 0.74; })));
     if (real) skyWash(g, e, 2 + i);
@@ -3970,13 +3904,237 @@
   }
   setInterval(function () { if (endingDue() && !document.hidden && (homeOn || (openSheet && openSheet.id === 'sheet-result')) && !(elOpen && !elOpen.hidden)) maybeEnding(); }, 1200);
 
+  // ---------- The Logbook: My sky ----------
+  // Every day played lights one real constellation (stars.js). The levels cleared light its stars, a first try turns them gold, and on a
+  // day that ran out of tries the rest stays dark. There are 88; after that they come round again and every star keeps its best result.
+  // With each day goes its flight, one line, which can be flown again. The save only holds the last 45 days and an old launch means
+  // nothing once the level maker has changed, so the finished line itself is kept, packed by the worker to about 1,300 letters a day.
+  // It has a place of its own in the phone's storage: if that is ever full or damaged, the game and its save are not touched by it.
+  var SKY = window.FlybySky || [], FLIGHTS_KEY = 'flyby.flights' + (TRY ? '.try' : ''), FLIGHTS_MOST = 1000, flights = {}, flightsBusy = '', flightsTried = {}, skyTurn = 0, skyNow = '', skyUrl = '';
+  if (!STAND) try { var fl0 = JSON.parse(localStorage.getItem(FLIGHTS_KEY)); if (fl0 && fl0.d && typeof fl0.d === 'object' && !Array.isArray(fl0.d)) flights = fl0.d; } catch (e) { flights = {}; }
+  function keyDate(k) { var m = k.split('-'); return new Date(+m[0], +m[1] - 1, +m[2]); }
+  function flightDays() { return Object.keys(flights).filter(function (k) { var f = flights[k]; return /^\d{4}-\d\d-\d\d$/.test(k) && f && f.v === 1 && Array.isArray(f.t) && Array.isArray(f.s); }).sort().reverse(); }
+  function flightSave() { try { localStorage.setItem(FLIGHTS_KEY, JSON.stringify({ v: 1, d: flights })); } catch (e) { /* no room left: it is there until the game closes */ } }
+  function flightKeep(day, k) {
+    if (flights[day] && flights[day].c) k.c = flights[day].c;
+    flights[day] = k; skyGive();
+    var all = flightDays(); while (all.length > FLIGHTS_MOST) delete flights[all.pop()];
+    flightSave();
+    if (openSheet === $('sheet-stats') && !$('sky-view').hidden) paintSky();
+    if (openSheet === $('sheet-result') && day === game.key) skyResult();      // the picture was still being made when the page opened
+  }
+  // Days played before the Logbook kept flights, and a day whose picture was not ready when the game was closed:
+  // one after the other, oldest first, and never while a level is on the screen.
+  function flightsFill() {
+    if (STAND || !builder || flightsBusy || !(homeOn || openSheet)) return;
+    var now = dayKey(today()), days = Object.keys(store.days).sort(), good = flightDays(), i, rec, n;
+    for (i = 0; i < days.length; i++) {
+      rec = store.days[days[i]];
+      if (good.indexOf(days[i]) >= 0 || flightsTried[days[i]] || !rec || rec.gen !== C.GEN || !Array.isArray(rec.used) || !(rec.done ? days[i] <= now : days[i] < now)) continue;
+      flightsTried[days[i]] = true; n = rec.used.length;
+      if (!flownLog(rec, n)) continue;
+      flightsBusy = 'log:' + days[i];
+      builder.postMessage({ flown: { id: flightsBusy, key: days[i], log: rec.log.slice(0, n), n: n, ratio: flownRatio(), tries: flownTries(rec) } });
+      return;
+    }
+  }
+  function flightInk(pic) { return edFor({ edition: pic.sky }); }
+  function flightSky(day) { return 3 + dayNumber(keyDate(day)) % 6; }      // the clouds lie differently from day to day
+
+  // The words here are made of names, so they are written in the player's language at once instead of going through the German file.
+  function inTongue(en, de) { return document.documentElement.lang === 'de' ? de : en; }
+  function skyById(id) { for (var i = 0; i < SKY.length; i++) if (SKY[i].id === id) return SKY[i]; return null; }
+  function skyName(c) { return inTongue(c.la, c.de); }
+  function skyAt(day) { var d = keyDate(day), n = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 1)) / 86400000 + 1; return (9 + 24 * (n - 80) / 365.25 + 48) % 24; }   // what stands in the south at nine in the evening, in hours
+  function skyOff(a, b) { var h = Math.abs(a - b); return Math.min(h, 24 - h); }
+  // The constellation a day gets: one you have least often, well known, and up in the evening sky of that season. The far southern ones come last.
+  function skyPick(day) {
+    var used = {}, k, i, c, cost, best = null, low = 1e9, at = skyAt(day);
+    for (k in flights) if (k !== day && flights[k] && flights[k].c) used[flights[k].c] = (used[flights[k].c] || 0) + 1;
+    for (i = 0; i < SKY.length; i++) {
+      c = SKY[i]; cost = skyOff(c.ra, at) + c.rank * 3 + (c.dec < -38 ? 14 : c.dec < -25 ? 5 : 0) + (used[c.id] || 0) * 1000;
+      if (used[c.id] && skyStars(c).every(function (x) { return x === 2; })) cost += 100;         // all gold already: the others first
+      if (cost < low) { low = cost; best = c; }
+    }
+    return best ? best.id : '';
+  }
+  // Every kept day has one. Given once and never changed.
+  function skyGive() { var days = flightDays().reverse(), n = 0; days.forEach(function (d) { if (!skyById(flights[d].c)) { delete flights[d].c; flights[d].c = skyPick(d); n++; } }); return n; }
+  function skyFig(c) {
+    if (!c.S) { c.S = c.st.split(';').map(function (s) { return s.split(',').map(Number); }); c.L = c.li.split(',').map(function (l) { return l.split('-').map(Number); }); }
+    return c;
+  }
+  // Which levels a star belongs to: eight levels shared out over the stars in the order they light up.
+  function skyLevels(i, n) { var a = Math.floor(i * 8 / n), z = Math.max(a, Math.floor((i + 1) * 8 / n) - 1); return [a, Math.min(7, z)]; }
+  // 0 dark, 1 lit, 2 gold, the best of all the days this constellation was played. day: that day alone.
+  function skyStars(c, day) {
+    var n = skyFig(c).S.length, out = [], i, j, k, f, q;
+    for (i = 0; i < n; i++) out.push(0);
+    for (k in flights) {
+      f = flights[k]; if (!f || f.c !== c.id || (day && k !== day) || !f.s || !f.t) continue;
+      for (i = 0; i < n; i++) { q = skyLevels(i, n); for (j = q[0]; j <= q[1] && j < f.s.length; j++) out[i] = Math.max(out[i], f.t[j] === 1 ? 2 : 1); }
+    }
+    return out;
+  }
+  function skyWhen(c) {
+    var m = Math.round(((c.ra - 9) * 365.25 / 24 + 80 + 730.5) % 365.25), d = new Date(2027, 0, Math.max(1, m)), en = FULL_MONTHS[d.getMonth()], de = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][d.getMonth()];
+    var s = inTongue('Best seen on ' + en + ' evenings.', 'Am besten zu sehen an Abenden im ' + de + '.');
+    if (c.dec < -38) s += inTongue(' You have to be further south than Central Europe for it.', ' Dafür musst du weiter südlich sein als Mitteleuropa.');
+    else if (c.dec < -25) s += inTongue(' From Central Europe it stays low in the south.', ' Von Mitteleuropa aus steht es tief im Süden.');
+    else if (c.lo > 46) s += inTongue(' From Central Europe it never sets.', ' Von Mitteleuropa aus geht es nie unter.');
+    else if (skyOff(c.ra, skyAt(dayKey(today()))) < 2.5) s += inTongue(' Now is a good time: go out around nine in the evening and look for it.', ' Jetzt passt es gut: Geh abends gegen neun raus und such es.');
+    return s;
+  }
+  var FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // The night sky behind it all, by the game's own sky painter.
+  function nightSky(w, h, d, seed) {
+    var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.round(w * d); c.height = Math.round(h * d);
+    if (!(SPACE && SPACE.ok && SPACE.paint(g, w, h, d, [], seed, [0.075, 0.12, 0.36]))) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1A2767'; g.fillRect(0, 0, c.width, c.height); return c; }
+    if (ART.clouds) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.4; if (seed % 2) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(ART.clouds, 0, 0, c.width, c.height); g.restore(); }
+    return c;
+  }
+  // One constellation into the box B. on: the state of every star. k: how large the stars are. upto: how many stars are lit so far (the rest waits). names: write the star names.
+  function skyDraw(g, c, on, B, k, upto, names) {
+    var S = skyFig(c).S, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, CREAM = '#F5F0E1', i;
+    for (i = 0; i < S.length; i++) { x0 = Math.min(x0, S[i][0]); x1 = Math.max(x1, S[i][0]); y0 = Math.min(y0, S[i][1]); y1 = Math.max(y1, S[i][1]); }
+    var z = Math.min(B.w / Math.max(20, x1 - x0), B.h / Math.max(20, y1 - y0)), ox = B.x + (B.w - (x1 - x0) * z) / 2 - x0 * z, oy = B.y + (B.h - (y1 - y0) * z) / 2 - y0 * z;
+    var P = S.map(function (s) { return [ox + s[0] * z, oy + s[1] * z, Math.max(1, Math.min(3.9, 1.1 + (4.6 - s[2]) * 0.72)) * k]; }), now = upto == null ? 1e9 : upto;
+    var lit = function (n) { return on[n] && n < now; };
+    g.lineCap = 'round';
+    c.L.forEach(function (l) {
+      var a = P[l[0]], b = P[l[1]], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy), both = lit(l[0]) && lit(l[1]), ga = Math.min(a[2] + 3 * k, len * 0.3), gb = Math.min(b[2] + 3 * k, len * 0.3);
+      if (len < 2) return; dx /= len; dy /= len;
+      g.strokeStyle = rgba(CREAM, both ? 0.58 : 0.16); g.lineWidth = (both ? 1 : 0.8) * Math.sqrt(k);
+      g.beginPath(); g.moveTo(a[0] + dx * ga, a[1] + dy * ga); g.lineTo(b[0] - dx * gb, b[1] - dy * gb); g.stroke();
+    });
+    P.forEach(function (p, n) {
+      var r = p[2], ink = on[n] === 2 ? '#FFD66E' : CREAM, x = p[0], y = p[1];
+      if (!lit(n)) { g.strokeStyle = rgba(CREAM, 0.42); g.lineWidth = 0.9; g.beginPath(); g.arc(x, y, Math.max(1.5, r * 0.7), 0, Math.PI * 2); g.stroke(); return; }
+      if (on[n] === 2) r = Math.max(r * 1.1, 2.3 * k);
+      var q = g.createRadialGradient(x, y, 0, x, y, r * 4); q.addColorStop(0, rgba(ink, on[n] === 2 ? 0.85 : 0.5)); q.addColorStop(0.35, rgba(ink, on[n] === 2 ? 0.3 : 0.14)); q.addColorStop(1, rgba(ink, 0));
+      g.fillStyle = q; g.beginPath(); g.arc(x, y, r * 4, 0, Math.PI * 2); g.fill();
+      if (S[n][2] < 2.4) { g.strokeStyle = rgba(ink, 0.7); g.lineWidth = 0.8; g.beginPath(); g.moveTo(x - r * 2.7, y); g.lineTo(x + r * 2.7, y); g.moveTo(x, y - r * 2.7); g.lineTo(x, y + r * 2.7); g.stroke(); }
+      g.fillStyle = on[n] === 2 ? '#FFD25A' : '#FFFFFF'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    });
+    if (names) {
+      g.font = '500 13px Jost, Futura, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = rgba(CREAM, 0.92);
+      // each name goes where it covers the fewest lines and stars
+      g.textAlign = 'left'; var put = [];
+      c.nm.forEach(function (n) {
+        var p = P[n[0]], tw = g.measureText(n[1]).width, best = null, low = 1e9, j, q;
+        [[17, 0], [-17 - tw, 0], [11, -14], [11, 14], [-11 - tw, -14], [-11 - tw, 14], [-tw / 2, -19], [-tw / 2, 19]].forEach(function (o, no) {
+          var x = p[0] + o[0], y = p[1] + o[1], bad = no * 0.1;
+          var inside = function (a, b, m) { return a > x - m && a < x + tw + m && b > y - 8 - m && b < y + 8 + m; };
+          if (x < B.x - 24 || x + tw > B.x + B.w + 24 || y < B.y - 18 || y > B.y + B.h + 22) bad += 50;
+          for (j = 0; j < P.length; j++) if (j !== n[0] && inside(P[j][0], P[j][1], 4)) bad += 5;
+          c.L.forEach(function (l) { var a = P[l[0]], b = P[l[1]]; for (q = 0; q <= 24; q++) if (inside(a[0] + (b[0] - a[0]) * q / 24, a[1] + (b[1] - a[1]) * q / 24, 1)) bad += 1; });
+          put.forEach(function (r) { if (x < r[0] + r[2] + 6 && x + tw + 6 > r[0] && Math.abs(y - r[1]) < 17) bad += 20; });
+          if (bad < low) { low = bad; best = [x, y, tw]; }
+        });
+        put.push(best); g.fillText(n[1], best[0], best[1]);
+      });
+    }
+  }
+  function skyCanvas(c, w, h) { var d = Math.min(window.devicePixelRatio || 1, 2), g = c.getContext('2d'); c.width = Math.round(w * d); c.height = Math.round(h * d); g.setTransform(d, 0, 0, d, 0, 0); return g; }
+  function skyMk(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) { el.textContent = text; el.setAttribute('data-keep', ''); } return el; }
+  function flightTally(k) { var n = k.s.length, t = k.t.reduce(function (a, x) { return a + x; }, 0); return inTongue((n === 1 ? '1 level' : n + ' levels') + ', ' + (t === 1 ? '1 try' : t + ' tries'), n + ' Level, ' + t + (t === 1 ? ' Versuch' : ' Versuche')); }
+  // One entry for each constellation you have, the newest day first.
+  function skyMine() { var seen = {}, out = []; flightDays().forEach(function (d) { var c = flights[d].c; if (skyById(c) && !seen[c]) { seen[c] = 1; out.push({ c: skyById(c), day: d }); } }); return out; }
+  // While My sky is open the whole page is the night sky: one picture that stays still while the constellations move over it.
+  function skyNight(on) {
+    var s = $('sheet-stats'); s.classList.toggle('night', on); if (!on) return;
+    if (!skyUrl) { var w = Math.min(window.innerWidth, 560), h = window.innerHeight, c = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91); skyUrl = 'url(' + c.toDataURL('image/jpeg', 0.9) + ')'; if (!ART.clouds) setTimeout(function () { skyUrl = ''; }, 0); }
+    s.style.setProperty('--night', skyUrl || 'none');
+  }
+  function paintSky() {
+    if (skyGive()) flightSave();
+    var mine = skyMine(), box = $('sky-list'), turn = ++skyTurn, todo = [];
+    box.textContent = '';
+    $('sky-none').hidden = !!mine.length; $('sky-lede').hidden = !mine.length; $('sky-count').hidden = !mine.length;
+    $('sky-lede').textContent = mine.length >= SKY.length ? 'You have all 88. From now on every day brings one of them back, so stars that aren’t gold yet get another chance.' : 'Every day you play lights a real constellation. A first try turns its stars gold.';
+    $('sky-count').textContent = mine.length + ' of ' + SKY.length;
+    mine.forEach(function (m, i) {
+      var b = skyMk('button', 'con' + (i ? '' : ' big')), c = skyMk('canvas'), w = skyMk('span', 'con-w');
+      b.type = 'button'; b.setAttribute('data-con', m.c.id); c.setAttribute('aria-hidden', 'true');
+      w.appendChild(skyMk('strong', '', skyName(m.c)));
+      var s = skyMk('span', '', dayLabel(keyDate(m.day))); s.removeAttribute('data-keep'); w.appendChild(s);
+      b.appendChild(c); b.appendChild(w); box.appendChild(b); todo.push([c, m.c, !i]);
+      b.addEventListener('click', function () { buzz(8); showSky(m.c.id, m.day); });
+    });
+    langFlush();
+    var step = function () {
+      if (turn !== skyTurn || $('sky-view').hidden) return;
+      for (var i = 0; i < 6 && todo.length; i++) {
+        var t = todo.shift(), w = t[0].clientWidth, h = t[0].clientHeight, p = t[2] ? 26 : 14;
+        if (w && h) skyDraw(skyCanvas(t[0], w, h), t[1], skyStars(t[1]), { x: p, y: p, w: w - p * 2, h: h - p * 2 }, t[2] ? 1.25 : 0.8);
+      }
+      if (todo.length) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // One constellation: its stars by name, what it is, when to look for it, and the day it came from.
+  function showSky(id, day) {
+    var c = skyById(id), k = flights[day]; if (!c || !k) return;
+    skyNow = day;
+    var on = skyStars(c), gold = on.filter(function (x) { return x === 2; }).length, lit = on.filter(Boolean).length, n = on.length;
+    ['stats-list', 'fact-view', 'card-view', 'trip-view', 'sky-view', 'log-tabs'].forEach(function (v) { $(v).hidden = true; });
+    $('con-view').hidden = false; skyNight(true);
+    var cv = $('con-pic'), w = cv.clientWidth, h = cv.clientHeight;
+    var draw = function () { skyDraw(skyCanvas(cv, w, h), c, on, { x: 30, y: 26, w: w - 60, h: h - 58 }, 1.35, null, true); };
+    draw(); if (document.fonts && document.fonts.load) document.fonts.load('500 13px Jost').then(function () { if (skyNow === day && !$('con-view').hidden) draw(); }, function () { /* the fallback face will do */ });
+    $('con-title').textContent = skyName(c);
+    var what = inTongue(c.en ? 'The ' + c.en + '.' : '', c.de === c.la ? '' : 'Lateinisch ' + c.la + '.');
+    if (c.id === 'UMa') what += inTongue(' Its seven brightest stars are the Big Dipper.', ' Seine sieben hellsten Sterne sind der Große Wagen.');
+    $('con-what').textContent = (what + ' ' + skyWhen(c)).trim();
+    $('con-stars').textContent = (gold === n ? inTongue('All ' + n + ' stars are gold.', 'Alle ' + n + ' Sterne sind golden.') : inTongue(gold + ' of ' + n + (gold === 1 ? ' stars is gold.' : ' stars are gold.'), gold + ' von ' + n + (gold === 1 ? ' Sternen ist golden.' : ' Sternen sind golden.')))
+      + (lit < n ? inTongue(' ' + (n - lit) + ' still dark.', ' ' + (n - lit) + (n - lit === 1 ? ' ist' : ' sind') + ' noch dunkel.') : '');
+    var t = flightTally(k); $('con-day').textContent = dayLabel(keyDate(day)); $('con-tally').textContent = t;
+    langFlush();
+    $('sheet-stats').scrollTop = 0;
+  }
+  $('con-back').addEventListener('click', function () { logTab('sky'); var id = flights[skyNow] && flights[skyNow].c, b = id && document.querySelector('#sky-list [data-con="' + id + '"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); } });
+  $('con-fly').addEventListener('click', function () {
+    var pic = FlybyFlown.unpack(flights[skyNow]);
+    if (pic) { buzz(8); showFlown(true, skyNow, pic); }
+    else { var c = flights[skyNow] && flights[skyNow].c; delete flights[skyNow]; if (c) flights[skyNow] = { c: c }; flightsTried[skyNow] = false; logTab('sky'); }      // damaged: made again if the day is still in the save
+  });
+  // On the result page: today's constellation lights up star by star, level by level.
+  function skyResult() {
+    var box = $('result-sky'), day = game.key, k = flights[day], c; if (k && k.v === 1 && skyGive()) flightSave();
+    c = k && k.v === 1 && Array.isArray(k.s) && skyById(k.c); box.hidden = !c;
+    $('result-title').textContent = say(game.rec.done === 'won' ? 'Done for today' : 'No tries left');
+    if (!c) return;
+    box.setAttribute('aria-label', skyName(c));
+    var on = skyStars(c), full = on.every(Boolean), cv = $('result-sky-pic'), n = on.length, turn = ++skyTurn;
+    if (on.some(Boolean)) $('result-title').textContent = full ? inTongue('You lit ' + skyName(c), skyName(c) + ' leuchtet') : inTongue('You lit part of ' + skyName(c), skyName(c) + ' leuchtet zum Teil');
+    // the page has to be open before its picture has a size
+    setTimeout(function () {
+      var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || turn !== skyTurn) return;
+      var sky = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91 + dayNumber(keyDate(day)) % 8), t0 = performance.now() + 500, was = -1;
+      var step = function (now) {
+        if (turn !== skyTurn || box.hidden || openSheet !== $('sheet-result')) return;
+        var u = reduceMotion || box.getAttribute('data-seen') === day ? 1 : Math.max(0, Math.min(1, (now - t0) / 2200)), m = Math.floor(u * n + 0.001);
+        if (m !== was) { was = m; var g = skyCanvas(cv, w, h); g.drawImage(sky, 0, 0, w, h); skyDraw(g, c, on, { x: 26, y: 24, w: w - 52, h: h - 48 }, 1.15, m); }
+        if (u < 1) requestAnimationFrame(step); else box.setAttribute('data-seen', day);
+      };
+      step(performance.now());
+    }, 30);
+  }
+  $('result-sky').addEventListener('click', function () { var k = flights[game.key]; if (!k || !k.c) return; showStats(true); logTab('sky'); showSky(k.c, game.key); });
+  setTimeout(flightsFill, 6000);
+
   // ---------- The end of a day: your flights, joined into one ----------
   // His words: the end of the day was "not rewarding" and the badge did not match the effort. So the day ends with what the
   // player did: the rocket flies all the winning flights again as one line, with the tries before them faint beside it.
-  // The worker joins the flights (flown.js). Nothing extra is saved: the day's launches are in the save already.
+  // The worker joins the flights (flown.js) and packs them for the Logbook (see "My sky" above).
   var elFlown = $('flown'), flown = null, flownKept = null, flownWait = null;
   function flownCleared() { var r = game.rec; return r && r.done ? r.used.length : 0; }
   function flownId() { return game.key + ':' + flownCleared(); }
+  function flownRatio() { var w = window.innerWidth; return Math.max(0.55, Math.min(1.6, Math.min(w - 52, 620) / Math.max(180, window.innerHeight - 300))); }
+  // Every launch of the first n levels is on record. A save from before launches were kept has none.
+  function flownLog(rec, n) { for (var i = 0; i < n; i++) if (!rec.log || !rec.log[i] || !rec.log[i].length || rec.log[i].length !== rec.used[i]) return false; return n > 0; }
+  // The tries of a day, level by level; on a lost day the level it was lost at comes last.
+  function flownTries(rec) { var t = rec.used.slice(); if (rec.done === 'lost') t.push((rec.shots || []).length); return t; }
   // the room for the picture, between the words at the top and the words at the bottom
   function flownRoom() {
     var w = window.innerWidth, h = window.innerHeight, top = $('flown-head').getBoundingClientRect().bottom + 30, low = $('flown-foot').getBoundingClientRect().top - 22;
@@ -3985,13 +4143,18 @@
   }
   // Asked for the moment a day is over, and when a finished day is opened again, so it is ready before anyone waits for it.
   function flownAsk() {
-    var rec = game.rec, n = flownCleared(), i, w = window.innerWidth, h = window.innerHeight;
-    if (STAND || !builder || !elFlown || !n || !rec.log || (flownKept && flownKept.id === flownId())) return;
-    for (i = 0; i < n; i++) if (!rec.log[i] || rec.log[i].length !== rec.used[i]) return;      // a save from before launches were kept
+    var rec = game.rec, n = flownCleared();
+    if (STAND || !elFlown || !n || (flownKept && flownKept.id === flownId())) return;
+    // it is in the Logbook already: take it from there
+    var k = flights[game.key], had = k && k.t && k.t.join() === flownTries(rec).join() ? FlybyFlown.unpack(k) : null;
+    if (had) { flownKept = { id: flownId(), pic: had, late: true }; return; }
+    if (!builder || !flownLog(rec, n)) return;
     flownKept = { id: flownId(), pic: null, late: false };
-    builder.postMessage({ flown: { id: flownKept.id, key: game.key, log: rec.log.slice(0, n), n: n, ratio: Math.max(0.55, Math.min(1.6, Math.min(w - 52, 620) / Math.max(180, h - 300))) } });
+    builder.postMessage({ flown: { id: flownKept.id, key: game.key, log: rec.log.slice(0, n), n: n, ratio: flownRatio(), tries: flownTries(rec) } });
   }
   function flownIn(d) {
+    if (d.keep) flightKeep(d.day, d.keep);
+    if (d.id === flightsBusy) { flightsBusy = ''; flightsFill(); return; }
     if (!flownKept || flownKept.id !== d.id) return;
     flownKept.pic = d.flown; flownKept.late = true;
     if (flownWait) { var go = flownWait; flownWait = null; clearTimeout(go.t); go.f(); }
@@ -4005,41 +4168,41 @@
     flownWait = { f: open, t: setTimeout(function () { flownWait = null; open(); }, 2500) };
   }
   function flownWords() {
-    var tally = runTally(), n = flownCleared(), total = tally.reduce(function (a, b) { return a + b; }, 0), most = 0, firsts = 0, i;
-    for (i = 0; i < tally.length; i++) { if (tally[i] > tally[most]) most = i; if (i < n && tally[i] === 1) firsts++; }
-    var line = (n === 1 ? '1 level' : n + ' levels') + ', ' + probesText(total) + '.';
-    if (firsts === n && n === tally.length) line += ' All on the first try.';
-    else {
-      if (tally[most] > 2) line += ' Level ' + (most + 1) + ' took ' + tally[most] + ' of them.';
-      if (firsts) line += ' Gold means first try.';
-    }
-    $('flown-sub').textContent = line;
+    var old = flown && flown.old;
+    $('flown-title').textContent = old ? 'You flew this on ' + dayLabel(keyDate(old)) : 'You flew this today';
+    document.querySelector('.flown-tom').hidden = !!old;
+    $('flown-next').textContent = old ? 'Back to the Logbook' : 'Next';
+    if (old) { langFlush(); return; }
     var d = new Date(game.date); d.setDate(d.getDate() + 1);
     var th = C.themeOf(dayKey(d)), stale = dayKey(today()) !== game.key;
     $('flown-tom').textContent = stale ? '8 new levels are ready' : (th ? 'Tomorrow is a ' + FEATURE_LEVEL[th] + ' day.' : 'Tomorrow mixes everything.');
-    $('flown-when').textContent = stale ? '' : 'New levels in ' + untilMidnight() + '.';
     langFlush();
   }
+  // "8 levels, 28 tries. Level 6 took 9 of them. Gold means first try."
   // Everything that holds still is worked out once: where each flight lies on this screen, and the sky with its worlds.
   function flownPlace(F) {
-    var w = F.w = window.innerWidth, h = F.h = window.innerHeight, L = F.pic.lay, B = flownRoom(), bw = L.box[2] - L.box[0], bh = L.box[3] - L.box[1];
+    F.w = window.innerWidth; F.h = window.innerHeight; F.d = Math.min(window.devicePixelRatio || 1, 2);
+    var c = $('flown-film'); c.width = Math.round(F.w * F.d); c.height = Math.round(F.h * F.d);
+    flownSet(F, flownRoom(), F.d * 1.5, 7);
+  }
+  // F: pic, w, h and ed (the colours). B: the room for the line. D: how fine the sky is painted. low: the smallest a world may be.
+  function flownSet(F, B, D, low) {
+    var w = F.w, h = F.h, L = F.pic.lay, bw = L.box[2] - L.box[0], bh = L.box[3] - L.box[1];
     var k = F.k = Math.min(B.w / bw, B.h / bh), ox = B.x + (B.w - bw * k) / 2 - L.box[0] * k, oy = B.y + (B.h - bh * k) / 2 - L.box[1] * k;
-    F.d = Math.min(window.devicePixelRatio || 1, 2);
-    var c = $('flown-film'); c.width = Math.round(w * F.d); c.height = Math.round(h * F.d);
     F.legs = F.pic.segs.map(function (s, i) {
       var at = L.at[i], co = Math.cos(at[0]), si = Math.sin(at[0]), px = s.p[0], py = s.p[1];
       var put = function (p) { var o = new Float32Array(p.length); for (var j = 0; j < p.length; j += 2) { var u = p[j] - px, v = p[j + 1] - py; o[j] = ox + (at[1] + u * co - v * si) * k; o[j + 1] = oy + (at[2] + u * si + v * co) * k; } return o; };
       var b = s.body, body = null;
-      if (b) { var q = put([b.x, b.y]); body = { x: q[0], y: q[1], r: Math.max(b.hole || b.pulsar ? 8 : 7, b.r * k), kind: b.kind, tint: b.tint, hole: b.hole, pulsar: b.pulsar, giant: b.giant, tk: b.tk };
+      if (b) { var q = put([b.x, b.y]); body = { x: q[0], y: q[1], r: Math.max(b.hole || b.pulsar ? low + 1 : low, b.r * k), kind: b.kind, tint: b.tint, hole: b.hole, pulsar: b.pulsar, giant: b.giant, tk: b.tk };
         if (b.giant) { body.tx = b.tx * co - b.ty * si; body.ty = b.tx * si + b.ty * co; } }
       return { p: put(s.p), n: s.p.length / 2, w: s.w, hits: s.hits, body: body, first: s.tries === 1, miss: s.miss.map(function (m) { return { p: put(m.p), w: m.w }; }) };
     });
     var all = F.legs.map(function (l) { return l.body; }).filter(function (b) { return b && !b.hole && !b.pulsar; }).sort(function (a, b) { return b.r - a.r; });
     // The painter takes six worlds at a time. More than six: paint the same sky once more and lift the others out of it.
-    F.sky = filmSky(3, w, h, F.d * 1.5, all.slice(0, SPACE ? SPACE.max : 6));
-    var g = F.sky.getContext('2d'), real = !!(SPACE && SPACE.ok), more = all.slice(SPACE ? SPACE.max : 6), D = F.d * 1.5;
+    F.sky = filmSky(F.sn || 3, w, h, D, all.slice(0, SPACE ? SPACE.max : 6), F.ed);
+    var g = F.sky.getContext('2d'), real = !!(SPACE && SPACE.ok), more = all.slice(SPACE ? SPACE.max : 6);
     if (real && more.length) {
-      var two = filmSky(3, w, h, D, more);
+      var two = filmSky(F.sn || 3, w, h, D, more, F.ed);
       more.forEach(function (b) { var R = b.r * (b.giant ? 2.7 : 2) + 4; g.save(); g.setTransform(D, 0, 0, D, 0, 0); g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.clip(); g.drawImage(two, 0, 0, w, h); g.restore(); });
     }
     F.extra = F.legs.map(function (l) { return l.body; }).filter(function (b) { return b && (b.hole || b.pulsar || !real); });
@@ -4053,7 +4216,7 @@
   }
   function flownDraw(now) {
     var F = flown; if (!F) return;
-    var g = $('flown-film').getContext('2d'), e = game.ed, w = F.w, h = F.h, n = F.legs.length, t = F.still ? 1e9 : now - F.t0, fly = n * LEG_MS, tf = Math.max(0, t), i, j, l, u;
+    var g = $('flown-film').getContext('2d'), e = F.ed, w = F.w, h = F.h, n = F.legs.length, t = F.still ? 1e9 : now - F.t0, fly = n * LEG_MS, tf = Math.max(0, t), i, j, l, u;
     var leg = Math.min(n - 1, Math.floor(tf / LEG_MS)), f = t >= fly ? 1 : Math.min(1, (tf - leg * LEG_MS) / LEG_MS), at = Math.round(f * (F.legs[leg].n - 1)), P = F.legs[leg].p;
     var x = P[at * 2], y = P[at * 2 + 1], back = Math.max(0, at - 3); if (back === at) { back = 0; at = Math.min(3, F.legs[leg].n - 1); }
     var ux = P[at * 2] - P[back * 2], uy = P[at * 2 + 1] - P[back * 2 + 1], ul = Math.sqrt(ux * ux + uy * uy) || 1; ux /= ul; uy /= ul;
@@ -4109,18 +4272,25 @@
     // a second tap of a double tap must not press a key that has only just appeared
     var F = flown; setTimeout(function () { if (flown === F) { F.ready = true; try { $('flown-next').focus({ preventScroll: true }); } catch (err) { /* no focus, no harm */ } } }, 450);
   }
-  function showFlown(play) {
-    flown = { pic: flownKept.pic, t0: performance.now() + 350, rang: {}, still: !play || reduceMotion, end: false };
+  // old: the day of a flight opened from the Logbook; otherwise it is today's.
+  function showFlown(play, old, pic) {
+    flown = { pic: old ? pic : flownKept.pic, old: old || '', ed: old ? flightInk(pic) : game.ed, sn: old ? flightSky(old) : 3, t0: performance.now() + 350, rang: {}, still: !play || reduceMotion, end: false };
+    ['bg', 'fg', 'a', 'b', 'ink'].forEach(function (k) { elFlown.style.setProperty('--' + k, flown.ed[k]); });
     elFlown.classList.remove('late', 'under'); elFlown.hidden = false;
     $('flown-head').inert = $('flown-foot').inert = true;
     flownWords();
-    $('flown-film').setAttribute('aria-label', 'Your winning flights today, joined into one line.');
+    $('flown-film').setAttribute('aria-label', old ? 'Your winning flights of that day, joined into one line.' : 'Your winning flights today, joined into one line.');
     flownPlace(flown);
     elFlown.focus({ preventScroll: true });
     requestAnimationFrame(flownLoop);
   }
   function flownNext() {
     if (!flown || !flown.ready) { flownSkip(); return; }
+    if (flown.old) {
+      flown = null; elFlown.hidden = true;
+      $('con-fly').focus({ preventScroll: true });
+      return;
+    }
     flown = null; elFlown.classList.add('under');
     showResult();
     setTimeout(function () { if (!flown) elFlown.hidden = true; }, reduceMotion ? 10 : 480);    // the result page slides in over the picture first
@@ -4129,9 +4299,9 @@
   if (elFlown) {
     elFlown.addEventListener('pointerdown', function (ev) { if (!(ev.target.closest && ev.target.closest('button'))) flownSkip(); });
     $('flown-next').addEventListener('click', flownNext);
-    $('flown-again').addEventListener('click', function () { if (flown && flown.ready) showFlown(true); });
+    $('flown-again').addEventListener('click', function () { if (flown && flown.ready) showFlown(true, flown.old, flown.pic); });
     window.addEventListener('resize', function () { if (flown) { flownPlace(flown); flown.cx = flown.cy = null; if (flown.still) requestAnimationFrame(flownDraw); } });
-    setInterval(function () { if (flown && flown.end) flownWords(); }, 30000);
+    setInterval(function () { if (flown && flown.end && !flown.old) flownWords(); }, 30000);
     setTimeout(function () { if (game.rec && game.rec.done) flownAsk(); }, 1200);
   }
 

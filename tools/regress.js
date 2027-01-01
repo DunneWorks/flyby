@@ -107,6 +107,17 @@
     else { note(rep, 'flown'); $('flown-next').click(); await sleep(1200); if (!$('flown').hidden) rep.flown = (rep.flown || []).concat('the picture of the day did not close'); }
     if ($('sheet-result').hidden) rep.result = ['the result did not open'];
     note(rep, 'result');
+    // it has to stay calm: one screen and few words
+    var sh = $('sheet-result'), words = sh.innerText.trim().split(/\s+/).length;
+    if (words > 40) rep.words = [words + ' words on the result page'];
+    if (innerWidth >= 360 && sh.scrollHeight > sh.clientHeight + 2) rep.tall = ['the result page scrolls: ' + sh.scrollHeight + ' of ' + sh.clientHeight];
+    // the ranking opens from it, holds the name form while the day is not sent, and leads back
+    if ($('result-rank')) {
+      var sent = window.__flyby.game.rec.sent === true;
+      $('result-rank').click(); await sleep(1500);
+      if ($('sheet-board').hidden) rep.board = ['the ranking did not open'];
+      else { note(rep, 'ranking'); if (!sent && $('board-form').hidden) rep.form = ['the name form is missing']; $('sheet-board').querySelector('[data-close]').click(); await sleep(900); if ($('sheet-result').hidden) rep.back = ['the ranking did not lead back to the result']; }
+    }
     await shut();
     return await finish(rep);
   }
@@ -144,8 +155,12 @@
   }
   // Writes a finished day into the save without playing it: tries per level, and whether the day was lost at the last one.
   // Reload afterwards, then walkResult() or the Play key shows its ending. It replaces today's run in the test copy's save.
-  function fakeDay(tries, lost) {
-    var F = window.__flyby, C = F.C, key = F.game.key, n = lost ? tries.length - 1 : tries.length, log = [], i, k;
+  // A browser pane that nobody is looking at paints about three times a second, and every walk then fails with "did not open".
+  // awake() lets a timer drive the animation instead. Call it right after importing this file; it lasts until the page reloads.
+  function awake() { window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); }; window.cancelAnimationFrame = clearTimeout; }
+  // key: another day, for example '2026-12-31'. The Logbook's copy of that day is dropped, so the game has to make it again.
+  function fakeDay(tries, lost, day) {
+    var F = window.__flyby, C = F.C, key = day || F.game.key, n = lost ? tries.length - 1 : tries.length, log = [], i, k;
     for (i = 0; i < tries.length; i++) {
       var so = C.generate(key + '/' + (i + 1), C.tierForStage(i + 1, key)).solution, t = [];
       for (k = 1; k < tries[i] + (i < n ? 0 : 1); k++) { var a = (k % 2 ? 1 : -1) * (0.12 + 0.07 * k), v = C.clampSpeed(so.vx * Math.cos(a) - so.vy * Math.sin(a), so.vx * Math.sin(a) + so.vy * Math.cos(a)); t.push([v.vx, v.vy]); }
@@ -155,6 +170,7 @@
     var s = JSON.parse(localStorage.getItem('flyby.v3'));
     s.days[key] = { gen: C.GEN, stage: n >= 8 ? 7 : n, used: tries.slice(0, n), shots: lost ? log[n] : log[7], log: log, done: lost ? 'lost' : 'won', counted: true };
     localStorage.setItem('flyby.v3', JSON.stringify(s));
+    var fl = JSON.parse(localStorage.getItem('flyby.flights') || 'null'); if (fl && fl.d && fl.d[key]) { delete fl.d[key]; localStorage.setItem('flyby.flights', JSON.stringify(fl)); }
   }
   // The bottom bar of a level in every state the key can be in, with a one- and a two-digit try counter.
   // Start inside a level, in the test copy. Found on 31 Dec 2026: the German "next level" key hung off the edge.
@@ -174,35 +190,31 @@
   // The home screen with the longest text each of its states can show. Start on the home screen, in the test copy.
   // It writes the English text into the page, as the game does, so the German layer translates it on the way.
   async function walkHomeStates() {
-    var rep = {}, ids = ['home-big', 'home-dim', 'home-play', 'home-hangar-n', 'home-board-n', 'home-log-n', 'home-trip-t', 'home-trip-s', 'home-prize-s'];
-    var keep = ids.map(function (id) { return $(id).textContent; }), list = $('home-got'), keepGot = list.innerHTML, keepHid = list.hidden;
+    var rep = {}, ids = ['home-big', 'home-dim', 'home-play', 'home-hangar-n', 'home-board-n', 'home-trip-t', 'home-trip-s', 'home-prize-s'];
+    var keep = ids.map(function (id) { return $(id).textContent; });
     var fresh = $('home-hangar').classList.contains('fresh');
     var states = {
       'new day': { big: '8 new levels are ready', dim: 'Yesterday is over. Today is a new set.', key: 'Play' },
       'first day': { big: '8 new levels today', dim: 'Today mixes everything.', key: 'Play' },
-      'started': { big: 'Level 8 of 8', dim: 'Today is a black hole day. You\u2019ve played 128 days in a row. Your best: 32 tries.', key: 'Keep playing', n: '12 new', rank: 'You\u2019re 100th', log: '36 of 36', tt: 'Next stop: The edge', ts: 'Trip 12 \u00B7 24 of 24 badges' },
-      'won': { big: 'Done for today!', dim: 'You finished all 8 levels in 32 tries. New levels in 23 h 59 min.', key: 'See today\u2019s result',
-        got: ['New space fact: Dust from elsewhere (Breadcrumbs trail)', 'New for your rocket: Sunday best, Night flight and 3 more'], n: '3 new', tt: 'All 12 places reached', ts: 'Open your logbook',
-        prize: 'you\u2019re 10th. Stay in the top 10 until Sunday and win the Pennant paint. 6 days left.' },
-      'won, two facts': { big: 'Done for today!', dim: 'You finished all 8 levels in 8 tries. New levels in 7 h 2 min.', key: 'See today\u2019s result',
-        got: ['2 new space facts, and 2 new parts for your rocket'], prize: 'be in the top 10 on Sunday and win the Pennant paint. It ends tonight.' },
-      'lost': { big: 'No tries left today', dim: 'You got to level 8 of 8. New levels in 23 h 59 min.', key: 'See today\u2019s result', prize: 'the Pennant paint. You already have it.' }
+      'started': { big: 'Level 8 of 8', dim: 'Today is a black hole day. You\u2019ve played 128 days in a row. Your best: 32 tries.', key: 'Keep playing', n: '12 new', rank: 'You\u2019re 100th', tt: 'Next stop: The edge', ts: 'Trip 12 \u00B7 24 of 24 badges' },
+      'won': { big: 'Done for today!', dim: 'New levels in 23 h 59 min.', key: 'See today\u2019s result', n: '3 new', tt: 'All 12 places reached', ts: 'Open your logbook',
+        },
+      'won, two facts': { big: 'Done for today!', dim: 'New levels in 7 h 2 min.', key: 'See today\u2019s result' },
+      'lost': { big: 'No tries left today', dim: 'New levels in 23 h 59 min.', key: 'See today\u2019s result' }
     };
     for (var name in states) {
       var x = states[name];
       $('home-big').textContent = x.big; $('home-dim').textContent = x.dim; $('home-play').textContent = x.key;
       $('home-hangar-n').textContent = x.n || ''; $('home-hangar').classList.toggle('fresh', !!x.n);
-      $('home-board-n').textContent = x.rank || ''; $('home-log-n').textContent = x.log || '1 of 36';
+      $('home-board-n').textContent = x.rank || '';
       $('home-trip-t').textContent = x.tt || 'Next stop: Mars'; $('home-trip-s').textContent = x.ts || '3 of 8 badges';
-      if (x.prize) $('home-prize-s').textContent = x.prize; $('home-prize-x').textContent = 'the Pennant paint';
-      list.textContent = ''; list.hidden = !x.got;
-      (x.got || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+      $('home-prize-s').textContent = 'the Pennant paint';
       window.dispatchEvent(new Event('resize'));
       await sleep(900);     // the labels glide to their new places; measured too early they look as if they overlap
       var a = audit(); if (a.length) rep[name] = a;
     }
     ids.forEach(function (id, i) { $(id).textContent = keep[i]; });
-    list.innerHTML = keepGot; list.hidden = keepHid; $('home-hangar').classList.toggle('fresh', fresh);
+    $('home-hangar').classList.toggle('fresh', fresh);
     window.dispatchEvent(new Event('resize'));
     return await finish(rep);
   }
@@ -241,7 +253,7 @@
     if ($('trip-view').hidden || !$('stats-list').hidden) rep.tabTrip = ['the My trip tab did not show the trip'];
     if (document.querySelectorAll('#album-page .slot').length !== 12) rep.places = ['expected 12 places on My trip'];
     note(rep, 'my trip');
-    tabs[1].click(); await sleep(400);
+    tabs[2].click(); await sleep(400);
     if (!$('trip-view').hidden || $('stats-list').hidden) rep.tabFacts = ['the Space facts tab did not come back'];
     var open = document.querySelector('#log-cards button.chfact');
     if (open) { open.click(); await sleep(500); note(rep, 'one fact'); $('fact-back').click(); await sleep(300); }
@@ -256,6 +268,42 @@
       $('card-back').click(); await sleep(300);
       if (!$('card-view').hidden || $('stats-list').hidden || $('log-tabs').hidden) rep.cardBack = ['the card did not close'];
     }
+    await shut();
+    return await finish(rep);
+  }
+  // My sky: the tab, every constellation, one opened, its day flown, and back. Needs at least two kept days:
+  // fakeDay([...], false, '2026-12-31') and a reload before it.
+  async function walkSky() {
+    var rep = {}, i, rows, ready = function () { return ![].some.call(document.querySelectorAll('#sky-list canvas'), function (c) { return c.width === 300 && c.height === 150; }); };
+    $('home-log').click();
+    for (i = 0; i < 40 && $('sheet-stats').hidden; i++) await sleep(200);
+    await sleep(700);
+    $('log-tabs').querySelector('[data-tab="sky"]').click();
+    for (i = 0; i < 40; i++) { await sleep(300); rows = document.querySelectorAll('#sky-list .con'); if (i > 6 && rows.length > 1) break; }
+    for (i = 0; i < 40 && !ready(); i++) await sleep(200);
+    note(rep, 'my sky');
+    rows = document.querySelectorAll('#sky-list .con');
+    if (rows.length < 2) { rep.rows = ['expected two constellations or more, found ' + rows.length]; await shut(); return await finish(rep); }
+    if (!$('stats-list').hidden || !$('trip-view').hidden) rep.tab = ['another tab still shows'];
+    if (!$('sheet-stats').classList.contains('night')) rep.night = ['the page did not turn to night'];
+    var names = {}; [].forEach.call(rows, function (b) { names[b.getAttribute('data-con')] = 1; }); if (Object.keys(names).length !== rows.length) rep.twice = ['a constellation is there twice'];
+    rows[rows.length - 1].scrollIntoView({ block: 'end' }); await sleep(200); note(rep, 'the end of the sky');
+    rows[1].click(); await sleep(500);
+    if ($('con-view').hidden) rep.open = ['the constellation did not open'];
+    note(rep, 'one constellation'); $('con-fly').scrollIntoView({ block: 'end' }); await sleep(150); note(rep, 'its words');
+    $('con-fly').click(); await sleep(700);
+    if ($('flown').hidden) rep.fly = ['the day did not fly'];
+    else {
+      $('flown').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(900);
+      note(rep, 'an old day'); if (!$('flown').classList.contains('late')) rep.skip = ['a tap did not skip'];
+      if (document.querySelector('.flown-tom').offsetParent) rep.tom = ['an old day speaks about tomorrow'];
+      $('flown-next').click(); await sleep(500);
+      if (!$('flown').hidden || $('sheet-stats').hidden || $('con-view').hidden) rep.back = ['did not come back to the constellation'];
+    }
+    $('con-back').click(); await sleep(400);
+    if ($('sky-view').hidden || !$('con-view').hidden) rep.list = ['did not come back to the sky'];
+    $('log-tabs').querySelector('[data-tab="facts"]').click(); await sleep(300);
+    if ($('sheet-stats').classList.contains('night')) rep.day = ['the page stayed dark on another tab'];
     await shut();
     return await finish(rep);
   }
@@ -294,5 +342,5 @@
     a = audit(); if (a.length) rep.endAudit = a;
     return rep;
   }
-  window.__regress = { fakeDay: fakeDay, walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
+  window.__regress = { awake: awake, fakeDay: fakeDay, walkSky: walkSky, walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
 })();

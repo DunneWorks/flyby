@@ -69,7 +69,7 @@
 
 <div class="home" id="home" hidden>
   <canvas id="home-sky" aria-hidden="true"></canvas>
-  <button type="button" class="home-prize" id="home-prize" hidden><canvas id="home-prize-ship" aria-hidden="true"></canvas><span><strong id="home-prize-t"></strong> <span id="home-prize-s"></span><span class="short" id="home-prize-x"></span></span></button>
+  <button type="button" class="home-prize" id="home-prize" hidden><canvas id="home-prize-ship" aria-hidden="true"></canvas><span><strong id="home-prize-t"></strong> <span id="home-prize-s"></span></span></button>
   <div class="home-in">
     <header class="home-top">
       <div><h2 id="home-title">Flyby</h2><p id="home-sub"></p></div>
@@ -82,7 +82,6 @@
     <div class="home-body">
       <p class="home-big" id="home-big"></p>
       <p class="home-dim" id="home-dim"></p>
-      <ul class="home-got" id="home-got" hidden></ul>
       <button type="button" class="trip" id="home-trip"><span class="trip-pic" id="home-trip-pic"></span><span class="trip-w"><strong id="home-trip-t"></strong><span class="trip-bar"><i id="home-trip-bar"></i></span><small id="home-trip-s"></small></span></button>
       <button type="button" class="launch" id="home-play">Play</button>
       <button type="button" class="text stand-new" id="stand-new" hidden>New game</button>
@@ -90,7 +89,7 @@
   </div>
   <button type="button" class="pin" id="home-hangar"><strong>My rocket</strong><span id="home-hangar-n"></span></button>
   <button type="button" class="pin" id="home-board"><strong>Ranking</strong><span id="home-board-n"></span></button>
-  <button type="button" class="pin" id="home-log"><strong>Logbook</strong><span id="home-log-n"></span></button>
+  <button type="button" class="pin" id="home-log"><strong>Logbook</strong></button>
 </div>
 
 <div class="opening" id="opening" hidden>
@@ -114,10 +113,10 @@
 
 <div class="flown" id="flown" role="dialog" aria-modal="true" aria-labelledby="flown-title" tabindex="-1" hidden>
   <canvas id="flown-film" role="img"></canvas>
-  <div class="flown-head" id="flown-head"><h2 id="flown-title">You flew this today</h2><p id="flown-sub"></p></div>
+  <div class="flown-head" id="flown-head"><h2 id="flown-title">You flew this today</h2></div>
   <p class="opening-skip">Tap to skip</p>
   <div class="flown-foot" id="flown-foot">
-    <p class="flown-tom"><strong id="flown-tom"></strong> <span id="flown-when"></span></p>
+    <p class="flown-tom"><strong id="flown-tom"></strong></p>
     <button type="button" class="launch" id="flown-next">Next</button>
     <button type="button" class="text" id="flown-again">Watch again</button>
   </div>
@@ -136,35 +135,11 @@
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
   </button>
-  <div class="result-head">
-    <h2 id="result-title"></h2>
-    <p class="sub" id="result-sub"></p>
-  </div>
-  <button type="button" class="trip paper" id="result-trip"><span class="trip-pic" id="result-trip-pic"></span><span class="trip-w"><strong id="result-trip-t"></strong><small id="result-trip-s"></small></span></button>
-  <p class="note cap" id="tour-note"></p>
-  <div id="result-facts"></div>
-  <p class="note new" id="result-new" hidden></p>
-  <div class="bars" id="result-bars" role="img" hidden></div>
-  <div class="figrow"><dl class="figures" id="result-figures"></dl></div>
-  <div class="join" id="board-join" hidden>
-    <p class="rank" id="board-rank" role="status"></p>
-    <form id="board-form" novalidate>
-      <p class="lab">Your name in the ranking</p>
-      <div class="row">
-        <output id="board-name" class="nm" aria-live="polite"></output>
-        <button type="submit" class="btn primary" id="board-send">Join</button>
-      </div>
-      <button type="button" class="text" id="board-roll">Another name</button>
-      <p class="fine">Only this name, your tries and a random number for this phone are sent. No account, no email.</p>
-    </form>
-    <button type="button" class="text" id="board-rename" hidden>Change name</button>
-  </div>
-  <div class="actions">
-    <button type="button" class="btn" id="btn-hangar-result" hidden>My rocket</button>
-    <button type="button" class="btn" id="btn-board" hidden>Ranking</button>
-    <button type="button" class="btn primary" id="btn-dock">Back home</button>
-  </div>
-  <p class="next" id="result-next"></p>
+  <h2 id="result-title" data-keep></h2>
+  <p class="sub" id="result-sub"></p>
+  <button type="button" class="result-sky" id="result-sky" data-keep hidden><canvas id="result-sky-pic" aria-hidden="true"></canvas></button>
+  <div class="res-rows" id="result-rows"></div>
+  <div class="actions"><button type="button" class="btn primary" id="btn-dock">Back home</button></div>
 </section>
 
 <section class="sheet" id="sheet-stats" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="stats-title" hidden>
@@ -174,6 +149,7 @@
   <h2 id="stats-title">Logbook</h2>
   <div class="tabs" id="log-tabs" role="group" aria-label="Pages of the logbook">
     <button type="button" data-tab="trip" aria-pressed="false">My trip</button>
+    <button type="button" data-tab="sky" aria-pressed="false">My sky</button>
     <button type="button" data-tab="facts" aria-pressed="true">Space facts</button>
   </div>
   <div id="trip-view" hidden>
@@ -185,6 +161,21 @@
   <button type="button" class="trip paper far" id="album-far"><span class="trip-pic"><canvas id="album-far-pic" aria-hidden="true"></canvas></span><span class="trip-w"><strong id="album-far-t"></strong><small id="album-far-s"></small></span></button>
   <p class="note cap" id="album-lap" hidden>On a later trip, a better rim replaces the old one. A worse one changes nothing.</p>
   <p class="note cap">The rim shows how you flew there. Gold: two thirds of the badges on the way were first tries. Silver: one third. Bronze: fewer.</p>
+  </div>
+  <div id="sky-view" hidden>
+    <p class="note lede" id="sky-lede"></p>
+    <p class="note lede" id="sky-none" hidden>Every day you play lights a real constellation. Your first one comes when today’s levels are done.</p>
+    <p class="sky-count" id="sky-count"></p>
+    <div class="sky-list" id="sky-list"></div>
+  </div>
+  <div id="con-view" hidden>
+    <button type="button" class="text" id="con-back">My sky</button>
+    <canvas class="con-pic" id="con-pic" aria-hidden="true"></canvas>
+    <h3 id="con-title" data-keep></h3>
+    <p class="note" id="con-what" data-keep></p>
+    <p class="note" id="con-stars" data-keep></p>
+    <p class="note con-from"><strong id="con-day"></strong> <span id="con-tally" data-keep></span></p>
+    <div class="actions"><button type="button" class="btn" id="con-fly">Fly this day again</button></div>
   </div>
   <div id="fact-view" hidden>
     <button type="button" class="text" id="fact-back">All space facts</button>
@@ -270,12 +261,26 @@
   </button>
   <h2 id="board-title">Ranking</h2>
   <p class="sub" id="board-sub"></p>
+  <div class="join" id="board-join" hidden>
+    <p class="rank" id="board-rank" role="status"></p>
+    <form id="board-form" novalidate>
+      <p class="lab">Your name in the ranking</p>
+      <div class="row">
+        <output id="board-name" class="nm" aria-live="polite"></output>
+        <button type="submit" class="btn primary" id="board-send">Join</button>
+      </div>
+      <button type="button" class="text" id="board-roll">Another name</button>
+      <p class="fine">Only this name, your tries and a random number for this phone are sent. No account, no email.</p>
+    </form>
+  </div>
   <div class="seg" role="group" aria-label="Which board">
     <button type="button" id="seg-day" aria-pressed="true">Today</button>
     <button type="button" id="seg-week" aria-pressed="false">This week</button>
   </div>
+  <p class="note" id="board-prize" data-keep hidden></p>
   <ol class="board" id="board-list"></ol>
   <p class="note" id="board-note" role="status"></p>
+  <button type="button" class="text" id="board-rename" hidden>Change name</button>
   <div class="actions" id="board-actions" hidden>
     <button type="button" class="btn" id="board-retry">Try again</button>
   </div>
@@ -335,6 +340,7 @@
   <p class="note">I think it can make people curious about space, and that is why it exists.</p>
   <p class="note why-by">Sean</p>
   <p class="note cap" id="help-credits">Photos in the Logbook: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.</p>
+  <p class="note cap">Stars of the constellations: Hipparcos catalogue, from d3-celestial by Olaf Frohn.</p>
   <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Flyby rocket set. Hours of quiet fun. Made by DunneWorks.</p>
   <p class="note cap" id="help-privacy-p"><a class="text more" id="help-privacy" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   <p class="note"><button type="button" class="text" id="btn-opening">Watch the opening</button></p>
@@ -351,6 +357,8 @@
 <script src="stories.js"></script>
 <script src="de.js"></script>
 <script src="space.js"></script>
+<script src="flown.js"></script>
+<script src="stars.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

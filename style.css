@@ -407,36 +407,6 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 }
 .sheet h3 + .note { margin-top: 6px; }
 
-/* One bar per system of the run: its height is the probes it cost. */
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 5px;
-  height: 84px;
-  margin-top: 24px;
-  border-bottom: 2px solid var(--ink);
-}
-.bars i {
-  flex: 1 1 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 3px;
-  background: var(--bg);
-  color: var(--fg);
-  border-radius: 4px 4px 0 0;
-  font-family: var(--display);
-  font-style: normal;
-  font-size: 16px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  transform-origin: bottom;
-  animation: rise 520ms var(--ease) backwards;
-}
-.bars i:not(.none) { min-height: 24px; }
-.bars i.lost { background: var(--ink); }
-.bars i.none { height: 3px; padding: 0; background: color-mix(in srgb, var(--ink) 30%, var(--fg)); }
-@keyframes rise { from { transform: scaleY(0); } }
 
 .figures {
   display: flex;
@@ -798,7 +768,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 /* ---------- Mission charts: the day's tour and a plate for each story ---------- */
 
 .plate { margin: 18px 0 6px; }
-.plate[hidden], .bars[hidden] { display: none; }
+.plate[hidden] { display: none; }
 .plate .slow { fill: none; stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0.1 6; }
 .note.cap { margin-top: 10px; font-size: 14px; }
 .note.why { margin-top: 8px; font-weight: 600; color: var(--ink); }
@@ -869,7 +839,6 @@ body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite
 
 @media (prefers-reduced-motion: reduce) {
   .sheet, .scrim, .toast, .launch, .btn, .icon, .count, .run li, .power { transition-duration: 1ms; }
-  .bars i { animation: none; }
   body[data-coach] .track .knob, body[data-coach] .launch { animation: none; }
   .title-card { animation-delay: 900ms; animation-duration: 1ms; }
   .title-card .voyage { display: none; }
