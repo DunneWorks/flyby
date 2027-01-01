@@ -12,7 +12,7 @@ You turn a tin toy rocket, choose how hard the boosters burn and press Launch. A
 - **36 real space facts** to find, in six chapters with photos from NASA, and a trip that leads from the Moon out to where Voyager 1 flies.
 - In English and German.
 
-It is an installable web app: open the link on a phone and choose "Add to Home screen". After the first visit it also opens without a connection. There is no account and there are no ads. Progress is saved on the device. Only if you join the ranking are the name you choose and your tries sent; [the privacy page](https://dunneworks.github.io/flyby/privacy.html) says exactly what and for how long.
+It is an installable web app: open the link on a phone and choose "Add to Home screen". After the first visit it also opens without a connection. There is no account and there are no ads. Progress is saved on the device. Only if you join the ranking are a random name from the game, your tries and a random number for your phone sent; [the privacy page](https://dunneworks.github.io/flyby/privacy.html) says exactly what and for how long.
 
 For a shared screen, at a museum stand for example, add `?stand` to the address: a visit is then three levels, every visitor starts fresh, and it ends with a QR code to carry on at home.
 

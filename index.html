@@ -139,12 +139,13 @@
   <div class="join" id="board-join" hidden>
     <p class="rank" id="board-rank" role="status"></p>
     <form id="board-form" novalidate>
-      <label for="board-name">Your name in the ranking</label>
+      <p class="lab">Your name in the ranking</p>
       <div class="row">
-        <input id="board-name" type="text" maxlength="16" autocomplete="nickname" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send">
+        <output id="board-name" class="nm" aria-live="polite"></output>
         <button type="submit" class="btn primary" id="board-send">Join</button>
       </div>
-      <p class="fine">Only this name and your score are sent. No account, no email.</p>
+      <button type="button" class="text" id="board-roll">Another name</button>
+      <p class="fine">Only this name, your tries and a random number for this phone are sent. No account, no email.</p>
     </form>
     <button type="button" class="text" id="board-rename" hidden>Change name</button>
   </div>
@@ -315,7 +316,7 @@
     <li>From level 4 you meet black holes, pulsars, warp gates, dust, solar wind and gas giants.</li>
     <li>Tap the small rocket at the bottom to change how yours looks.</li>
   </ul>
-  <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking under any name you like. Only that name, your tries and a random number that stands for this phone are sent.</p>
+  <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.</p>
   <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
   <p class="note" id="help-ios" hidden>To keep Flyby on your home screen: tap Share, then Add to Home Screen.</p>
   <h3 id="help-why">Why this game exists</h3>

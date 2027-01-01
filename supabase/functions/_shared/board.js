@@ -18,30 +18,6 @@ const KEEP_DAYS = 60;
 
 class Bad extends Error {}
 
-// ---------- Names ----------
-// A name is shown to everyone who opens the ranking, children included, so the crudest words do not get through.
-// This is a short list, not a full filter: it stops the obvious, in English and German. A name that is caught
-// becomes the default name; the score still counts.
-// ANYWHERE: caught wherever it stands in the name, also spelled out with dots, spaces or look-alike digits.
-// WORD: caught only as a whole word, because it also sits inside harmless words (cockpit, grape, Essex).
-const ANYWHERE = ['fuck', 'fick', 'shit', 'scheiss', 'bitch', 'cunt', 'fotze', 'pussy', 'asshole', 'arschloch', 'wichser', 'schlampe',
-  'hurensohn', 'nutte', 'whore', 'nigger', 'nigga', 'faggot', 'schwuchtel', 'missgeburt', 'hitler', 'nazi', 'porn', 'penis', 'vagina'];
-const WORD = ['dick', 'cock', 'fag', 'rape', 'sex', 'slut', 'hure', 'arsch', 'ass', 'neger', 'spast', 'heil', 'kkk'];
-function fold(s) {
-  return s.toLowerCase().replace(/\u00df/g, 'ss').normalize('NFKD').replace(/\p{M}/gu, '')
-    .replace(/0/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't');
-}
-export function rudeName(name) {
-  const f = fold(name), joined = f.replace(/[^a-z]/g, ''), words = f.split(/[^a-z]+/);
-  const squeezed = joined.replace(/(.)\1+/g, '$1');   // "fuuuck": stretched letters, checked against the words that have no double letter
-  return ANYWHERE.some((w) => joined.includes(w) || (!/(.)\1/.test(w) && squeezed.includes(w)))
-    || WORD.some((w) => words.includes(w) || joined === w);
-}
-export function cleanName(name) {
-  const s = String(name == null ? '' : name).normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-  return !s || rudeName(s) ? 'Pilot' : s;
-}
-
 export function makeBoard(C, store, origins) {
   // ---------- The day's systems: built once, then kept ----------
   const built = new Map();
@@ -106,6 +82,10 @@ export function makeBoard(C, store, origins) {
     return { probes: total, cleared, won, used };
   }
 
+  function cleanName(name) {
+    const s = String(name == null ? '' : name).normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    return s || 'Pilot';
+  }
   function cleanId(id) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9-]{16,40}$/.test(id)) throw new Bad('id');
     return id;

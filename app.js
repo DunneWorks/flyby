@@ -2943,6 +2943,18 @@
   }
 
   // The part of the result sheet that puts the run on the board.
+  // Names for the ranking are drawn by the game, never typed: nothing personal and nothing rude to read, and no keyboard.
+  // Two words and two digits, at most 16 characters, because the server cuts longer ones.
+  var NAME_A = ['Wobbly', 'Turbo', 'Sleepy', 'Rusty', 'Lucky', 'Dizzy', 'Cosmic', 'Speedy', 'Tiny', 'Brave', 'Fuzzy', 'Jolly',
+    'Lunar', 'Solar', 'Sneaky', 'Mighty', 'Bouncy', 'Hungry', 'Silent', 'Golden', 'Crispy', 'Groovy', 'Nimble', 'Zippy'];
+  var NAME_B = ['Comet', 'Rocket', 'Moon', 'Pulsar', 'Saturn', 'Meteor', 'Titan', 'Nova', 'Orbit', 'Quasar', 'Pluto', 'Otter',
+    'Walrus', 'Gecko', 'Toast', 'Noodle', 'Pickle', 'Waffle', 'Robot', 'Badger', 'Bolt', 'Muffin', 'Panda', 'Puffin'];
+  var namePick = '';   // the name on offer; it only becomes the player's name when they tap Join or Save
+  function randomName() {
+    var of = function (list) { return list[Math.floor(Math.random() * list.length)]; }, n;
+    do { n = of(NAME_A) + of(NAME_B) + '-' + ('0' + Math.floor(Math.random() * 100)).slice(-2); } while (n === namePick || n === store.name);
+    return n;
+  }
   function paintJoin() {
     var rec = game.rec, box = $('board-join'), sent = rec && rec.sent === true;
     var able = canSend(rec) && rec.sent !== 'refused';
@@ -2960,25 +2972,25 @@
     var form = $('board-form'), showForm = able && (!store.name || boardEdit || (!sent && !boardBusy));
     form.hidden = !showForm;
     $('board-rename').hidden = !sent || showForm;
-    var send = $('board-send'), input = $('board-name');
+    var send = $('board-send');
     send.disabled = boardBusy;
     send.textContent = sent ? 'Save' : (boardErr ? 'Try again' : 'Join');
-    if (showForm && document.activeElement !== input) input.value = store.name || '';
+    if (showForm && !namePick) namePick = (!boardEdit && store.name) || randomName();
+    // Change the text in place: a swapped-out text node would look like untranslated English to de.js.
+    if (showForm) { var nm = $('board-name'); if (nm.firstChild) nm.firstChild.data = namePick; else nm.textContent = namePick; }
   }
   $('board-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var input = $('board-name'), name = input.value.replace(/\s+/g, ' ').trim().slice(0, 16);
-    if (!name) { input.focus(); return; }
-    store.name = name; saveStore();
+    store.name = namePick || randomName(); namePick = ''; saveStore();
     boardEdit = false;
-    input.blur();
     sendRun();
   });
   $('board-rename').addEventListener('click', function () {
-    boardEdit = true;
+    boardEdit = true; namePick = '';
     paintJoin();
-    $('board-name').focus();
+    $('board-roll').focus();
   });
+  $('board-roll').addEventListener('click', function () { namePick = randomName(); paintJoin(); });
 
   function dayFromKey(k) { return new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)); }
   function boardRow(r, score, apart) {
@@ -3486,7 +3498,11 @@
       c.width = 52 * d; c.height = 36 * d; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, 52, 36);
       drawProbe(g, game.ed, 24, 20, 0.94, -0.34, 4, true, 0, p, 1.9);
     }
-    placePins();
+    // New words can change the height of the strip above or the text below, and with it the room for the picture.
+    // Then the picture is painted again for its new place; otherwise the labels would be put by the old measurements.
+    langFlush();
+    var was = homeGeo && homeGeo.box, is = was && homeOn ? $('home-scene').getBoundingClientRect() : null;
+    if (is && (Math.abs(is.top - was.top) > 0.5 || Math.abs(is.height - was.height) > 0.5)) paintHome(); else placePins();
   }
 
   // The home picture. The sky is painted once and kept; the station, the stars and a small moon move on top of it.
@@ -3530,7 +3546,7 @@
   function placePins() {
     var G = homeGeo; if (!G || !homeOn) return;
     langFlush();
-    var S = G.S, top = $('home-sub').getBoundingClientRect().bottom + 8, low = G.box.bottom - 2;
+    var S = G.S, top = $('home-sub').getBoundingClientRect().bottom + 8, low = G.box.bottom - 8;
     function put(id, x, y, ax, to, at) {
       var el = $(id);
       if (el.hidden || !G.show) { el.style.visibility = 'hidden'; return; }
