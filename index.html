@@ -69,8 +69,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=7c24114e">
-<link rel="stylesheet" href="look.css?v=7c24114e">
+<link rel="stylesheet" href="style.css?v=5e4737fd">
+<link rel="stylesheet" href="look.css?v=5e4737fd">
 <style>
 /* The loading picture: the rocket flying round the Moon, on the same blue the phone shows while it opens the app. It stays until the home screen is complete. */
 html { background: #17699C; }
@@ -423,7 +423,7 @@ html { background: #17699C; }
       <figcaption><strong>Three misses, one hint</strong>A mark on the slider shows a burn that works.</figcaption>
     </figure>
   </div>
-  <div class="two">
+  <div class="two help-words">
   <div>
   <ul class="rules">
     <li>The boosters only fire at launch. After that the rocket has no engine. Planets pull on it and bend its path. The closer it passes, the sharper the turn. Real spacecraft steer this way.</li>
@@ -432,8 +432,10 @@ html { background: #17699C; }
     <li>From level 4 you meet black holes, pulsars, warp gates, dust, solar wind and gas giants.</li>
     <li>Tap the small rocket at the bottom to change how yours looks.</li>
   </ul>
-  <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.</p>
   <p class="note" id="help-keys">Keyboard: the arrow keys turn the rocket and set the burn. Shift makes bigger steps, Space launches.</p>
+  </div>
+  <div>
+  <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.</p>
   <p class="note" id="help-ios" hidden>To keep Moonerang on your home screen: tap Share, then Add to Home Screen.</p>
   </div>
   <div>
@@ -442,6 +444,8 @@ html { background: #17699C; }
   <p class="note">Today I work in the dental industry, which is far from space. But one night it dawned on me how little we still know about our own body, our brain and even our seas. So I let an AI come up with an app I might like, and then I started to poke at it, and it became this game.</p>
   <p class="note">I think it can make people curious about space, and that is why it exists.</p>
   <p class="note why-by">Sean</p>
+  </div>
+  <div>
   <p class="note cap" id="help-credits">Photos in the Logbook: NASA and its partners, named beside each photo, and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.</p>
   <p class="note cap">Stars of the constellations: Hipparcos catalogue, from d3-celestial by Olaf Frohn.</p>
   <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Moonerang rocket set. Hours of quiet fun. Made by DunneWorks.</p>
@@ -456,13 +460,13 @@ html { background: #17699C; }
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="core.js?v=7c24114e"></script>
-<script src="stories.js?v=7c24114e"></script>
-<script src="de.js?v=7c24114e"></script>
-<script src="space.js?v=7c24114e"></script>
-<script src="flown.js?v=7c24114e"></script>
-<script src="stars.js?v=7c24114e"></script>
-<script src="app.js?v=7c24114e"></script>
+<script src="core.js?v=5e4737fd"></script>
+<script src="stories.js?v=5e4737fd"></script>
+<script src="de.js?v=5e4737fd"></script>
+<script src="space.js?v=5e4737fd"></script>
+<script src="flown.js?v=5e4737fd"></script>
+<script src="stars.js?v=5e4737fd"></script>
+<script src="app.js?v=5e4737fd"></script>
 <script>
 /* If the game did not start, say so and offer a way out, instead of a page that does nothing.
  * A save is only touched when this version's own app.js ran and broke on it: then it is kept under another name for a fresh start. */

@@ -6,8 +6,8 @@
 <!-- A hidden Chrome window is never narrower than about 500 px, so the game runs in a 360 by 640 frame scaled up 1.5 times. -->
 <style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } iframe { border: 0; width: 360px; height: 640px; display: block; transform: scale(1.5); transform-origin: 0 0; }</style>
 <iframe id="f"></iframe>
-<link rel="stylesheet" href="/style.css"><style>#name { position: absolute; left: 70px; top: 128px; font-family: "Barlow Condensed", sans-serif; color: #FBF3DF; text-shadow: 0 2px 14px rgba(0,30,26,.45); } #name[hidden] { display: none; } #name b { display: block; font-weight: 700; font-size: 124px; line-height: 1; letter-spacing: -.02em; } #name span { display: block; margin-top: 10px; font-weight: 500; font-size: 31px; }</style>
-<div id="name" hidden><b>Moonerang</b><span>A daily gravity puzzle</span></div>
+<link rel="stylesheet" href="/style.css"><style>#name { position: absolute; left: 52px; top: 158px; width: 430px; font-family: "Barlow Condensed", sans-serif; color: #FBF3DF; text-shadow: 0 2px 14px rgba(0,30,46,.5); } #name[hidden] { display: none; } #name img { display: block; width: 100%; } #name span { display: block; margin: 18px 0 0 14px; font-weight: 500; font-size: 32px; }</style>
+<div id="name" hidden><img src="/art/name.webp" alt="Moonerang"><span>A daily gravity puzzle</span></div>
 <!-- A hidden Chrome takes its picture when the page has finished loading. This image comes from a small server in shots.sh that
      answers only after about half a minute, so the page stays "loading" while the game runs in real time. -->
 <script>document.write('<img src="http://localhost:' + (new URLSearchParams(location.search).get('port') || 8799) + '/slow" alt="" width="1" height="1" style="position:absolute;left:-9px">');</script>
@@ -35,8 +35,10 @@
     }
     document.title = 'ready'; return;
   }
+  // ?wide=1280x720: a tablet or a computer, the game as large as the window. ?sky: the home page in the light blue of the name, whatever colour today has.
+  if (q.has('wide')) f.style.cssText = 'width:' + q.get('wide').replace('x', 'px;height:') + 'px;transform:none';      // in px: the camera changes the window for a moment
   var KEY = shot === 'level' ? 'flyby.v3.try' : 'flyby.v3';
-  if (shot === 'banner') { f.style.cssText = 'width:1800px;height:1300px;position:absolute;transform:scale(1.3);left:-478px;top:-456px'; document.getElementById('name').hidden = false; }
+  if (shot === 'banner') { f.style.cssText = 'width:100vw;height:100vh;transform:none'; document.getElementById('name').hidden = false; }
   localStorage.removeItem(KEY);
   await load(); await sleep(800);
   var s = f.contentWindow.__flyby.store;
@@ -48,12 +50,16 @@
   if (shot !== 'rocket') s.kept = (s.kept || []).concat(['shuttle']);
   s.look = Object.assign(s.look || {}, { body: shot === 'rocket' ? 'moonrocket' : 'shuttle', paint: 'classic', boost: 'none' });
   localStorage.setItem(KEY, JSON.stringify(s));
+  if (shot === 'flown') {                  // My rocket was opened before, so only what this day brings is new
+    await load(); await sleep(1500); f.contentWindow.document.getElementById('home-hangar').click(); await sleep(3000);
+  }
   if (shot === 'flown') {                  // a finished day: its eight flights joined into one line
     await new Promise(function (r) { var j = f.contentWindow.document.createElement('script'); j.src = '/tools/regress.js?' + Math.random(); j.onload = r; f.contentWindow.document.head.appendChild(j); });
     f.contentWindow.__regress.fakeDay([1, 2, 1, 3, 1, 2, 1, 2]);
   }
   await load(); await sleep(4200);
   var w = f.contentWindow, d = w.document, $ = function (id) { return d.getElementById(id); };
+  if (q.has('sky') && shot !== 'level') { var A = { bg: '#17699C', fg: '#F4F0E2', gold: '#FFD152', ink: '#06283E' }, rs = d.documentElement.style; Object.assign(w.__flyby.game.ed, A); for (var ck in A) rs.setProperty('--' + ck, A[ck]); w.dispatchEvent(new w.Event('resize')); await sleep(1200); }
   if (shot === 'level') {
     $('home-play').click(); await sleep(2600); w.__flyby.goTo(8); await sleep(2600);
     var g = w.__flyby.game; g.aim = { vx: g.level.solution.vx, vy: g.level.solution.vy }; w.__flyby.launch();
@@ -62,9 +68,9 @@
   }
   if (shot === 'flown') { $('home-play').click(); for (var fi = 0; fi < 80 && !$('flown').classList.contains('late'); fi++) await sleep(250); d.head.insertAdjacentHTML('beforeend', '<style>*:focus, *:focus-visible { outline: none !important; box-shadow: none; }</style>'); }
   if (shot === 'home') $('home-hangar-n').style.display = 'none';          // the mark for new parts: this save never opened My rocket
-  if (shot === 'banner') { d.head.insertAdjacentHTML('beforeend', '<style>#home > *:not(canvas), #week, .week { visibility: hidden !important; }</style>'); w.__flyby.leaveAt(60); await sleep(600); }   // the first moment of a launch has no lines to the labels
+  if (shot === 'banner') { d.head.insertAdjacentHTML('beforeend', '<style>#home > *:not(canvas), #week, .week { visibility: hidden !important; }</style>'); ['home-hangar', 'home-log', 'home-board'].forEach(function (id) { $(id).hidden = true; }); w.dispatchEvent(new w.Event('resize')); await sleep(600); }   // without its labels the picture has no lines to them
   if (shot === 'trip') { $('home-trip').click(); await sleep(2800); }
-  if (shot === 'facts' || shot === 'card') { $('home-log').click(); await sleep(2800); $('sheet-stats').scrollTop = $('log-title').offsetTop - 14; await sleep(900); }
+  if (shot === 'facts' || shot === 'card') { $('home-log').click(); await sleep(2800); if (!q.has('wide')) $('sheet-stats').scrollTop = $('log-title').offsetTop - 14; await sleep(900); }
   if (shot === 'card') { d.querySelector('#log-cards .chopen').click(); await sleep(1500); $('sheet-stats').scrollTop = $('card-pic').offsetTop - 14; await sleep(500); }
   if (shot === 'rocket') { $('home-hangar').click(); await sleep(3200); }
   document.title = 'ready';

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ch.seandunne.moonerang",
+      "sha256_cert_fingerprints": [
+        "82:A9:7B:55:F8:9D:3C:74:9E:8F:29:FF:90:D4:A4:54:12:E6:DA:DD:02:18:7C:20:A4:19:2A:E1:75:F7:17:24"
+      ]
+    }
+  }
+]

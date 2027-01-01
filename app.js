@@ -3275,9 +3275,10 @@
     var sh = $('sheet-stats'), low = parseFloat(getComputedStyle(sh).paddingBottom) || 0;
     sh.scrollTop = 0; pic.style.height = '100px';
     if (wide()) {      // the picture fills the left half, the words stand beside it
-      var fig = pic.parentNode, cap = fig.tagName === 'FIGURE' ? fig.getBoundingClientRect().bottom - pic.getBoundingClientRect().bottom : 0;
+      var fig = pic.parentNode, cell = fig.tagName === 'FIGURE' ? fig : pic; cell.style.alignSelf = 'start';      // measured from the top of its row, not from the middle
+      var cap = fig.tagName === 'FIGURE' ? fig.getBoundingClientRect().bottom - pic.getBoundingClientRect().bottom : 0;
       var free = sh.clientHeight - (pic.getBoundingClientRect().top - sh.getBoundingClientRect().top) - low - cap;
-      pic.style.height = Math.round(Math.max(110, Math.min(pic.clientWidth * tall, free))) + 'px'; return;
+      pic.style.height = Math.round(Math.max(110, Math.min(pic.clientWidth * tall, free))) + 'px'; cell.style.alignSelf = ''; return;
     }
     var rest = view.getBoundingClientRect().bottom - sh.getBoundingClientRect().top + low - 100;
     pic.style.height = Math.round(Math.max(120, Math.min(pic.clientWidth * tall, sh.clientHeight - rest))) + 'px';
@@ -4261,13 +4262,14 @@
     if (!homeOn) return;
     if (cam.mode === 'in' && now - cam.t0 >= 1500) { cam.mode = 'held'; cam.t1 = now; cam.open(); }
     else if (cam.mode === 'held' && !openSheet && now - cam.t1 > 250) { cam.mode = 'out'; cam.t0 = now; }
-    else if (cam.mode === 'out' && now - cam.t0 >= 700) { cam.mode = 'idle'; elHome.classList.remove('going'); }
+    else if (cam.mode === 'out' && now - cam.t0 >= 700) { var go = cam.next; cam.next = null; cam.mode = 'idle'; elHome.classList.remove('going'); if (go) homeGo(go[0], go[1], go[2]); }
     if (!openSheet || cam.mode === 'in' || cam.mode === 'out') drawHome(now);
     if (!reduceMotion || cam.mode !== 'idle') homeRaf = requestAnimationFrame(homeLoop);
   }
   function homeKick() { if (!homeRaf && homeOn) homeRaf = requestAnimationFrame(homeLoop); }
   // A tap on a label flies the view to that thing for a second and a half, and then its page opens.
   function homeGo(to, k, open) {
+    if (cam.mode === 'out' || (cam.mode === 'held' && !openSheet)) { cam.next = [to, k, open]; return; }      // still coming back from the last page: this tap waits for it and is not lost
     if (cam.mode !== 'idle') return;
     var G = homeGeo;
     if (reduceMotion || !G || !G.show) { open(); return; }
@@ -4286,7 +4288,7 @@
   }
   function hideHome() {
     homeOn = false; elHome.hidden = true; clearInterval(homeTimer); calm(); backSync();
-    cam.mode = 'idle'; elHome.classList.remove('going');
+    cam.mode = 'idle'; cam.next = null; elHome.classList.remove('going');
     document.querySelector('.top').inert = document.querySelector('.bottom').inert = false;
     requestFrame();
     if (game.state === 'aim') arriveDue();                     // the app was closed between reaching a place and the next level
@@ -4730,19 +4732,19 @@
     return S.map(function (s) { return [ox + s[0] * z, oy + s[1] * z, Math.max(1, Math.min(3.9, 1.1 + (4.6 - s[2]) * 0.72)) * k]; });
   }
   // One constellation into the box B. on: the state of every star. up: which of them are lit by now, all of them without it. names: write the star names.
-  function skyDraw(g, c, on, B, k, up, names) {
+  function skyDraw(g, c, on, B, k, up, names, soon) {      // soon: still dark, and alone on the page, so its outline is drawn a little stronger
     var S = skyFig(c).S, P = skyPlace(c, B, k), CREAM = '#F5F0E1';
     var lit = function (n) { return on[n] && (!up || up[n]); };
     g.lineCap = 'round';
     c.L.forEach(function (l) {
       var a = P[l[0]], b = P[l[1]], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy), both = lit(l[0]) && lit(l[1]), ga = Math.min(a[2] + 3 * k, len * 0.3), gb = Math.min(b[2] + 3 * k, len * 0.3);
       if (len < 2) return; dx /= len; dy /= len;
-      g.strokeStyle = rgba(CREAM, both ? 0.58 : 0.16); g.lineWidth = (both ? 1 : 0.8) * Math.sqrt(k);
+      g.strokeStyle = rgba(CREAM, both ? 0.58 : soon ? 0.34 : 0.16); g.lineWidth = (both ? 1 : 0.8) * Math.sqrt(k);
       g.beginPath(); g.moveTo(a[0] + dx * ga, a[1] + dy * ga); g.lineTo(b[0] - dx * gb, b[1] - dy * gb); g.stroke();
     });
     P.forEach(function (p, n) {
       var r = p[2], ink = on[n] === 2 ? TIN.star : CREAM, x = p[0], y = p[1];
-      if (!lit(n)) { g.strokeStyle = rgba(CREAM, 0.42); g.lineWidth = 0.9; g.beginPath(); g.arc(x, y, Math.max(1.5, r * 0.7), 0, Math.PI * 2); g.stroke(); return; }
+      if (!lit(n)) { g.strokeStyle = rgba(CREAM, soon ? 0.85 : 0.42); g.lineWidth = soon ? 1.5 : 0.9; g.beginPath(); g.arc(x, y, Math.max(1.5, r * 0.7), 0, Math.PI * 2); g.stroke(); return; }
       if (on[n] === 2) r = Math.max(r * 1.1, 2.3 * k);
       var q = g.createRadialGradient(x, y, 0, x, y, r * 4); q.addColorStop(0, rgba(ink, on[n] === 2 ? 0.85 : 0.5)); q.addColorStop(0.35, rgba(ink, on[n] === 2 ? 0.3 : 0.14)); q.addColorStop(1, rgba(ink, 0));
       g.fillStyle = q; g.beginPath(); g.arc(x, y, r * 4, 0, Math.PI * 2); g.fill();
@@ -4776,7 +4778,7 @@
   // While My sky is open the whole page is the night sky: one picture that stays still while the constellations move over it.
   function skyNight(on) {
     var s = $('sheet-stats'); s.classList.toggle('night', on); if (!on) return;
-    if (!skyUrl) { var w = Math.min(window.innerWidth, wide() ? 1180 : 660), h = window.innerHeight, c = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91); skyUrl = 'url(' + c.toDataURL('image/jpeg', 0.9) + ')'; if (!ART.clouds) setTimeout(function () { skyUrl = ''; }, 0); }
+    if (!skyUrl) { var w = wide() ? window.innerWidth : Math.min(window.innerWidth, 660), h = window.innerHeight, c = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2, Math.max(1, 2600 / w)), 91); skyUrl = 'url(' + c.toDataURL('image/jpeg', 0.9) + ')'; if (!ART.clouds) setTimeout(function () { skyUrl = ''; }, 0); }
     s.style.setProperty('--night', skyUrl || 'none');
   }
   function paintSky() {
@@ -4794,12 +4796,16 @@
       b.appendChild(c); b.appendChild(w); box.appendChild(b); todo.push([c, m.c, !i]);
       b.addEventListener('click', function () { buzz(8); showSky(m.c.id, m.day); });
     });
+    if (!mine.length) {      // nothing yet: the one that today's levels light up, still dark
+      var first = skyById(skyPick(dayKey(today()))), d = skyMk('div', 'con big soon'), dc = skyMk('canvas'), dw = skyMk('span', 'con-w');
+      if (first) { dc.setAttribute('aria-hidden', 'true'); dw.appendChild(skyMk('strong', '', skyName(first))); d.appendChild(dc); d.appendChild(dw); box.appendChild(d); todo.push([dc, first, true, true]); }
+    }
     langFlush();
     var step = function () {
       if (turn !== skyTurn || $('sky-view').hidden) return;
       for (var i = 0; i < 6 && todo.length; i++) {
         var t = todo.shift(), w = t[0].clientWidth, h = t[0].clientHeight, p = t[2] ? 26 : 14;
-        if (w && h) skyDraw(skyCanvas(t[0], w, h), t[1], skyStars(t[1]), { x: p, y: p, w: w - p * 2, h: h - p * 2 }, t[2] ? 1.25 : 0.8);
+        if (w && h) skyDraw(skyCanvas(t[0], w, h), t[1], skyStars(t[1]), { x: p, y: p, w: w - p * 2, h: h - p * 2 }, t[2] ? (h > 420 ? 1.7 : 1.25) : 0.8, null, null, t[3]);
       }
       if (todo.length) requestAnimationFrame(step);
     };

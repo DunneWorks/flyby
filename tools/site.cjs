@@ -10,6 +10,8 @@ fs.rmSync(out, { recursive: true, force: true });
 for (const f of files) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(out, f)); }
 // The old address asks for this file before it sends anybody here (the script at the top of index.html).
 fs.writeFileSync(path.join(out, 'here.txt'), 'moonerang\n');
+// Names the Android app that belongs to this address, or the app shows a browser bar over the game.
+fs.mkdirSync(path.join(out, '.well-known'), { recursive: true }); fs.copyFileSync(path.join(root, '.well-known/assetlinks.json'), path.join(out, '.well-known/assetlinks.json'));
 fs.writeFileSync(path.join(out, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
