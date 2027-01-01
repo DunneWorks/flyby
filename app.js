@@ -307,7 +307,7 @@
   var builder = null, ahead = null;
   try {
     builder = new Worker('build.js');
-    builder.onmessage = function (e) { if (e.data && e.data.level && e.data.gen === C.GEN) ahead = e.data; };
+    builder.onmessage = function (e) { if (e.data && 'flown' in e.data) { flownIn(e.data); return; } if (e.data && e.data.level && e.data.gen === C.GEN) ahead = e.data; };
     builder.onerror = function () { builder = null; };
   } catch (err) { builder = null; }
   function buildAhead() {
@@ -1994,42 +1994,6 @@
     F: 'Everything on your chart moved because of gravity. This is the same pull, closer to home.'
   };
   var WHY_OF = 'DAAABBCCEDDAAAAFDDFFFFFFFBBCEEADAAFF';
-  // A sewn mission patch for each system of the run. Gold thread for a first try, blue for
-  // two or three probes, red for more. A system that was lost or never reached stays unsewn.
-  var PATCH_INKS = { gold: ['#D8412C', '#F6C453', '#FFF1CF'], blue: ['#17616B', '#F5F0E1', '#F6C453'], red: ['#1C2230', '#E9DFC6', '#E8705C'] };
-  var PATCH_SHAPES = ['M50 3a47 47 0 1 0 .01 0z', 'M50 4C70 10 86 10 94 8v44c0 24-22 38-44 46C28 90 6 76 6 52V8c8 2 24 2 44-4z', 'M50 3a47 47 0 1 0 .01 0z', 'M50 3l41 23.5v47L50 97 9 73.5v-47z'];
-  var PATCH_TURN = [-4, 3, -2, 5, 2, -5, 4, -3];
-  function patchSet(n, tally, won) {
-    var out = '', i;
-    for (i = 0; i < n; i++) {
-      var linked = i < tally.length && (won || i < tally.length - 1), shots = tally[i], shape = PATCH_SHAPES[i % 4], o = '';
-      var got = linked && shots <= 3;
-      if (got) {
-        var c = PATCH_INKS[shots === 1 ? 'gold' : (shots <= 3 ? 'blue' : 'red')];
-        o += '<g filter="url(#sew)">';
-        o += '<path d="' + shape + '" fill="' + c[1] + '"/><path d="' + shape + '" fill="url(#thread2)"/>';
-        o += '<g transform="translate(50 50) scale(.86) translate(-50 -50)"><path d="' + shape + '" fill="' + c[0] + '"/><path d="' + shape + '" fill="url(#thread)"/></g>';
-        o += '<ellipse cx="50" cy="55" rx="30" ry="8" transform="rotate(-18 50 55)" fill="none" stroke="' + c[2] + '" stroke-width="2.2" opacity=".85"/>';
-        o += '<path id="pt' + i + '" d="' + (i % 4 === 3 ? 'M21 52a29 29 0 0 1 58 0' : 'M17 50a33 33 0 0 1 66 0') + '" fill="none"/>';
-        o += '<text class="pt" font-size="9.5" letter-spacing="1.8" fill="' + c[1] + '"><textPath href="#pt' + i + '" startOffset="50%" text-anchor="middle">LEVEL ' + (i + 1) + '</textPath></text>';
-        o += '<text class="pt" x="50" y="67" text-anchor="middle" font-size="38" fill="' + c[1] + '" stroke="' + c[0] + '" stroke-width="5" paint-order="stroke">' + shots + '</text>';
-        o += '<text class="pt" x="50" y="79" text-anchor="middle" font-size="7.6" letter-spacing="1" fill="' + c[2] + '">' + (shots === 1 ? 'FIRST TRY' : 'TRIES') + '</text>';
-        o += '</g>';
-      } else {
-        var lost = i < tally.length && !linked;
-        o += '<path class="unsewn" d="' + shape + '"/>';
-        if (linked) {
-          o += '<text class="pt un" x="50" y="40" text-anchor="middle" font-size="9.5" letter-spacing="1.8">LEVEL ' + (i + 1) + '</text>';
-          o += '<text class="pt un big" x="50" y="68" text-anchor="middle" font-size="30">' + shots + '</text>';
-          o += '<text class="pt un" x="50" y="80" text-anchor="middle" font-size="7.6" letter-spacing="1">TRIES</text>';
-        } else
-        o += '<text class="pt un" x="50" y="' + (lost ? 50 : 60) + '" text-anchor="middle" font-size="' + (lost ? 11.5 : 30) + '" letter-spacing="' + (lost ? 2 : 0) + '">' + (lost ? 'LEVEL ' + (i + 1) : (i + 1)) + '</text>';
-        if (lost) o += '<text class="pt un" x="50" y="66" text-anchor="middle" font-size="11.5" letter-spacing="2">LINK LOST</text>';
-      }
-      out += '<svg viewBox="0 0 100 100"' + (got ? ' class="sewn"' : '') + ' style="transform:rotate(' + PATCH_TURN[i % 8] + 'deg)" aria-hidden="true">' + o + '</svg>';
-    }
-    return out;
-  }
   function storyPlate(kind) {
     var open = '<svg viewBox="0 0 320 150" aria-hidden="true">', s = '', i;
     if (kind === 'route') {
@@ -2298,12 +2262,12 @@
         rec.hops = (rec.hops || []).concat(hops);
         setTimeout(function () { var k = hops[hops.length - 1]; toast('You reached ' + PLACES[k].to + '!', 4600, placeBadge(k, store.trip.got[k])); }, found >= 0 ? 6000 : 1500);
       }
-      if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); }
+      if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); flownAsk(); }
       else {
         rec.stage = game.stage; rec.shots = [];
         // Cleared with the very last probe: nothing is left for the next system.
         if (usedSoFar() >= PROBES) {
-          rec.done = 'lost'; spent = true; game.failed = true;
+          rec.done = 'lost'; spent = true; game.failed = true; flownAsk();
           if (!rec.counted) { rec.counted = true; store.stats.streak = 0; }
         }
       }
@@ -2312,9 +2276,9 @@
       settle();
       if (spent) {
         setMsg('You made it, but that was your last try today.');
-        setTimeout(function () { if (game.failed && !openSheet) showResult(); }, reduceMotion ? 600 : 3000);
+        setTimeout(function () { if (game.failed && !openSheet) endDay(true); }, reduceMotion ? 600 : 3000);
       }
-      if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) showResult(); }, reduceMotion ? 300 : 2300);
+      if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) endDay(true); }, reduceMotion ? 300 : 2300);
     } else {
       var what = sim.end === 'lost' ? 'Drifted off' : (sim.end === 'fuel' ? 'Out of fuel'
         : (game.level.bodies[sim.crashBody].hole ? 'Into the black hole' : (sim.ring ? 'Crashed in the giant\u2019s rings' : 'Crashed')));
@@ -2330,11 +2294,11 @@
       }
       var left = probesLeft();
       if (left <= 0) {
-        game.rec.done = 'lost';
+        game.rec.done = 'lost'; flownAsk();
         showLoss(now);
         settle();
         setMsg(what + '. No tries left today. The dotted line shows one way to do it.');
-        setTimeout(function () { if (game.failed && !openSheet) showResult(); }, reduceMotion ? 600 : 3000);
+        setTimeout(function () { if (game.failed && !openSheet) endDay(true); }, reduceMotion ? 600 : 3000);
       } else {
         settle();
         var tail = left === 1 ? ' Last try today.' : (left <= 8 ? ' ' + left + ' tries left today.' : '');
@@ -2512,10 +2476,11 @@
   elLaunch.addEventListener('click', function () {
     if (game.state === 'aim') launch();
     else if (game.state === 'cleared') nextSystem();
-    else if (game.state === 'over') showResult();
+    else if (game.state === 'over') endDay(true);
   });
 
   document.addEventListener('keydown', function (ev) {
+    if (flown) { if (ev.key === 'Escape') flownNext(); return; }
     if (ev.key === 'Escape' && openSheet) { closeSheet(); return; }
     if (openSheet || homeOn || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     var big = ev.shiftKey ? 8 : 1;
@@ -2640,10 +2605,7 @@
       b.style.animationDelay = (i * 45) + 'ms';
       bars.appendChild(b);
     }
-    $('result-tour').innerHTML = patchSet(STAGES, tally, won);
-    $('result-tour').setAttribute('role', 'img');
-    $('result-tour').setAttribute('aria-label', 'Badges. Tries used at each level: ' + tally.join(', ') + '.');
-    $('tour-note').textContent = 'A level in 3 tries or fewer gives a badge. Gold means first try.';
+    $('tour-note').textContent = 'A level in 3 tries or fewer gives a badge.';
     // What today's badges did: fuel for the trip, and a place if one was reached.
     var hops = rec.hops || [], nb = badgesOf(rec), last = hops.length ? hops[hops.length - 1] : -1;
     $('result-trip-pic').innerHTML = last >= 0 ? placeBadge(last, store.trip.got[last]) : '';
@@ -3693,7 +3655,7 @@
   }
   $('home-play').addEventListener('click', function () {
     if (dayKey(today()) !== game.key) { location.reload(); return; }
-    if (game.rec.done) { showResult(); return; }
+    if (game.rec.done) { endDay(false); return; }
     if (homeLeave) { leaveDone(); return; }                    // a second press skips the rest
     if (reduceMotion || !homeGeo || !homeGeo.show || !stationOk || cam.mode !== 'idle') { hideHome(); return; }
     // The rocket leaves the station first, and then the level opens.
@@ -4003,10 +3965,175 @@
   }
   // Plays the ending when it is due and nothing else is going on. Asked for after a result opens and on the home screen.
   function maybeEnding() {
-    if (!endingDue() || endFilm || film || game.state === 'fly' || cam.mode !== 'idle') return false;
+    if (!endingDue() || endFilm || film || flown || game.state === 'fly' || cam.mode !== 'idle') return false;
     playEnding(); return true;
   }
   setInterval(function () { if (endingDue() && !document.hidden && (homeOn || (openSheet && openSheet.id === 'sheet-result')) && !(elOpen && !elOpen.hidden)) maybeEnding(); }, 1200);
+
+  // ---------- The end of a day: your flights, joined into one ----------
+  // His words: the end of the day was "not rewarding" and the badge did not match the effort. So the day ends with what the
+  // player did: the rocket flies all the winning flights again as one line, with the tries before them faint beside it.
+  // The worker joins the flights (flown.js). Nothing extra is saved: the day's launches are in the save already.
+  var elFlown = $('flown'), flown = null, flownKept = null, flownWait = null;
+  function flownCleared() { var r = game.rec; return r && r.done ? r.used.length : 0; }
+  function flownId() { return game.key + ':' + flownCleared(); }
+  // the room for the picture, between the words at the top and the words at the bottom
+  function flownRoom() {
+    var w = window.innerWidth, h = window.innerHeight, top = $('flown-head').getBoundingClientRect().bottom + 30, low = $('flown-foot').getBoundingClientRect().top - 22;
+    var bw = Math.min(w - 52, 620);
+    return { x: (w - bw) / 2, y: top, w: bw, h: Math.max(120, low - top) };
+  }
+  // Asked for the moment a day is over, and when a finished day is opened again, so it is ready before anyone waits for it.
+  function flownAsk() {
+    var rec = game.rec, n = flownCleared(), i, w = window.innerWidth, h = window.innerHeight;
+    if (STAND || !builder || !elFlown || !n || !rec.log || (flownKept && flownKept.id === flownId())) return;
+    for (i = 0; i < n; i++) if (!rec.log[i] || rec.log[i].length !== rec.used[i]) return;      // a save from before launches were kept
+    flownKept = { id: flownId(), pic: null, late: false };
+    builder.postMessage({ flown: { id: flownKept.id, key: game.key, log: rec.log.slice(0, n), n: n, ratio: Math.max(0.55, Math.min(1.6, Math.min(w - 52, 620) / Math.max(180, h - 300))) } });
+  }
+  function flownIn(d) {
+    if (!flownKept || flownKept.id !== d.id) return;
+    flownKept.pic = d.flown; flownKept.late = true;
+    if (flownWait) { var go = flownWait; flownWait = null; clearTimeout(go.t); go.f(); }
+  }
+  // The day is over. film: fly it; otherwise the finished picture. Without a picture the day ends on the result page, as before.
+  function endDay(play) {
+    if (flown || flownWait) return;
+    flownAsk();
+    var open = function () { if (flown || openSheet) return; if (flownKept && flownKept.id === flownId() && flownKept.pic) showFlown(play); else showResult(); };
+    if (STAND || !flownKept || flownKept.id !== flownId() || flownKept.late) { open(); return; }
+    flownWait = { f: open, t: setTimeout(function () { flownWait = null; open(); }, 2500) };
+  }
+  function flownWords() {
+    var tally = runTally(), n = flownCleared(), total = tally.reduce(function (a, b) { return a + b; }, 0), most = 0, firsts = 0, i;
+    for (i = 0; i < tally.length; i++) { if (tally[i] > tally[most]) most = i; if (i < n && tally[i] === 1) firsts++; }
+    var line = (n === 1 ? '1 level' : n + ' levels') + ', ' + probesText(total) + '.';
+    if (firsts === n && n === tally.length) line += ' All on the first try.';
+    else {
+      if (tally[most] > 2) line += ' Level ' + (most + 1) + ' took ' + tally[most] + ' of them.';
+      if (firsts) line += ' Gold means first try.';
+    }
+    $('flown-sub').textContent = line;
+    var d = new Date(game.date); d.setDate(d.getDate() + 1);
+    var th = C.themeOf(dayKey(d)), stale = dayKey(today()) !== game.key;
+    $('flown-tom').textContent = stale ? '8 new levels are ready' : (th ? 'Tomorrow is a ' + FEATURE_LEVEL[th] + ' day.' : 'Tomorrow mixes everything.');
+    $('flown-when').textContent = stale ? '' : 'New levels in ' + untilMidnight() + '.';
+    langFlush();
+  }
+  // Everything that holds still is worked out once: where each flight lies on this screen, and the sky with its worlds.
+  function flownPlace(F) {
+    var w = F.w = window.innerWidth, h = F.h = window.innerHeight, L = F.pic.lay, B = flownRoom(), bw = L.box[2] - L.box[0], bh = L.box[3] - L.box[1];
+    var k = F.k = Math.min(B.w / bw, B.h / bh), ox = B.x + (B.w - bw * k) / 2 - L.box[0] * k, oy = B.y + (B.h - bh * k) / 2 - L.box[1] * k;
+    F.d = Math.min(window.devicePixelRatio || 1, 2);
+    var c = $('flown-film'); c.width = Math.round(w * F.d); c.height = Math.round(h * F.d);
+    F.legs = F.pic.segs.map(function (s, i) {
+      var at = L.at[i], co = Math.cos(at[0]), si = Math.sin(at[0]), px = s.p[0], py = s.p[1];
+      var put = function (p) { var o = new Float32Array(p.length); for (var j = 0; j < p.length; j += 2) { var u = p[j] - px, v = p[j + 1] - py; o[j] = ox + (at[1] + u * co - v * si) * k; o[j + 1] = oy + (at[2] + u * si + v * co) * k; } return o; };
+      var b = s.body, body = null;
+      if (b) { var q = put([b.x, b.y]); body = { x: q[0], y: q[1], r: Math.max(b.hole || b.pulsar ? 8 : 7, b.r * k), kind: b.kind, tint: b.tint, hole: b.hole, pulsar: b.pulsar, giant: b.giant, tk: b.tk };
+        if (b.giant) { body.tx = b.tx * co - b.ty * si; body.ty = b.tx * si + b.ty * co; } }
+      return { p: put(s.p), n: s.p.length / 2, w: s.w, hits: s.hits, body: body, first: s.tries === 1, miss: s.miss.map(function (m) { return { p: put(m.p), w: m.w }; }) };
+    });
+    var all = F.legs.map(function (l) { return l.body; }).filter(function (b) { return b && !b.hole && !b.pulsar; }).sort(function (a, b) { return b.r - a.r; });
+    // The painter takes six worlds at a time. More than six: paint the same sky once more and lift the others out of it.
+    F.sky = filmSky(3, w, h, F.d * 1.5, all.slice(0, SPACE ? SPACE.max : 6));
+    var g = F.sky.getContext('2d'), real = !!(SPACE && SPACE.ok), more = all.slice(SPACE ? SPACE.max : 6), D = F.d * 1.5;
+    if (real && more.length) {
+      var two = filmSky(3, w, h, D, more);
+      more.forEach(function (b) { var R = b.r * (b.giant ? 2.7 : 2) + 4; g.save(); g.setTransform(D, 0, 0, D, 0, 0); g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.clip(); g.drawImage(two, 0, 0, w, h); g.restore(); });
+    }
+    F.extra = F.legs.map(function (l) { return l.body; }).filter(function (b) { return b && (b.hole || b.pulsar || !real); });
+  }
+  var LEG_MS = 1350, PULL_MS = 1500;
+  function flownLine(g, p, from, to, breaks) {
+    // the line jumps at a warp gate: the gap is left open here and joined with dots by flownJumps
+    g.beginPath(); var up = true;
+    for (var j = from; j <= to; j++) { if (breaks.indexOf(j) >= 0) up = true; if (up) g.moveTo(p[j * 2], p[j * 2 + 1]); else g.lineTo(p[j * 2], p[j * 2 + 1]); up = false; }
+    g.stroke();
+  }
+  function flownDraw(now) {
+    var F = flown; if (!F) return;
+    var g = $('flown-film').getContext('2d'), e = game.ed, w = F.w, h = F.h, n = F.legs.length, t = F.still ? 1e9 : now - F.t0, fly = n * LEG_MS, tf = Math.max(0, t), i, j, l, u;
+    var leg = Math.min(n - 1, Math.floor(tf / LEG_MS)), f = t >= fly ? 1 : Math.min(1, (tf - leg * LEG_MS) / LEG_MS), at = Math.round(f * (F.legs[leg].n - 1)), P = F.legs[leg].p;
+    var x = P[at * 2], y = P[at * 2 + 1], back = Math.max(0, at - 3); if (back === at) { back = 0; at = Math.min(3, F.legs[leg].n - 1); }
+    var ux = P[at * 2] - P[back * 2], uy = P[at * 2 + 1] - P[back * 2 + 1], ul = Math.sqrt(ux * ux + uy * uy) || 1; ux /= ul; uy /= ul;
+    // a small turn at the joint of two flights is made over the first steps, so the rocket does not snap round
+    if (F.ux == null || F.still) { F.ux = ux; F.uy = uy; } else { F.ux += (ux - F.ux) * 0.28; F.uy += (uy - F.uy) * 0.28; ul = Math.sqrt(F.ux * F.ux + F.uy * F.uy) || 1; F.ux /= ul; F.uy /= ul; }
+    // Close to the rocket while it flies, then back until the whole day is in the picture.
+    var pull = easeInOut(span(t, fly - 250, fly - 250 + PULL_MS)), z = 1 + 0.85 * (1 - pull) * easeInOut(span(t, -400, 700));
+    F.cx = F.cx == null ? x : F.cx + (x - F.cx) * 0.09; F.cy = F.cy == null ? y : F.cy + (y - F.cy) * 0.09;
+    var half = 0.5 / z, cx = Math.max(w * half, Math.min(w * (1 - half), F.cx)), cy = Math.max(h * half, Math.min(h * (1 - half), F.cy));
+    g.setTransform(F.d, 0, 0, F.d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]);
+    g.translate(w / 2, h / 2); g.scale(z, z); g.translate(-cx, -cy);
+    g.drawImage(F.sky, 0, 0, w, h);
+    F.extra.forEach(function (b) { drawBody(g, b, e, now); });
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (i = 0; i <= leg; i++) {
+      l = F.legs[i]; u = i < leg ? 1 : span(f, 0, 0.35);
+      g.strokeStyle = rgba(e.fg, 0.46 * u); g.lineWidth = 1.2;
+      for (j = 0; j < l.miss.length; j++) flownLine(g, l.miss[j].p, 0, l.miss[j].p.length / 2 - 1, l.miss[j].w);
+    }
+    for (i = 0; i < n; i++) {
+      l = F.legs[i]; var to = i < leg ? l.n - 1 : (i === leg ? Math.round(f * (l.n - 1)) : -1), ink = l.first ? '#FFD66E' : e.fg;
+      if (to > 0) {
+        g.strokeStyle = rgba(ink, 0.2); g.lineWidth = 8; flownLine(g, l.p, 0, to, l.w);
+        g.strokeStyle = ink; g.lineWidth = 2.6; flownLine(g, l.p, 0, to, l.w);
+        for (j = 0; j < l.w.length; j++) if (l.w[j] <= to && l.w[j] > 0) {
+          g.save(); g.setLineDash([0.1, 6]); g.lineWidth = 2; g.strokeStyle = rgba(ink, 0.75); g.beginPath();
+          g.moveTo(l.p[l.w[j] * 2 - 2], l.p[l.w[j] * 2 - 1]); g.lineTo(l.p[l.w[j] * 2], l.p[l.w[j] * 2 + 1]); g.stroke(); g.restore();
+          if (!F.still && !F.rang['w' + i + j]) { F.rang['w' + i + j] = now; sound('warp'); }
+        }
+      }
+      for (j = 0; j < l.hits.length; j++) {
+        var hx = l.p[l.hits[j] * 2], hy = l.p[l.hits[j] * 2 + 1], on = to >= l.hits[j], key = i + ':' + j;
+        g.strokeStyle = rgba('#FFD66E', on ? 1 : 0.34); g.lineWidth = on ? 2.2 : 1.4; g.beginPath(); g.arc(hx, hy, 5.5, 0, Math.PI * 2); g.stroke();
+        if (on && !F.still) {
+          if (!F.rang[key]) { F.rang[key] = now; sound('beacon', j + 1 + 3 - l.hits.length); }
+          u = (now - F.rang[key]) / 560; if (u < 1) ringFx(g, e, hx, hy, 5.5, 18, u, lookNow('ring'));
+        }
+      }
+    }
+    drawProbe(g, e, x, y, F.ux, F.uy, t < fly ? 1 : 0, false, now, null, 2.1 / Math.sqrt(z));
+    if (t >= fly + PULL_MS - 500 && !F.end) flownEnd(!F.still);
+  }
+  function flownLoop(now) {
+    if (!flown) return;
+    flownDraw(now);
+    if (!flown.still && now - flown.t0 < flown.legs.length * LEG_MS + PULL_MS + 400) requestAnimationFrame(flownLoop); else { flown.still = true; flownDraw(now); flown.idle = true; }
+  }
+  // The words and the keys come in once the whole picture is there.
+  function flownEnd(ring) {
+    flown.end = true; elFlown.classList.add('late');
+    $('flown-head').inert = $('flown-foot').inert = false;
+    if (ring) { sound('win'); buzz([20, 60, 20]); }
+    // a second tap of a double tap must not press a key that has only just appeared
+    var F = flown; setTimeout(function () { if (flown === F) { F.ready = true; try { $('flown-next').focus({ preventScroll: true }); } catch (err) { /* no focus, no harm */ } } }, 450);
+  }
+  function showFlown(play) {
+    flown = { pic: flownKept.pic, t0: performance.now() + 350, rang: {}, still: !play || reduceMotion, end: false };
+    elFlown.classList.remove('late', 'under'); elFlown.hidden = false;
+    $('flown-head').inert = $('flown-foot').inert = true;
+    flownWords();
+    $('flown-film').setAttribute('aria-label', 'Your winning flights today, joined into one line.');
+    flownPlace(flown);
+    elFlown.focus({ preventScroll: true });
+    requestAnimationFrame(flownLoop);
+  }
+  function flownNext() {
+    if (!flown || !flown.ready) { flownSkip(); return; }
+    flown = null; elFlown.classList.add('under');
+    showResult();
+    setTimeout(function () { if (!flown) elFlown.hidden = true; }, reduceMotion ? 10 : 480);    // the result page slides in over the picture first
+  }
+  function flownSkip() { if (flown && !flown.still) { flown.still = true; if (flown.idle) requestAnimationFrame(flownLoop); } }
+  if (elFlown) {
+    elFlown.addEventListener('pointerdown', function (ev) { if (!(ev.target.closest && ev.target.closest('button'))) flownSkip(); });
+    $('flown-next').addEventListener('click', flownNext);
+    $('flown-again').addEventListener('click', function () { if (flown && flown.ready) showFlown(true); });
+    window.addEventListener('resize', function () { if (flown) { flownPlace(flown); flown.cx = flown.cy = null; if (flown.still) requestAnimationFrame(flownDraw); } });
+    setInterval(function () { if (flown && flown.end) flownWords(); }, 30000);
+    setTimeout(function () { if (game.rec && game.rec.done) flownAsk(); }, 1200);
+  }
 
   // ---------- The library: every space object, rocket part, button and colour set on one page ----------
   // Open the game with ?library in the address. Everything here is drawn by the game's own code,

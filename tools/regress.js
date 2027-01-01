@@ -25,7 +25,8 @@
     var out = [], W = window.innerWidth, H = window.innerHeight;
     // the top open layer: a sheet if one is open, else home if shown, else the level
     var sheet = document.querySelector('.sheet:not([hidden])'), home = document.getElementById('home');
-    var root = sheet || (home && !home.hidden ? home : document.body);
+    var fl = document.getElementById('flown');
+    var root = fl && !fl.hidden && !fl.classList.contains('under') ? fl : (sheet || (home && !home.hidden ? home : document.body));
     // the ink stamp on the result floats over the page: it must not lie on the title, the date or the badges
     var stamp = document.getElementById('result-stamp');
     if (sheet && sheet.id === 'sheet-result' && stamp && stamp.firstChild) {
@@ -35,8 +36,6 @@
         var rs = rg.getClientRects();
         for (var k = 0; k < rs.length; k++) if (rs[k].right > sr.left + pad && rs[k].left < sr.right - pad && rs[k].bottom > sr.top + pad && rs[k].top < sr.bottom - pad) { out.push('the stamp lies on #' + id); break; }
       });
-      var tour = document.getElementById('result-tour').getBoundingClientRect();
-      if (sr.bottom > tour.top + 10) out.push('the stamp lies on the badges');
     }
     var all = root.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
@@ -102,7 +101,10 @@
   // Checks the result page of a finished day. Start on the home screen of a day that is done.
   async function walkResult() {
     var rep = {};
-    $('home-play').click(); await sleep(1500);
+    // the day's flight comes first: the finished picture, then its key leads to the result
+    $('home-play').click(); await sleep(2200);
+    if ($('flown').hidden) rep.flown = ['the picture of the day did not open'];
+    else { note(rep, 'flown'); $('flown-next').click(); await sleep(1200); if (!$('flown').hidden) rep.flown = (rep.flown || []).concat('the picture of the day did not close'); }
     if ($('sheet-result').hidden) rep.result = ['the result did not open'];
     note(rep, 'result');
     await shut();
@@ -124,6 +126,8 @@
     if (!$('home').hidden) { $('home-play').click(); setTimeout(function () { if (!$('home').hidden) $('home-play').click(); }, 400); }
     var iv = setInterval(function () {
       if (!$('sheet-result').hidden) { clearInterval(iv); window.__regress.played = 'done'; return; }
+      // the flight at the end of the day: leave it alone if the caller wants to look, otherwise go on when its key is there
+      if (!$('flown').hidden) { if (window.__regress.hold) { clearInterval(iv); window.__regress.played = 'flown'; } else if ($('flown').classList.contains('late')) $('flown-next').click(); return; }
       if (Date.now() - t0 > 240000) { clearInterval(iv); window.__regress.played = 'stuck'; return; }
       if (!$('home').hidden) return;
       var g = F.game;
@@ -137,6 +141,20 @@
       else g.aim = { vx: so.vx, vy: so.vy };
       F.launch();
     }, 700);
+  }
+  // Writes a finished day into the save without playing it: tries per level, and whether the day was lost at the last one.
+  // Reload afterwards, then walkResult() or the Play key shows its ending. It replaces today's run in the test copy's save.
+  function fakeDay(tries, lost) {
+    var F = window.__flyby, C = F.C, key = F.game.key, n = lost ? tries.length - 1 : tries.length, log = [], i, k;
+    for (i = 0; i < tries.length; i++) {
+      var so = C.generate(key + '/' + (i + 1), C.tierForStage(i + 1, key)).solution, t = [];
+      for (k = 1; k < tries[i] + (i < n ? 0 : 1); k++) { var a = (k % 2 ? 1 : -1) * (0.12 + 0.07 * k), v = C.clampSpeed(so.vx * Math.cos(a) - so.vy * Math.sin(a), so.vx * Math.sin(a) + so.vy * Math.cos(a)); t.push([v.vx, v.vy]); }
+      if (i < n) t.push([so.vx, so.vy]);
+      log.push(t);
+    }
+    var s = JSON.parse(localStorage.getItem('flyby.v3'));
+    s.days[key] = { gen: C.GEN, stage: n >= 8 ? 7 : n, used: tries.slice(0, n), shots: lost ? log[n] : log[7], log: log, done: lost ? 'lost' : 'won', counted: true };
+    localStorage.setItem('flyby.v3', JSON.stringify(s));
   }
   // The bottom bar of a level in every state the key can be in, with a one- and a two-digit try counter.
   // Start inside a level, in the test copy. Found on 31 Dec 2026: the German "next level" key hung off the edge.
@@ -276,5 +294,5 @@
     a = audit(); if (a.length) rep.endAudit = a;
     return rep;
   }
-  window.__regress = { walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
+  window.__regress = { fakeDay: fakeDay, walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
 })();

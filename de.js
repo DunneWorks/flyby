@@ -74,7 +74,8 @@
     'Yesterday is over. Today is a new set.': 'Gestern ist vorbei. Heute gibt es neue Level.',
     'Done for today!': 'Für heute geschafft!', 'Today mixes everything.': 'Heute ist alles gemischt.',
     'This week’s prize:': 'Preis der Woche:', 'It ends tonight.': 'Heute ist der letzte Tag.',
-    'Tap to skip': 'Überspringen', 'test day': 'Testtag',
+    'Tap to skip': 'Überspringen', 'You flew this today': 'Das bist du heute geflogen', 'All on the first try.': 'Alle auf Anhieb.', 'Gold means first try.': 'Gold: auf Anhieb.',
+    'Tomorrow mixes everything.': 'Morgen ist alles gemischt.', 'Next': 'Weiter', 'Watch again': 'Nochmal ansehen', 'Your winning flights today, joined into one line.': 'Deine geschafften Flüge von heute, zu einer Linie verbunden.', 'test day': 'Testtag',
     // result
     'Close': 'Schliessen', 'Back home': 'Nach Hause', 'Your name in the ranking': 'Dein Name in der Rangliste',
     'Join': 'Mitmachen', 'Save': 'Speichern', 'Try again': 'Nochmal', 'Change name': 'Namen ändern', 'Another name': 'Anderer Name',
@@ -186,7 +187,7 @@
     'You found Voyager 1': 'Du hast Voyager 1 gefunden', 'Past the edge: Voyager 1': 'Hinter dem Rand: Voyager 1',
     'Tap to watch again.': 'Antippen und nochmal ansehen.', 'Reach all 12 places to find it.': 'Erreiche alle 12 Orte, dann findest du sie.',
     'Find Voyager 1.': 'Finde Voyager 1.', ': for finding Voyager 1.': ': fürs Finden von Voyager 1.',
-    'A level in 3 tries or fewer gives a badge. Gold means first try.': 'Ein Level in höchstens 3 Versuchen gibt ein Abzeichen. Gold: auf Anhieb.',
+    'A level in 3 tries or fewer gives a badge.': 'Ein Level in höchstens 3 Versuchen gibt ein Abzeichen.',
     'You have reached all 12 places.': 'Du hast alle 12 Orte erreicht.', 'All 12 places reached': 'Alle 12 Orte erreicht', 'Open your logbook': 'Öffne dein Logbuch',
     'Tap a badge to read about the place.': 'Tippe auf ein Abzeichen und lies über den Ort.',
     'Your first stop is the Moon. It takes 4 badges.': 'Dein erster Halt ist der Mond. Dafür brauchst du 4 Abzeichen.',
@@ -289,6 +290,9 @@
     [/^(\d+) pilots?$/, function (x) { return x[1] + (+x[1] === 1 ? ' Pilot' : ' Piloten'); }],
     // home
     [new RegExp('^Today is a ' + DAYS_OF + ' day\\.$'), function (x) { return 'Heute ist ' + DAYOF[x[1]] + '-Tag.'; }],
+    [new RegExp('^Tomorrow is a ' + DAYS_OF + ' day\\.$'), function (x) { return 'Morgen ist ' + DAYOF[x[1]] + '-Tag.'; }],
+    [/^(\d+) levels?, (\d+) tr(?:y|ies)\.$/, function (x) { return x[1] + ' Level, ' + tries(x[2]) + '.'; }],
+    [/^Level (\d+) took (\d+) of them\.$/, function (x) { return 'Level ' + x[1] + ' brauchte ' + x[2] + ' davon.'; }],
     [/^You’ve played (\d+) days in a row\.$/, function (x) { return x[1] + ' Tage in Folge gespielt.'; }],
     [/^Your best: (\d+) tr(?:y|ies)\.$/, function (x) { return 'Dein Bestwert: ' + tries(x[1]) + '.'; }],
     [/^You finished all 8 levels in (\d+) tr(?:y|ies)\.$/, function (x) { return 'Alle 8 Level in ' + triesIn(x[1]) + ' geschafft.'; }],

@@ -9,6 +9,7 @@ You turn a tin toy rocket, choose how hard the boosters burn and press Launch. A
 - Two controls: drag to turn the rocket, slide to set how hard the boosters burn.
 - From level 4 the day adds stranger things, in a different order every day: **black holes**, **pulsars**, **warp gates**, **dust clouds**, **solar wind** and **gas giants**.
 - Every miss stays drawn and makes the dotted line longer. After three misses at one level, a mark on the slider shows a power that works, so nobody is left searching two things at once.
+- **Your day in one picture**: at the end the rocket flies all your winning flights again, joined into one line, with your misses faint beside it.
 - **36 real space facts** to find, in six chapters with photos from NASA, and a trip that leads from the Moon out to where Voyager 1 flies.
 - In English and German.
 

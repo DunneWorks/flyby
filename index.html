@@ -112,6 +112,17 @@
   </div>
 </div>
 
+<div class="flown" id="flown" role="dialog" aria-modal="true" aria-labelledby="flown-title" tabindex="-1" hidden>
+  <canvas id="flown-film" role="img"></canvas>
+  <div class="flown-head" id="flown-head"><h2 id="flown-title">You flew this today</h2><p id="flown-sub"></p></div>
+  <p class="opening-skip">Tap to skip</p>
+  <div class="flown-foot" id="flown-foot">
+    <p class="flown-tom"><strong id="flown-tom"></strong> <span id="flown-when"></span></p>
+    <button type="button" class="launch" id="flown-next">Next</button>
+    <button type="button" class="text" id="flown-again">Watch again</button>
+  </div>
+</div>
+
 <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
   <filter id="sew" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="1" seed="2" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="1.1"/></filter>
   <filter id="inkstamp" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.9 1.62" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
@@ -129,9 +140,8 @@
     <h2 id="result-title"></h2>
     <p class="sub" id="result-sub"></p>
   </div>
-  <div class="plate" id="result-tour"></div>
-  <p class="note cap" id="tour-note"></p>
   <button type="button" class="trip paper" id="result-trip"><span class="trip-pic" id="result-trip-pic"></span><span class="trip-w"><strong id="result-trip-t"></strong><small id="result-trip-s"></small></span></button>
+  <p class="note cap" id="tour-note"></p>
   <div id="result-facts"></div>
   <p class="note new" id="result-new" hidden></p>
   <div class="bars" id="result-bars" role="img" hidden></div>
