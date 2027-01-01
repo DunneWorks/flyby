@@ -479,7 +479,7 @@
     return Math.min(game.level.fore0 + game.level.fore1 * misses(), C.MAX_T);
   }
   function goalText() {
-    return game.nq === 1 ? 'Fly through the ring.' : (game.nq === 2 ? 'Fly through both rings in one go.' : 'Fly through all three rings in one go.');
+    return game.nq === 1 ? 'Fly through the ring.' : (game.nq === 2 ? 'Fly through both rings in one go.' : game.nq === 3 ? 'Fly through all three rings in one go.' : 'Fly through all four rings in one go.');
   }
   function beaconTally(got) { return game.nq === 1 ? 'Missed the ring.' : got + ' of ' + game.nq + ' rings.'; }
 
@@ -1099,13 +1099,19 @@
       } else if (fl && live.step > 4) {
         // A heavier stroke just behind the probe: the wet end of the line.
         if (trail === 'comet') {
-          g.strokeStyle = rgba(e.b, 0.95); g.lineWidth = 5.4;
-          tracePath(g, live.sim.path, Math.max(0, live.step - 80), live.step, 2, live.sim.warps);
+          var tail = [], tp = live.sim.path, ti, tx, ty;
+          for (ti = Math.max(0, live.step - 130); ti <= live.step; ti += 2) {
+            tx = tp[ti * 2]; ty = tp[ti * 2 + 1];
+            if (tail.length && Math.abs(tx - tail[tail.length - 1][0]) + Math.abs(ty - tail[tail.length - 1][1]) > 30) tail = [];      // through a warp gate
+            tail.push([tx, ty]);
+          }
+          cometTail(g, e, tail, 7);
+        }
+        else {
+          g.strokeStyle = rgba(e.fg, 0.55); g.lineWidth = 4.4;
+          tracePath(g, live.sim.path, Math.max(0, live.step - 30), live.step, 2, live.sim.warps);
           g.stroke();
         }
-        g.strokeStyle = rgba(e.fg, trail === 'comet' ? 0.9 : 0.55); g.lineWidth = trail === 'comet' ? 2.6 : 4.4;
-        tracePath(g, live.sim.path, Math.max(0, live.step - 30), live.step, 2, live.sim.warps);
-        g.stroke();
       }
       var px = live.sim.path[live.step * 2], py = live.sim.path[live.step * 2 + 1];
       if (!(live.sim.end === 'crash' && live.step >= live.sim.endStep) && !(live.won && !fl && !reduceMotion)) {
@@ -1186,15 +1192,24 @@
   function paintRgb(e, key) { return rgb01(pc(e, key)).map(function (x) { return x * 255; }); }
   function isRed(r, g, b) { return r > g * 1.25 && r > b * 1.25 && r - Math.max(g, b) > 28; }
   function shine(r, g, b) { var mx = Math.max(r, g, b); return Math.max(0, Math.min(1, (0.6 - (mx ? (mx - Math.min(r, g, b)) / mx : 0)) / 0.4)); }
+  // A prize paint's mural, loaded the first time it is needed. Returns the colour at a spot, or null while it is on its way.
+  var muralAsked = {};
+  function muralAt(P) {
+    if (!P.mural) return null;
+    var k = 'mural-' + P.mural, a = ART[k];
+    if (!a) { if (!muralAsked[k]) { muralAsked[k] = 1; loadArt(k, 'art/' + k + '.webp', 640); } return null; }
+    return function (u, v) { var x = Math.max(0, Math.min(a.w - 1, Math.round(u * a.w))), y = Math.max(0, Math.min(a.h - 1, Math.round(a.h / 2 + v * a.w))), o = (y * a.w + x) * 4, d = a.px.data; return [d[o], d[o + 1], d[o + 2]]; };
+  }
   function rocketSprite(e, P, Bd) {
-    var key = 'r|' + Bd.id + '|' + P.id + '|' + e.fg + e.a + e.b + e.ink, asp = ART[Bd.art].w / ART[Bd.art].h;
+    var mural = muralAt(P), key = 'r|' + (mural ? 'm' : '') + '|' + Bd.id + '|' + P.id + '|' + e.fg + e.a + e.b + e.ink, asp = ART[Bd.art].w / ART[Bd.art].h;
     if (artTint[key]) return artTint[key];
-    var hull = paintRgb(e, P.hull), nose = paintRgb(e, P.nose), fin = paintRgb(e, P.fin), rim = P.hull === 'fg' ? fin : paintRgb(e, 'fg');
+    var hull = paintRgb(e, P.hull), nose = paintRgb(e, P.nose), fin = paintRgb(e, P.fin), rim = P.rim ? paintRgb(e, P.rim) : P.hull === 'fg' ? fin : paintRgb(e, 'fg');
     var stripe = P.stripes ? paintRgb(e, P.stripes) : null, check = P.checks ? paintRgb(e, P.checks) : null, glass = P.win === 'ink' ? null : paintRgb(e, P.win);
     return tintArt(Bd.art, key, function (r, g, b, fx, fy, d, o) {
-      var lum = 0.3 * r + 0.59 * g + 0.11 * b, red = isRed(r, g, b), T;
+      var lum = 0.3 * r + 0.59 * g + 0.11 * b, red = isRed(r, g, b), T, M = mural ? mural(fx, (fy - 0.5) / asp) : null;
+      if (Bd.gold && !(M && Bd.art === 'sls') && r > g * 1.12 && g > b * 1.3 && g > r * 0.42) { d[o] = r; d[o + 1] = g; d[o + 2] = b; return; }
       if (fx > Bd.noseAll || red) {
-        T = fx > Bd.nose ? nose : (fx < Bd.fin ? fin : rim);
+        T = M || (fx > Bd.nose ? nose : (fx < Bd.fin ? fin : rim));
         tinPx(d, o, T, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
       } else if (b > r + 12 && b >= g && fx > Bd.glass[0] && fx < Bd.glass[1]) {
         if (glass) tinPx(d, o, glass, 0.5 + lum / 150, 0, lum); else { d[o] = r; d[o + 1] = g; d[o + 2] = b; }
@@ -1204,23 +1219,25 @@
         T = hull;
         if (stripe && ((fx > Bd.stripes[0][0] && fx < Bd.stripes[0][1]) || (fx > Bd.stripes[1][0] && fx < Bd.stripes[1][1]))) T = stripe;
         if (check && fx > Bd.checks[0] && fx < Bd.checks[1] && (Math.floor((fx - Bd.checks[0]) / Bd.checks[2]) + Math.floor(fy / (Bd.checks[2] * asp))) % 2 === 0) T = check;
-        tinPx(d, o, T, lum / 226, 0, lum);
+        if (M) { T = M; tinPx(d, o, T, lum / 196, 0, lum); return; }
+        tinPx(d, o, T, lum / (Bd.real ? 205 : 226), 0, lum);
       }
     });
   }
   function boosterSprite(e, B, P) {
-    var colKey = B.col || P.fin, key = 'b|' + colKey + '|' + (B.band || '') + '|' + e.fg + e.a + e.b + e.ink;
+    var mural = muralAt(P), colKey = B.col || P.fin, key = 'b|' + (mural ? P.mural : '') + '|' + colKey + '|' + (B.band || '') + '|' + e.fg + e.a + e.b + e.ink;
     if (artTint[key]) return artTint[key];
     var col = paintRgb(e, colKey), band = B.band ? paintRgb(e, B.band) : null;
     return tintArt('booster', key, function (r, g, b, fx, fy, d, o) {
       var lum = 0.3 * r + 0.59 * g + 0.11 * b;
       if (fx < 0.115 && !isRed(r, g, b)) { d[o] = r; d[o + 1] = g; d[o + 2] = b; return; }
-      tinPx(d, o, band && fx > 0.2 && fx < 0.3 ? band : col, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
+      tinPx(d, o, mural ? mural(0.2 + fx * 0.4, (fy - 0.5) * 0.15 + 0.12) : band && fx > 0.2 && fx < 0.3 ? band : col, Math.max(r, lum) / 205, shine(r, g, b), Math.min(255, lum * 1.2));
     });
   }
   loadArt('rocket', 'art/rocket.webp', 440);
   loadArt('needle', 'art/rocket-needle.webp', 500);
   loadArt('capsule', 'art/rocket-capsule.webp', 400);
+  ['moonrocket', 'lander', 'landerfold', 'redstone', 'plane', 'apollo', 'sls', 'shuttle'].forEach(function (n) { loadArt(n, 'art/rocket-' + n + '.webp', n.indexOf('lander') === 0 ? 420 : 600); });
   loadArt('booster', 'art/booster.webp', 200);
   loadArt('clouds', 'art/clouds.webp', 256);
   loadArt('pad', 'art/pad.webp', 256);
@@ -1237,17 +1254,59 @@
     g.beginPath(); g.arc(x, y, r * 0.84, 0, Math.PI * 2); g.stroke();
   }
 
+  // The station is painted as seen from about 27 degrees above, the rockets flat from the side. A rocket that stands beside the station is
+  // therefore turned to the same view: a little shorter, and everything that runs round the hull bends down in the middle, because the
+  // near side of a tube sits lower in such a view. Works on the finished picture, so every paint, mural and booster is turned too.
+  var VIEW = { cos: 0.889, sin: 0.458 }, turned = false;
+  function turnedSprite(spr, Bd, bs, Bp, offp) {
+    var key = Bp ? Bp.id : 'none', kept = spr.turned || (spr.turned = {});
+    if (kept[key] && kept[key].bs === bs) return kept[key];
+    var q = Math.min(44, spr.width / Bd.draw[1]), sh = Bd.draw[1] * spr.height / spr.width, dy = Bd.dy || 0;
+    var half = Math.max(sh / 2 + Math.abs(dy), Bp ? offp + Bp.wid * 1.1 : 0) + 0.2, x0 = Math.min(Bd.draw[0], Bp ? -4.5 - Bp.len : 0) - 0.2, x1 = Bd.draw[0] + Bd.draw[1] + 0.2;
+    var w = Math.ceil((x1 - x0) * q), h = Math.ceil(half * 2 * q), flat = document.createElement('canvas'); flat.width = w; flat.height = h;
+    var f = flat.getContext('2d'); f.setTransform(q, 0, 0, q, -x0 * q, half * q); f.imageSmoothingQuality = 'high';
+    f.drawImage(spr, Bd.draw[0], -sh / 2 + dy, Bd.draw[1], sh);
+    if (Bp) for (var sd = -1; sd <= 1; sd += 2) f.drawImage(bs, -4.3 - Bp.len, sd * offp - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1);
+    var src = f.getImageData(0, 0, w, h).data, out = document.createElement('canvas'); out.width = w; out.height = h;
+    var o = out.getContext('2d'), im = o.createImageData(w, h), dst = im.data, X, Y, i, mid = half * q;
+    // the round parts side by side: where their middle line is and how thick they are; the hull gets thinner with its outline towards the nose
+    var rounds = (Bd.rounds || [[0, Bd.hw]]).concat(Bp ? [[-offp, Bp.wid], [offp, Bp.wid]] : []), hull = new Float32Array(w);
+    for (X = 0; X < w; X++) { for (Y = Math.round(mid), i = 0; Y > 0 && src[((Y - 1) * w + X) * 4 + 3] > 128; Y--) i++; hull[X] = i; }
+    for (Y = 0; Y < h; Y++) {
+      var ya = (Y - mid) / q, best = null;
+      for (i = 0; i < rounds.length; i++) if (Math.abs(ya - rounds[i][0]) < rounds[i][1]) { best = rounds[i]; break; }
+      var off = best ? (ya - best[0]) * q : 0, full = best ? best[1] * q : 0;
+      for (X = 0; X < w; X++) {
+        // X is measured from the rocket's own zero, which stays where it is
+        var t = (X + x0 * q) / VIEW.cos, a = t;
+        if (best) for (i = 0; i < 4; i++) {
+          var c = Math.max(0, Math.min(w - 1, Math.round(a - x0 * q))), R = best[0] ? full : Math.min(full, hull[c]), dd = R * R - off * off;
+          a = (X + x0 * q + (dd > 0 ? Math.sqrt(dd) : 0) * VIEW.sin) / VIEW.cos;
+        }
+        var sx = a - x0 * q, n = Math.floor(sx), m = sx - n; if (n < 0 || n >= w - 1) continue;
+        var A = (Y * w + n) * 4, B = A + 4, D = (Y * w + X) * 4, aa = src[A + 3] * (1 - m), ab = src[B + 3] * m, al = aa + ab; if (al < 1) continue;
+        dst[D] = (src[A] * aa + src[B] * ab) / al; dst[D + 1] = (src[A + 1] * aa + src[B + 1] * ab) / al; dst[D + 2] = (src[A + 2] * aa + src[B + 2] * ab) / al; dst[D + 3] = al;
+      }
+    }
+    o.putImageData(im, 0, 0);
+    return kept[key] = { c: out, x: x0, y: -half, w: w / q, h: h / q, bs: bs };
+  }
+  // The same rocket, seen the way the station is.
+  function drawTurned(g, e, x, y, ux, uy, flame, now, size, body) { turned = true; drawProbe(g, e, x, y, ux, uy, flame, true, now, null, size, body); turned = false; }
   function drawProbe(g, e, x, y, ux, uy, flame, boosters, now, paint, size, body) {
     if (heldProbes && g === waxG) { heldProbes.push([e, x, y, ux, uy, flame, boosters, now, paint, size, body]); return; }
     var P = paint || byId(PAINTS, lookNow('paint')), i, j;
     var Bd = body || byId(BODIES, lookNow('body'));
     if (!ART[Bd.art]) Bd = BODIES[0];
     var painted = !!ART[Bd.art];
+    if (Bd.real && P.id === 'classic') P = Bd.real;
+    if (boosters && (boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters).none) boosters = false;
     g.save();
     g.translate(x, y);
     g.rotate(Math.atan2(uy, ux));
     g.scale(size || PROBE_K, size || PROBE_K);
     if (flame > 0.2) {
+      if (turned && painted) { g.save(); g.scale(VIEW.cos, 1); }
       if (painted) { g.save(); g.translate(Bd.flame[0] - 7.6, 0); g.scale(Bd.flame[1], Bd.flame[1]); g.translate(7.6, 0); }   // each body's flame starts at its own engine bell
       // Three tongues of flame, each flickering at its own pace.
       var f1 = flame * (now ? 0.84 + 0.16 * Math.sin(now * 0.06) : 1), f2 = flame * (now ? 0.9 + 0.1 * Math.sin(now * 0.091 + 2) : 1);
@@ -1270,16 +1329,23 @@
       g.fill();
       g.translate(1.2, 0);
       if (painted) g.restore();
+      if (turned && painted) g.restore();
     }
     if (painted) {
       // The painted rocket, with its boosters over the fins.
       var spr = rocketSprite(e, P, Bd), sh = Bd.draw[1] * spr.height / spr.width;
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(spr, Bd.draw[0], -sh / 2, Bd.draw[1], sh);
-      if (boosters && ART.booster) {
-        var Bp = boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters, offp = Bd.hw + Bp.wid, bs = boosterSprite(e, Bp, P), sd;
+      var withB = boosters && ART.booster, Bp = withB ? (boosters === true ? byId(BOOSTS, lookNow('boost')) : boosters) : null, offp = withB ? Bd.hw + Bp.wid : 0, bs = withB ? boosterSprite(e, Bp, P) : null, sd;
+      if (turned) {
+        var T = turnedSprite(spr, Bd, bs, Bp, offp); g.drawImage(T.c, T.x, T.y, T.w, T.h);
+        if (P.mural && now && !reduceMotion) { g.scale(VIEW.cos, 1); glitter(g, spr, P, Bd, sh, now, flame); }
+        g.restore(); return;
+      }
+      g.drawImage(spr, Bd.draw[0], -sh / 2 + (Bd.dy || 0), Bd.draw[1], sh);
+      if (withB) {
         for (sd = -1; sd <= 1; sd += 2) g.drawImage(bs, -4.3 - Bp.len, sd * offp - Bp.wid * 1.05, (Bp.len + 1.6) * 1.15, Bp.wid * 2.1);
       }
+      if (P.mural && now && !reduceMotion) glitter(g, spr, P, Bd, sh, now, flame);
       g.restore();
       return;
     }
@@ -1334,6 +1400,28 @@
     g.restore();
   }
 
+  // A prize paint has metal flakes in it: round points catch the light in turn, as on a show car (no four-pointed sparkles), and in flight a little of it blows off behind.
+  function glitter(g, spr, P, Bd, sh, now, flame) {
+    var i, n, t, k, p, a, L = spr.spots;
+    if (!L) {
+      L = spr.spots = []; var px = spr.getContext('2d').getImageData(0, 0, spr.width, spr.height).data;
+      for (i = 0; i < 4000 && L.length < 60; i++) { var sx = Math.floor((i * 0.61803 % 1) * spr.width), sy = Math.floor((i * 0.41421 % 1) * spr.height), o = (sy * spr.width + sx) * 4; if (px[o + 3] > 240 && sx > spr.width * (Bd.bell + 0.03)) L.push([sx / spr.width, sy / spr.height]); }
+    }
+    if (!L.length) return;
+    for (i = 0; i < 26; i++) {
+      n = now / (700 + i % 5 * 170) + i * 0.37; k = Math.floor(n); t = n - k; p = L[(k * 7 + i * 13) % L.length]; a = Math.sin(t * Math.PI); a *= a;
+      var x = Bd.draw[0] + p[0] * Bd.draw[1], y = -sh / 2 + (Bd.dy || 0) + p[1] * sh, r = i % 6 ? 0.06 + (i % 3) * 0.025 : 0.13;
+      g.fillStyle = rgba(P.sparks[i % P.sparks.length], 0.22 * a);
+      g.beginPath(); g.arc(x, y, r * 2.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    if (flame > 0.2) for (i = 0; i < 16; i++) {
+      n = now / 900 + i * 0.618; k = Math.floor(n); t = n - k; a = ((k * 37 + i * 53) % 100) / 100 - 0.5;
+      g.fillStyle = rgba(P.sparks[i % P.sparks.length], (1 - t) * 0.9);
+      g.beginPath(); g.arc(Bd.draw[0] - t * 15, a * (3.4 + t * 5), 0.17 * (1 - t * 0.5), 0, Math.PI * 2); g.fill();
+    }
+  }
   // ---------- The hangar: paint jobs, boosters and trails, earned by flying ----------
   // None of it changes how the rocket flies. The supporter set (pack) is the
   // one thing that is bought: it shows only once SUPPORT_URL is a payment
@@ -1378,15 +1466,17 @@
     { id: 'brass', name: 'Brass band', pack: true, hull: 'b', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
     { id: 'hotrod', name: 'Hot rod', pack: true, hull: 'a', nose: 'ink', fin: 'ink', win: 'ink', checks: 'fg', how: 'Supporter set', ok: backer }
   ];
-  // One of these is the prize each week, in turn, for finishing that week in the top 10.
+  // One of these is the prize each week, in turn, for finishing that week in the top 10. Each is a mural around the whole rocket
+  // (art/mural-*.webp, painted by flyby-looks/murals/paint.py); hull, nose and fin are only for the moment before it has loaded.
+  // The ids are in people's saves, so they stay as they were.
   function wonPrize(id) { return function () { return !!store.prizes && store.prizes.indexOf(id) >= 0; }; }
   var PRIZES = [
-    { id: 'wk-pennant', name: 'Pennant', hull: '#F5F0E1', nose: '#FFC83A', fin: '#FFC83A', win: 'ink', stripes: '#D8412C' },
-    { id: 'wk-ice', name: 'Ice comet', hull: '#DDF3FF', nose: '#17699C', fin: '#5AC8F0', win: 'ink', stripes: '#17699C' },
-    { id: 'wk-ember', name: 'Ember', hull: '#1C2230', nose: '#FF5B38', fin: '#FF5B38', win: 'b', edge: '#FF5B38' },
-    { id: 'wk-orchid', name: 'Orchid', hull: '#E9D5FF', nose: '#5A2A82', fin: '#5A2A82', win: 'ink', checks: '#5A2A82' },
-    { id: 'wk-lime', name: 'Lime racer', hull: '#D9F26B', nose: '#0F6B5E', fin: '#0F6B5E', win: 'ink', stripes: '#0F6B5E' },
-    { id: 'wk-royal', name: 'Royal', hull: '#2340C4', nose: '#FFC83A', fin: '#FFC83A', win: 'b', stripes: '#FFC83A' }
+    { id: 'wk-pennant', name: 'Nebula', mural: 'nebula', hull: '#8A1FA0', nose: '#FF8A3C', fin: '#12A7C4', win: 'ink', sparks: ['#FF8A3C', '#F0357F', '#9CF7E4'] },
+    { id: 'wk-ice', name: 'Ice comet', mural: 'ice', hull: '#1670B8', nose: '#BFF4FF', fin: '#6FD0F2', win: 'ink', sparks: ['#FFFFFF', '#8FEBFF', '#BFF4FF'] },
+    { id: 'wk-ember', name: 'Ember', mural: 'ember', hull: '#E2420F', nose: '#FFD23C', fin: '#1E1418', win: 'b', sparks: ['#FFD23C', '#FF8A12', '#FF4A1C'] },
+    { id: 'wk-orchid', name: 'Orchid', mural: 'orchid', hull: '#43107A', nose: '#FF6FA0', fin: '#8D6BFF', win: 'ink', sparks: ['#FFD3F4', '#E24BC4', '#FFD23C'] },
+    { id: 'wk-lime', name: 'Aurora', mural: 'aurora', hull: '#14D98B', nose: '#7A2BE0', fin: '#07223C', win: 'b', sparks: ['#A8FF3E', '#3EFFC0', '#B03CFF'] },
+    { id: 'wk-royal', name: 'High tide', mural: 'tide', hull: '#1C6BE0', nose: '#F4EBD2', fin: '#081A4E', win: 'ink', sparks: ['#F2C14E', '#FFFFFF', '#39C0EE'] }
   ];
   PRIZES.forEach(function (p) { p.prize = true; p.how = 'Top 10 in its week.'; p.ok = wonPrize(p.id); });
   var SHOP = PAINTS.slice();
@@ -1398,6 +1488,7 @@
     { id: 'tanks', name: 'Gold tanks', len: 3.6, wid: 1.35, col: 'b', band: 'ink', how: 'Finish all 8 in 24 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 24; } },
     { id: 'white', name: 'Whitewalls', pack: true, len: 3.9, wid: 1.45, col: 'fg', band: 'a', how: 'Supporter set', ok: backer }
   ];
+  BOOSTS.push({ id: 'none', name: 'None', none: true, len: 0, wid: 0, how: '', ok: function () { return true; } });
   var TRAILS = [
     { id: 'line', name: 'Line', how: '', ok: function () { return true; } },
     { id: 'crumbs', name: 'Breadcrumbs', how: 'Play on 2 days.', ok: function (s) { return s.played >= 2; } },
@@ -1422,6 +1513,21 @@
     if (id === 'morse') { g.lineWidth = 3; g.lineCap = 'round'; g.setLineDash([9, 8, 0.1, 8]); }
     if (id === 'beads') { g.strokeStyle = e.b; g.lineWidth = 6; g.lineCap = 'round'; g.setLineDash([0.1, 13]); }
     if (id === 'ribbon') { g.strokeStyle = e.a; g.lineWidth = 5.6; }
+  }
+  // A comet's tail along these points: a wide glow, the coloured tail and a pale core, all coming to a point at the far end.
+  function cometTail(g, e, p, w) {
+    if (p.length < 3) return;
+    [[1.9, rgba(e.b, 0.2)], [1, rgba(e.b, 0.95)], [0.42, rgba(e.fg, 0.95)]].forEach(function (L) {
+      var i, n = p.length, side = [], dx, dy, d, k;
+      for (i = 0; i < n; i++) {
+        dx = p[Math.min(n - 1, i + 1)][0] - p[Math.max(0, i - 1)][0]; dy = p[Math.min(n - 1, i + 1)][1] - p[Math.max(0, i - 1)][1]; d = Math.sqrt(dx * dx + dy * dy) || 1;
+        k = w * L[0] * 0.5 * Math.pow(i / (n - 1), 0.8); side.push([-dy / d * k, dx / d * k]);
+      }
+      g.fillStyle = L[1]; g.beginPath(); g.moveTo(p[0][0], p[0][1]);
+      for (i = 1; i < n; i++) g.lineTo(p[i][0] + side[i][0], p[i][1] + side[i][1]);
+      for (i = n - 1; i > 0; i--) g.lineTo(p[i][0] - side[i][0], p[i][1] - side[i][1]);
+      g.fill();
+    });
   }
   // A ring as it links: t runs 0 to 1.
   function ringFx(g, e, x, y, R, reach, t, style) {
@@ -1476,8 +1582,50 @@
     { id: 'needle', name: 'Needle', art: 'needle', nose: 0.78, noseAll: 0.82, fin: 0.25, bell: 0.05, glass: [0.52, 0.61],
       stripes: [[0.27, 0.288], [0.302, 0.32]], checks: [0.27, 0.33, 0.0145], draw: [-10.4, 24], hw: 1.15, flame: [-2.3, 0.8], how: 'Finish all 8 levels in a day.', ok: function (s) { return s.cleared >= 1; } },
     { id: 'capsule', name: 'Capsule', art: 'capsule', nose: 0.84, noseAll: 0.885, fin: 0.36, bell: 0.108, glass: [0.49, 0.67],
-      stripes: [[0.4, 0.42], [0.44, 0.46]], checks: [0.395, 0.465, 0.0235], draw: [-7.4, 17.5], hw: 3.2, flame: [0.9, 1.25], how: 'Play on 3 days.', ok: function (s) { return s.played >= 3; } }
+      stripes: [[0.4, 0.42], [0.44, 0.46]], checks: [0.395, 0.465, 0.0235], draw: [-7.4, 17.5], hw: 3.2, flame: [0.9, 1.25], how: 'Play on 3 days.', ok: function (s) { return s.played >= 3; } },
+    // Seven real ones, built to their real measurements as tin toys (flyby-looks/bodies/build.py, sources in SOURCES.md there).
+    // No maker's names or logos. Six come with places on the trip. The Space Shuttle is the hardest thing to get in the game: it takes all 36 space facts.
+    // gold: gold and orange parts keep their own colour. real: what Factory paint looks like on it, the colours it really had.
+    // dy: how far the hull lies off the middle of the picture. photo: caption, credit, height over width of art/real-<id>.webp.
+    { id: 'moonrocket', name: 'Saturn V', art: 'moonrocket', place: 0, nose: 0.8, noseAll: 2, fin: 0.3, bell: 0.042, glass: [2, 3],
+      stripes: [[0.515, 0.525], [0.535, 0.545]], checks: [0.5, 0.55, 0.0125], draw: [-13, 27], hw: 1.5, flame: [-4.6, 0.85],
+      real: { hull: '#FFFEFA', nose: '#FFFEFA', fin: '#FFFEFA', win: 'ink' },
+      photo: ['A Saturn V before its first flight, November 1967', 'NASA', 1], line: 'The Saturn V took people to the Moon from 1968 to 1972. It was 111 metres tall and flew 13 times.' },
+    { id: 'lander', name: 'Moon lander', art: 'lander', place: 1, gold: true, nose: 2, noseAll: 3, fin: 2, bell: 0.228, glass: [0.69, 0.9],
+      stripes: [[0.532, 0.557], [0.582, 0.607]], checks: [0.526, 0.625, 0.02], draw: [-5.5, 9.27], hw: 3.2, flame: [3.78, 0.9],
+      // at the station its legs are folded under it, as on the way to the Moon
+      docked: { id: 'landerfold', art: 'landerfold', dockSize: 0.92, port: 0.66, draw: [-5.95, 9.72], hw: 2.9, bell: 0.263, glass: [0.71, 0.9], stripes: [[0.553, 0.577], [0.6, 0.624]], checks: [0.548, 0.642, 0.02] },
+      real: { hull: '#CFCDC4', nose: '#C9A24A', fin: '#C9A24A', win: 'ink' },
+      photo: ['The Apollo 9 lander over Earth, March 1969', 'NASA', 1], line: 'Six of these landed on the Moon between 1969 and 1972, each with two people on board.' },
+    { id: 'redstone', name: 'Redstone', art: 'redstone', place: 2, nose: 0.67, noseAll: 2, fin: 0.3, bell: 0.05, glass: [0.72, 0.79],
+      stripes: [[0.19, 0.2], [0.21, 0.22]], checks: [0.16, 0.22, 0.012], draw: [-12, 25], hw: 1.1, flame: [-3.6, 0.7],
+      real: { hull: '#FFFEFA', nose: '#D8412C', fin: '#26272B', rim: '#D8412C', win: 'ink' },
+      photo: ['The rocket with Freedom 7 lifts off, 5 May 1961', 'NASA', 1], line: 'On 5 May 1961 a Redstone took Alan Shepard into space, the first American up there. The flight lasted 15 minutes.' },
+    { id: 'plane', name: 'X-15', art: 'plane', place: 3, port: 0.64, nose: 0.85, noseAll: 2, fin: 0.6, bell: 0.04, glass: [0.77, 0.87],
+      stripes: [[0.55, 0.565], [0.58, 0.595]], checks: [0.55, 0.61, 0.02], draw: [-10.4, 22], hw: 1.9, flame: [-1.9, 0.9],
+      real: { hull: '#55565E', nose: '#55565E', fin: '#4C4D55', win: '#8FA6B5' },
+      photo: ['A NASA drawing of the X-15, 1961', 'NASA', 0.8], line: 'In 1967 the X-15 flew at 7,274 kilometres an hour. It was dropped from under the wing of a bomber and flew for about ten minutes.' },
+    { id: 'apollo', name: 'Apollo capsule', art: 'apollo', place: 4, nose: 0.6, noseAll: 2, fin: 0.3, bell: 0.2, glass: [0.74, 0.84],
+      stripes: [[0.4, 0.42], [0.44, 0.46]], checks: [0.37, 0.52, 0.025], draw: [-8, 17], dy: 0.78, hw: 2.9, flame: [0.4, 1.05],
+      real: { hull: '#E4E7EC', nose: '#AEB3BA', fin: '#AEB3BA', win: 'ink' },
+      photo: ['Apollo 17 over the Moon, December 1972', 'NASA', 1], line: 'Three people lived in the cone at the front on their way to the Moon. Only the cone came back to Earth.' },
+    { id: 'sls', name: 'SLS', art: 'sls', place: 6, gold: true, nose: 0.45, noseAll: 2, fin: 0.3, bell: 0.036, glass: [2, 3],
+      stripes: [[0.16, 0.17], [0.18, 0.19]], checks: [0.16, 0.22, 0.012], draw: [-12.6, 26], hw: 2.4, rounds: [[0, 1.27], [-1.86, 0.57], [1.86, 0.57]], flame: [-4.2, 1],
+      real: { hull: '#FFFEFA', nose: '#FFFEFA', fin: '#FFFEFA', win: 'ink' },
+      photo: ['On its way to the launch pad, March 2022', 'NASA/Brandon Hancock', 1], line: 'It flew for the first time in November 2022 and sent a capsule around the Moon and back, with nobody on board.' },
+    { id: 'shuttle', name: 'Space Shuttle', art: 'shuttle', every: true, nose: 2, noseAll: 3, fin: 2, bell: 0.087, glass: [0.75, 0.875],
+      stripes: [[0.3, 0.32], [0.34, 0.36]], checks: [0.6, 0.66, 0.02], draw: [-9.8, 20.4], hw: 1.9, flame: [-1.4, 1.25],
+      real: { hull: '#FFFEFA', nose: '#FFFEFA', fin: '#FBF9F2', win: 'ink' },
+      photo: ['Endeavour near the space station, February 2010', 'NASA', 0.656], line: 'The Space Shuttle took off like a rocket and came home like a plane. It flew 135 times between 1981 and 2011, four of them with the Swiss astronaut Claude Nicollier on board.' }
   ];
+  BODIES.forEach(function (b) {
+    if (b.place === undefined && !b.every) return;
+    b.real.id = 'real-' + b.id;
+    b.how = b.every ? 'Find all 36 space facts.' : 'Reach ' + PLACES[b.place].to;
+    b.ok = function () { return isKept(b.id) || (b.every ? factsHave() === FACT_ORDER.length : store.trip.got.length > b.place); };
+  });
+  function isKept(id) { return !!store.kept && store.kept.indexOf(id) >= 0; }
+  function factsHave() { var k = 0; CHAPTERS.forEach(function (c) { k += chapterHave(c); }); return k; }
   var LOOKS = { paint: PAINTS, boost: BOOSTS, trail: TRAILS, ring: RINGS, exit: EXITS, body: BODIES };
   // ---------- Space facts give the rocket its parts ----------
   // Every part you can win comes from one of the 36 facts in stories.js; the number is the fact's place there.
@@ -1542,6 +1690,19 @@
     });
     if (first) { store.kept = kept; saveStore(); }
   }());
+  // A present: a link with ?gift=<word> puts parts on this phone for good and flies them straight away. As with the badges,
+  // only a fingerprint of the word is here.
+  var GIFTS = [{ hash: '1a93svb', parts: { body: 'shuttle', trail: 'comet' } }];
+  (function () {
+    var m = /[?&]gift=([A-Za-z0-9-]{3,40})(&|$)/.exec(location.search); if (!m || STAND) return;
+    GIFTS.forEach(function (gift) {
+      if (gift.hash !== codeHash(m[1].toLowerCase())) return;
+      Object.keys(gift.parts).forEach(function (kind) { if (!isKept(gift.parts[kind])) store.kept.push(gift.parts[kind]); store.look[kind] = gift.parts[kind]; });
+      if (byId(LOOKS.body, store.look.body).real) { store.look.boostWas = store.look.boost || 'twin'; store.look.boost = 'none'; }
+      saveStore();
+    });
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]gift=[^&]*/, '').replace(/^&/, '?')); } catch (e) { /* stays in the address */ }
+  }());
   function partShort(p) { return p ? p.item.name + ' ' + KIND_WORD[p.kind] : ''; }
   function nextDayFact() { for (var i = 0; i < FACT_ORDER.length; i++) if (PART_OF[FACT_ORDER[i]] && !hasFact(FACT_ORDER[i])) return FACT_ORDER[i]; return -1; }
   function nextFeatureFact(f) { for (var i = 0; i < STORIES.length; i++) if (FACT_FEATURE[i] === f && !hasFact(i)) return i; return -1; }
@@ -1583,7 +1744,9 @@
     var f = FACT_FEATURE[n];
     if (todaysFact() === n) return 'Finish all 8 levels';
     if (f && nextFeatureFact(f) === n) return 'Finish a ' + FEATURE_LEVEL[f] + ' day (' + themeWhen(f) + ')';
-    return 'Finish more days';
+    // how many finished days it is away: the facts come in a fixed order, and a themed day can bring one of its own in between
+    for (var i = 0, days = 0; i < FACT_ORDER.length; i++) { if (PART_OF[FACT_ORDER[i]] && !hasFact(FACT_ORDER[i])) days++; if (FACT_ORDER[i] === n) break; }
+    return days < 2 ? 'Finish 1 more day' : 'In about ' + days + ' days';
   }
 
 
@@ -1607,6 +1770,15 @@
     return out;
   }
   function hangarBadge() { $('btn-hangar').classList.toggle('fresh', freshLooks().length > 0); }
+  // The hardest rocket in the game gets a picture as wide as the page, so it is something to look forward to.
+  function wideCanvas(item) {
+    var c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3), g = c.getContext('2d'), i;
+    c.width = 336 * d; c.height = 132 * d; g.scale(d, d); g.fillStyle = game.ed.bg; g.fillRect(0, 0, 336, 132);
+    if (ART.clouds) { g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.5; g.drawImage(ART.clouds, 0, -60, 336, 260); g.restore(); }
+    for (i = 0; i < 40; i++) { g.fillStyle = rgba(game.ed.fg, i % 3 ? 0.45 : 0.85); g.beginPath(); g.arc((i * 97.3) % 336, (i * 53.7) % 132, i % 7 ? 0.8 : 1.4, 0, Math.PI * 2); g.fill(); }
+    drawProbe(g, game.ed, 166, 68, 0.985, -0.174, 4, false, 0, null, 7.4, item);
+    return c;
+  }
   function tileCanvas(draw, big) {
     var c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3) * (big || 1), g;
     c.width = 88 * d; c.height = 68 * d;
@@ -1624,14 +1796,14 @@
     if (id === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.6; g.stroke(); }
     g.setLineDash([]);
     if (id === 'comet') {
-      g.strokeStyle = e.b; g.lineWidth = 5.4;
-      g.beginPath(); g.moveTo(34, 52); g.quadraticCurveTo(52, 44, 60, 24); g.stroke();
+      var cp = [], ct; for (ct = 0.15; ct <= 1.001; ct += 0.05) cp.push([8 * (1 - ct) * (1 - ct) + 88 * ct * (1 - ct) + 60 * ct * ct, 58 * (1 - ct) * (1 - ct) + 112 * ct * (1 - ct) + 24 * ct * ct]);
+      cometTail(g, e, cp, 8);
     }
     g.restore();
     drawProbe(g, e, 63, 19, 0.45, -0.89, 0, false, 0, null, 1.7);
   }
   function partDraw(g, e, kind, item) {
-    if (kind === 'body') drawProbe(g, e, 40, 37, 0.78, -0.62, 5, true, 0, null, 2.5, item);
+    if (kind === 'body') drawProbe(g, e, 40, 37, 0.78, -0.62, 5, !item.real, 0, null, item.id === 'lander' ? 3.2 : item.real ? 2.9 : 2.5, item);
     else if (kind === 'paint') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, true, 0, item, 3);
     else if (kind === 'boost') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, item, 0, null, 3);
     else if (kind === 'trail') trailSample(g, e, item.id);
@@ -1643,6 +1815,13 @@
       drawProbe(g, e, at.x, at.y, 0.78, -0.62, 6, false, 0, null, 1.7);
     }
   }
+  // A real rocket is put on without boosters, as it really flew; they come back with a toy one. Anyone can still add them.
+  function putOn(kind, item) {
+    var L = store.look; L[kind] = item.id;
+    if (kind !== 'body') return;
+    if (item.real) { if (lookNow('boost') !== 'none') { L.boostWas = lookNow('boost'); L.boost = 'none'; } }
+    else if (L.boost === 'none' && L.boostWas) { L.boost = L.boostWas; delete L.boostWas; }
+  }
   function fillTiles(root, list, kind) {
     root.textContent = '';
     var flying = lookNow(kind);
@@ -1652,14 +1831,15 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'tile' + (on ? ' on' : '') + (ok ? '' : ' locked');
-      b.disabled = !ok;
+      b.disabled = !ok && !item.real;
       if (ok) b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.appendChild(tileCanvas(function (g) { partDraw(g, e, kind, item); }));
+      if (item.every) { b.classList.add('wide'); b.appendChild(wideCanvas(item)); } else b.appendChild(tileCanvas(function (g) { partDraw(g, e, kind, item); }));
       var name = document.createElement('strong'); name.textContent = item.name;
-      var how = document.createElement('span'); var fx = kind === 'ring' || kind === 'exit'; how.textContent = on ? (fx ? 'In use' : 'Flying now') : (ok ? (fx ? 'Tap to use it' : 'Tap to fly it') : (item.fact !== undefined ? factHow(item.fact) : item.how));
+      var how = document.createElement('span'); var fx = kind === 'ring' || kind === 'exit'; how.textContent = on ? (fx ? 'In use' : 'Flying now') : (ok ? (fx ? 'Tap to use it' : 'Tap to fly it') : (item.fact !== undefined ? factHow(item.fact) : item.every ? factsHave() + ' of ' + FACT_ORDER.length + ' space facts' : item.how));
       b.appendChild(name); b.appendChild(how);
       b.addEventListener('click', function () {
-        store.look[kind] = item.id; saveStore();
+        if (!ok) { showReal(item.id); return; }       // not yours yet, but the real one can be looked at
+        putOn(kind, item); saveStore();
         stagePop = performance.now();
         stageFx = !reduceMotion && (kind === 'ring' || kind === 'exit') ? { kind: kind, id: item.id, t0: stagePop } : null;
         paintHangar(); paintCountShip(); requestFrame(); stageKick();
@@ -1696,48 +1876,64 @@
     }, 'image/png');
   }
   var homeNoRocket = false, homeLineT0 = 0, homeLeave = null, homeShutT0 = 0;
-  // Leaving the station, in milliseconds from the press: latches open by LEAVE_A, the rocket has floated up by LEAVE_B, gone by LEAVE_MS.
+  // Leaving the station, in milliseconds from the press: the tunnel has let go by LEAVE_A, the rocket has floated clear by LEAVE_B, gone by LEAVE_MS.
   var LEAVE_A = 380, LEAVE_B = 1250, LEAVE_MS = 2350;
-  // Where the rocket rests on the painted station, in the station's own units: in the cradle on the front of the ring,
-  // the side nearest the viewer, lying along the shelf and pointing right. The front of the ring is seen side-on, like
-  // the rocket picture, so the two fit. (The owner found the rocket on an angled port at the back "goofy and wrong".)
-  // The cradle has two red latches. Each is a U: its back strip is part of the station picture, and its front lip is a
-  // picture of its own (art/latch-l.webp, art/latch-r.webp, lifted out with tools/cut-latches.cjs), drawn over the
-  // rocket so the rocket lies inside the U. A lip is hinged at its foot: open, it has dropped forward and hangs down.
-  var DOCK = { x: 1.8, y: 22.2, ux: 0.9967, uy: -0.0816, k: 4.2 };
-  var LIPS = [{ src: 'art/latch-l.webp', x: -32.97, y: 22.03, w: 7.81, h: 12.78 }, { src: 'art/latch-r.webp', x: 27.03, y: 17.42, w: 9.23, h: 12.42 }];
-  LIPS.forEach(function (L) { L.img = new Image(); L.img.onload = function () { L.ok = true; if (homeOn) paintHome(); }; L.img.src = L.src; });
-  function drawLips(g, open) {
-    var f = 1 - 1.72 * (1 - Math.pow(1 - open, 3));        // 1 is shut and upright; below zero it hangs under its hinge
-    LIPS.forEach(function (L) {
-      if (!L.ok) return;
-      g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.translate(L.x + L.w / 2, L.y + L.h - 0.7); g.scale(1, f);
-      g.drawImage(L.img, -L.w / 2, -L.h + 0.7, L.w, L.h);
-      g.restore();
-    });
+  // Where the rocket waits, in the station's own units: upright beside the ring, nose up, so all of it can be seen. Nothing grips it:
+  // like real spacecraft it is docked at a hatch. A short tunnel for the crew comes out of the side of the ring (the owner marked the
+  // spot and made the picture: art/dock-tunnel.webp, cut by flyby-looks/stations/tunnel.py). x, y is the mouth of the tunnel, where the
+  // side of the hull sits; ux, uy is where the nose points: along the station's own axis, which leans a little. Each body has its
+  // place for the hatch in port, 0 at the tail to 1 at the nose.
+  var DOCK = { x: 165.5, y: -16, ux: -0.0993, uy: -0.9951, k: 9.2 };
+  var TUNNEL = new Image(); TUNNEL.onload = function () { TUNNEL.ok = true; if (homeOn) paintHome(); }; TUNNEL.src = 'art/dock-tunnel.webp';
+  // How far the hull reaches from its middle line at a place along it, 0 at the tail to 1 at the nose: [up, down] in the body's own units.
+  function hullEdge(e, Bd, f) {
+    if (!ART[Bd.art]) return [2.6, 2.6];
+    var spr = rocketSprite(e, byId(PAINTS, 'classic'), Bd), E = spr.edges || (spr.edges = {});
+    if (E[f]) return E[f];
+    var h = spr.height, px = spr.getContext('2d').getImageData(Math.round(f * (spr.width - 1)), 0, 1, h).data, k = Bd.draw[1] / spr.width, mid = Math.round(h / 2 - (Bd.dy || 0) / k), a = mid, b = mid;
+    while (a > 0 && px[(a - 1) * 4 + 3] > 128) a--;
+    while (b < h - 1 && px[(b + 1) * 4 + 3] > 128) b++;
+    return E[f] = [(mid - a) * k, (b - mid) * k];
   }
-  function dockAt() {
-    var Bd = byId(BODIES, lookNow('body')), mid = (Bd.draw[0] + Bd.draw[1] / 2) * DOCK.k;   // the picture's middle is not the rocket's own zero
-    return { x: DOCK.x - DOCK.ux * mid, y: DOCK.y - DOCK.uy * mid };
+  // The tunnel, behind the ring and the rocket. open: 0 is locked on to the hull, 1 has let go and pulled back into the ring.
+  function drawTunnel(g, open) {
+    if (!TUNNEL.ok) return;
+    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(TUNNEL, 105 - easeInOut(open) * 8, -39, 69.4, 40.2);
+    g.restore();
   }
-  // bare leaves the rocket out; open is how far the latches have dropped, 0 shut to 1 open.
+  function portOf(Bd) { return Bd.port || 0.66; }
+  // Every body docks with its side, nose up. docked: what is different about a body while it is at the station (the Moon lander's legs).
+  function dockWay() {
+    var Bd = byId(BODIES, lookNow('body')); if (!ART[Bd.art]) Bd = BODIES[0];
+    if (Bd.docked && ART[Bd.docked.art]) Bd = Object.assign({}, Bd, Bd.docked);
+    var k = DOCK.k * (Bd.dockSize || 1), w = { Bd: Bd, k: k }, d;
+    // the point on the middle line next to the tunnel is half a hull away from its mouth
+    var f = portOf(Bd), up = (hullEdge(game.ed, Bd, f)[0] - (Bd.dy || 0)) * k, px = DOCK.x - DOCK.uy * up, py = DOCK.y + DOCK.ux * up, l = (f * Bd.draw[1] * VIEW.cos + Bd.hw * 0.3) * k + 2;
+    w.ux = DOCK.ux; w.uy = DOCK.uy; d = (Bd.draw[0] + Bd.draw[1] * f) * k * VIEW.cos;
+    w.x = px - w.ux * d; w.y = py - w.uy * d;
+    w.line = { x: px - w.ux * l, y: py - w.uy * l };        // where the line from the label ends, at the tail
+    return w;
+  }
+  // The docked rocket, and the same one leaving and arriving. W is its way of docking, size its size on the screen.
+  function drawDocked(g, e, W, x, y, ux, uy, flame, now, size) { drawTurned(g, e, x, y, ux, uy, flame, now, size, W.Bd); }
+  // bare leaves the rocket out; open is how far the tunnel has let go, 0 shut to 1 open.
   function drawStation(g, e, bare, open) {
     var i, halo = g.createRadialGradient(0, 0, 10, 0, 0, 190);
     halo.addColorStop(0, rgba(e.fg, 0.16)); halo.addColorStop(1, rgba(e.fg, 0));
     g.fillStyle = halo; g.beginPath(); g.arc(0, 0, 190, 0, Math.PI * 2); g.fill();
     if (stationOk) {
+      drawTunnel(g, open || 0);
       g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.shadowColor = 'rgba(0,0,24,0.4)'; g.shadowBlur = 24; g.shadowOffsetY = 12;
       g.drawImage(stationArt, -145.5, -97.6, 306, 214.6);
       g.restore();
-      if (!bare) {                          // the rocket in the cradle, with its shadow on the tin
-        var dk = dockAt();
+      if (!bare) {                          // the rocket at the hatch, with a shadow under the hull
+        var dk = dockWay();
         g.save(); g.shadowColor = 'rgba(0,0,24,0.45)'; g.shadowBlur = 5; g.shadowOffsetX = 1; g.shadowOffsetY = 3;
-        drawProbe(g, e, dk.x, dk.y, DOCK.ux, DOCK.uy, 0, true, 0, null, DOCK.k);
+        drawDocked(g, e, dk, dk.x, dk.y, dk.ux, dk.uy, 0, 0, dk.k);
         g.restore();
       }
-      drawLips(g, open || 0);               // the front lips of the latches, over the rocket
       return;
     }
     if (!stationLost) return;
@@ -1850,7 +2046,11 @@
       g.beginPath(); g.moveTo(tx - w * 0.62, ty + h * 0.3); g.quadraticCurveTo(tx - K * z * 7, ty + h * 0.2 * z, tx, ty); g.stroke();
       if (id === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.8; g.stroke(); }
       g.setLineDash([]);
-      if (id === 'comet') { g.strokeStyle = e.b; g.lineWidth = 6.4; g.beginPath(); g.moveTo(tx - K * z * 5.5, ty + h * 0.115 * z); g.quadraticCurveTo(tx - K * z * 2.6, ty + h * 0.05 * z, tx, ty); g.stroke(); }
+      if (id === 'comet') {
+        var q0x = tx - w * 0.62, q0y = ty + h * 0.3, q1x = tx - K * z * 7, q1y = ty + h * 0.2 * z, qs = [], qt;
+        for (qt = 0.2; qt <= 1.001; qt += 0.04) qs.push([q0x * (1 - qt) * (1 - qt) + 2 * q1x * qt * (1 - qt) + tx * qt * qt, q0y * (1 - qt) * (1 - qt) + 2 * q1y * qt * (1 - qt) + ty * qt * qt]);
+        cometTail(g, e, qs, 15);
+      }
       g.restore();
     }
     if (stageFx && stageFx.kind === 'ring') {
@@ -1897,13 +2097,21 @@
         var go = document.createElement('button'); go.type = 'button'; go.className = 'text'; go.textContent = 'Read it';
         go.addEventListener('click', function () { showStats(); showFact(item.fact); });
         line.appendChild(go);
-      } else line.appendChild(document.createTextNode(item.end ? ': for finding Voyager 1.' : item.prize ? ': a weekly prize.' : (item.pack ? ': from the supporter set.' : ': the ' + KIND_WORD[kind] + ' you start with.')));
+      } else if (item.place !== undefined || item.every) line.appendChild(document.createTextNode(isKept(item.id) ? ': a present.' : item.every ? ': for finding all 36 space facts.' : ': for reaching ' + PLACES[item.place].to + '.'));
+      else if (item.none) line.appendChild(document.createTextNode(': the rocket on its own.'));
+      else line.appendChild(document.createTextNode(item.end ? ': for finding Voyager 1.' : item.prize ? ': a weekly prize.' : (item.pack ? ': from the supporter set.' : ': the ' + KIND_WORD[kind] + ' you start with.')));
+      if (item.real) {
+        line.appendChild(document.createTextNode(' '));
+        var see = document.createElement('button'); see.type = 'button'; see.className = 'text'; see.textContent = 'See the real one';
+        see.addEventListener('click', function () { showReal(item.id); }); line.appendChild(see);
+      }
       box.appendChild(line);
     });
   }
   function paintHangar() {
     paintDock(); hangarFrom();
-    $('hangar-now').textContent = byId(BODIES, lookNow('body')).name + ' body \u00B7 ' + byId(PAINTS, lookNow('paint')).name + ' paint \u00B7 ' + byId(BOOSTS, lookNow('boost')).name;
+    var flyingBody = byId(BODIES, lookNow('body'));
+    $('hangar-now').textContent = flyingBody.name + (flyingBody.place === undefined && !flyingBody.every ? ' body' : '') + ' \u00B7 ' + byId(PAINTS, lookNow('paint')).name + ' paint' + (lookNow('boost') === 'none' ? '' : ' \u00B7 ' + byId(BOOSTS, lookNow('boost')).name);
     fillTiles($('hangar-bodies'), BODIES, 'body');
     fillTiles($('hangar-paints'), SHOP, 'paint');
     fillTiles($('hangar-prizes'), PRIZES, 'paint');
@@ -1933,7 +2141,8 @@
     var g = c.getContext('2d');
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, 40, 40);
-    drawProbe(g, game.ed, 19, 21, 0.74, -0.67, 3.2, true, 0, null, 2);
+    var cb = byId(BODIES, lookNow('body')), cs = cb.real ? 36 / cb.draw[1] : 2, cm = cb.real ? (cb.draw[0] + cb.draw[1] / 2) * cs : 0;   // a real one is longer: made to fit, and put in the middle
+    drawProbe(g, game.ed, 19 - 0.74 * cm, 21 + 0.67 * cm, 0.74, -0.67, cb.real ? 0 : 3.2, true, 0, null, cs);
   }
 
   // ---------- Mission charts ----------
@@ -2064,7 +2273,7 @@
           g.rotate(Math.atan2(f.uy, f.ux) + side * t * 2.6);
           g.globalAlpha = 1 - t * t;
           g.scale(PROBE_K, PROBE_K);
-          g.fillStyle = e[shed.col || byId(PAINTS, lookNow('paint')).fin];
+          var shedCol = shed.col || byId(PAINTS, lookNow('paint')).fin; g.fillStyle = e[shedCol] || shedCol;
           boosterShape(g, 0, 0, shed);
           g.restore();
         }
@@ -2183,9 +2392,9 @@
     game.pop = {};
     if (!reduceMotion) {
       game.fx.push({ type: 'puff', x: game.level.pad.x, y: game.level.pad.y, from: 9, t0: performance.now(), dur: 520 });
-      // The two boosters fall away behind it.
+      // The two boosters fall away behind it, if it has any.
       var bs = speedOf(v);
-      game.fx.push({ type: 'boost', x: game.level.pad.x, y: game.level.pad.y, ux: v.vx / bs, uy: v.vy / bs, t0: performance.now() + 150, dur: 1100 });
+      if (!byId(BOOSTS, lookNow('boost')).none) game.fx.push({ type: 'boost', x: game.level.pad.x, y: game.level.pad.y, ux: v.vx / bs, uy: v.vy / bs, t0: performance.now() + 150, dur: 1100 });
     }
     sound('launch');
     buzz(12);
@@ -2220,7 +2429,7 @@
         }
       }
       fl.seen = got;
-      sound('beacon', got + 3 - game.nq);
+      sound('beacon', game.nq > 3 ? got : got + 3 - game.nq);
       buzz(18);
     }
     // Through a warp gate: a puff where it went in and where it came out.
@@ -2601,8 +2810,10 @@
     chaps.forEach(function (id) { var ch = chapterById(id); if (ch) row('Chapter finished: ' + ch.name, function () { showStats(true); showCard(id); }); });
     if (todays.length === 1) row(inTongue('New space fact: ', 'Neuer Weltraum-Fakt: ') + say(STORIES[todays[0]].t), function () { showStats(true); showFact(todays[0]); }, true);
     else if (todays.length) row(inTongue(todays.length + ' new space facts', todays.length + ' neue Weltraum-Fakten'), function () { showStats(true); logTab('facts'); }, true);
-    var news = freshLooks().filter(function (x) { return todays.indexOf(x.fact) < 0 && chaps.indexOf(x.ch) < 0; }).length;
-    if (news) row(inTongue(news === 1 ? 'A new part for your rocket' : news + ' new parts for your rocket', news === 1 ? 'Ein neues Teil für deine Rakete' : news + ' neue Teile für deine Rakete'), showHangar, true);
+    var news = freshLooks().filter(function (x) { return todays.indexOf(x.fact) < 0 && chaps.indexOf(x.ch) < 0; });
+    var ship = news.filter(function (x) { return x.place !== undefined || x.every; })[0]; news = news.length;
+    if (ship) row(inTongue('New rocket: ', 'Neue Rakete: ') + say(ship.name), showHangar, true);
+    else if (news) row(inTongue(news === 1 ? 'A new part for your rocket' : news + ' new parts for your rocket', news === 1 ? 'Ein neues Teil für deine Rakete' : news + ' neue Teile für deine Rakete'), showHangar, true);
     if (BOARD) row('Ranking', function () { showBoard(true); }).id = 'result-rank';
     boardEdit = false;
     paintJoin();
@@ -2627,7 +2838,7 @@
       saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome();
       use.textContent = '\u2713 On your rocket'; use.disabled = true; use.classList.add('on');
     };
-    $('stats-list').hidden = true; $('card-view').hidden = true; $('trip-view').hidden = true; $('sky-view').hidden = true; $('con-view').hidden = true; skyNight(false); $('log-tabs').hidden = true; $('fact-view').hidden = false;
+    $('stats-list').hidden = true; $('card-view').hidden = true; $('trip-view').hidden = true; $('sky-view').hidden = true; logDeep(''); skyNight(false); $('log-tabs').hidden = true; $('fact-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
   // ---------- The card for a finished chapter ----------
@@ -2681,7 +2892,7 @@
       a.className = 'text more'; a.target = '_blank'; a.rel = 'noopener'; a.href = L[1]; a.textContent = L[0];
       li.appendChild(a); links.appendChild(li);
     });
-    $('stats-list').hidden = true; $('fact-view').hidden = true; $('trip-view').hidden = true; $('sky-view').hidden = true; $('con-view').hidden = true; skyNight(false); $('log-tabs').hidden = true; $('card-view').hidden = false;
+    $('stats-list').hidden = true; $('fact-view').hidden = true; $('trip-view').hidden = true; $('sky-view').hidden = true; logDeep(''); skyNight(false); $('log-tabs').hidden = true; $('card-view').hidden = false;
     $('sheet-stats').scrollTop = 0;
   }
   $('card-back').addEventListener('click', function () { logTab('facts'); });
@@ -2701,18 +2912,34 @@
   $('fact-back').addEventListener('click', function () { logTab('facts'); });
   // The Logbook is one page with three tabs: My trip (the places reached, once its own page called Album), My sky (a real constellation for every day) and Space facts (the chapters).
   // He found the rewards "not merged well" when they lived on separate pages.
+  // One thing opened (a constellation, a place): its picture takes the room the words leave, so nothing has to be scrolled.
+  // On his phone an opened constellation was taller than the screen.
+  var fitLog = null;
+  function logOnly() { ['stats-list', 'fact-view', 'card-view', 'trip-view', 'sky-view', 'log-tabs'].forEach(function (v) { $(v).hidden = true; }); }
+  function logDeep(id) {
+    ['con-view', 'place-view'].forEach(function (v) { $(v).hidden = v !== id; });
+    $('sheet-stats').classList.toggle('deep', !!id); if (!id) fitLog = null;
+  }
+  function fitPic(view, pic, tall) {
+    langFlush();
+    var sh = $('sheet-stats'), low = parseFloat(getComputedStyle(sh).paddingBottom) || 0;
+    sh.scrollTop = 0; pic.style.height = '100px';
+    var rest = view.getBoundingClientRect().bottom - sh.getBoundingClientRect().top + low - 100;
+    pic.style.height = Math.round(Math.max(120, Math.min(pic.clientWidth * tall, sh.clientHeight - rest))) + 'px';
+  }
+  window.addEventListener('resize', function () { if (fitLog && openSheet === $('sheet-stats')) fitLog(); });
   function logTab(which) {
     var bs = $('log-tabs').querySelectorAll('button'), i;
     for (i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-tab') === which ? 'true' : 'false');
     $('log-tabs').hidden = false; $('fact-view').hidden = true; $('card-view').hidden = true;
-    $('trip-view').hidden = which !== 'trip'; $('stats-list').hidden = which !== 'facts'; $('sky-view').hidden = which !== 'sky'; $('con-view').hidden = true;
+    $('trip-view').hidden = which !== 'trip'; $('stats-list').hidden = which !== 'facts'; $('sky-view').hidden = which !== 'sky'; logDeep('');
     skyNight(which === 'sky');
     if (which === 'trip') paintAlbum();
     if (which === 'sky') { paintSky(); flightsFill(); }
   }
   $('log-tabs').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('button'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
-    if (b.getAttribute('data-tab') === 'trip') albumPick = albumLast();
+    if (b.getAttribute('data-tab') === 'trip') albumPick = -1;
     logTab(b.getAttribute('data-tab')); $('sheet-stats').scrollTop = 0; buzz(8);
   });
   function showStats(back) {
@@ -2944,10 +3171,9 @@
     page.textContent = '';
     for (i = 0; i < PLACES.length; i++) {
       var b = document.createElement('button'), got = i < t.got.length, next = i === w.n;
-      b.type = 'button'; b.className = 'slot' + (got ? ' got' : '') + (next ? ' next' : '') + (i === albumPick ? ' on' : '');
+      b.type = 'button'; b.className = 'slot' + (got ? ' got' : '') + (next ? ' next' : '');
       b.style.left = ALBUM_X[i % 3] + '%'; b.style.top = ALBUM_Y[Math.floor(i / 3)] + '%';
       b.setAttribute('data-place', i);
-      b.setAttribute('aria-pressed', i === albumPick ? 'true' : 'false');
       b.innerHTML = (got ? placeBadge(i, t.got[i]) : '<span class="pb none"></span>') + '<strong></strong><small></small>';
       b.querySelector('strong').textContent = PLACES[i].name;
       b.querySelector('small').textContent = next ? w.left + ' more' : (got ? METAL_WORD[t.got[i]] : '');
@@ -2981,25 +3207,53 @@
       });
       return;
     }
-    if (k < 0) { say.textContent = t.got.length ? 'Tap a badge to read about the place.' : 'Your first stop is the Moon. It takes 4 badges.'; return; }
-    say.textContent = '';
-    var st = document.createElement('strong'); st.textContent = PLACES[k].name; say.appendChild(st);
-    // each part is its own piece of text, so the German file can swap it whole
-    (k < t.got.length ? [PLACES[k].fact, RIM_LINE[t.got[k]]] : ['It takes ' + PLACES[k].at + ' badges in all. You have ' + t.fuel + '.']).forEach(function (x) {
-      var sp = document.createElement('span'); sp.textContent = x; say.appendChild(document.createTextNode(' ')); say.appendChild(sp);
-    });
+    say.textContent = 'Tap a place to see it up close.';
   }
   var METAL_WORD = ['', 'Bronze', 'Silver', 'Gold'];
   var RIM_LINE = ['', 'You got there with a bronze rim.', 'You got there with a silver rim.', 'You got there with a gold rim.'];
-  function albumLast() { var w = tripNow(); return w.lap ? (w.n ? w.n - 1 : PLACES.length - 1) : store.trip.got.length - 1; }
+  // A place, opened: a real photograph, what is worth knowing, and how far away it is for you. Every place opens, reached or not.
+  var PLACE_PIC = [
+    ['moon', 'Seen by Galileo, 1992', 'NASA/JPL/USGS'], ['mars', 'Seen by Viking 1', 'NASA/JPL/USGS'], ['ceres', 'Seen by Dawn, 2015', 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA'],
+    ['jupiter', 'Put together from pictures by Cassini, 2000', 'NASA/JPL/University of Arizona'], ['io', 'Seen by Galileo, 1999', 'NASA/JPL/University of Arizona'], ['europa', 'Seen by Galileo in the 1990s', 'NASA/JPL-Caltech/SETI Institute'],
+    ['saturn', 'Seen by Cassini, 2008', 'NASA/JPL/Space Science Institute'], ['titan', 'Seen by Cassini', 'NASA/JPL-Caltech/Space Science Institute'], ['uranus', 'Seen by Voyager 2, 1986', 'NASA/JPL-Caltech'],
+    ['neptune', 'Seen by Voyager 2, 1989. The blue is stronger than in reality.', 'NASA/JPL'], ['pluto', 'Seen by New Horizons, 2015', 'NASA/JHUAPL/SwRI'], ['edge', 'Voyager 1, drawn by an artist', 'NASA/JPL-Caltech']];
+  var placeNow = 0;
+  function showPlace(i) {
+    var p = PLACES[i], ph = PLACE_PIC[i], t = store.trip, w = tripNow(), img = $('place-pic'); if (!p) return;
+    placeNow = i; $('place-back').textContent = 'My trip';
+    logOnly(); logDeep('place-view'); skyNight(false);
+    img.hidden = false; img.alt = ''; img.classList.toggle('whole', ph[0] === 'saturn' || ph[0] === 'europa'); img.src = 'art/at-' + ph[0] + '.webp';
+    $('place-cap').textContent = ph[1]; $('place-by').textContent = ph[2];
+    $('place-title').textContent = p.name; $('place-fact').textContent = p.fact;
+    $('place-state').textContent = i === w.n && w.next ? (w.left === 1 ? 'Your next stop. 1 more badge.' : 'Your next stop. ' + w.left + ' more badges.')
+      : i < t.got.length ? RIM_LINE[t.got[i]] : 'It takes ' + p.at + ' badges in all. You have ' + t.fuel + '.';
+    fitLog = function () { fitPic($('place-view'), img, 1); };
+    fitLog();
+  }
+  // The real spacecraft behind a body: its photograph, one thing to know, and how to get it. Open to everybody from the start.
+  function showReal(id) {
+    var b = byId(BODIES, id), img = $('place-pic'); if (!b.real) return;
+    showStats(); placeNow = -1; $('place-back').textContent = 'My rocket';
+    logOnly(); logDeep('place-view'); skyNight(false);
+    img.hidden = false; img.alt = ''; img.classList.remove('whole'); img.src = 'art/real-' + id + '.webp';
+    $('place-cap').textContent = b.photo[0]; $('place-by').textContent = b.photo[1];
+    $('place-title').textContent = b.name; $('place-fact').textContent = b.line;
+    $('place-state').textContent = b.ok() ? 'You have this rocket.' : b.every ? 'You get it for all 36 space facts. You have ' + factsHave() + '.' : 'You get it for reaching ' + PLACES[b.place].to + '.';
+    fitLog = function () { fitPic($('place-view'), img, b.photo[2]); };
+    fitLog();
+  }
+  $('place-pic').addEventListener('error', function () { this.hidden = true; });      // no connection and not kept yet: the words still stand
+  $('place-back').addEventListener('click', function () { if (placeNow < 0) { logTab('trip'); showHangar(); return; } logTab('trip'); var b = document.querySelector('#album-page [data-place="' + placeNow + '"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); } });
   function showAlbum(pick, back) {
-    albumPick = typeof pick === 'number' ? pick : albumLast();
+    albumPick = typeof pick === 'number' ? pick : -1;
     showStats(back);      // fills the Space facts tab too, so both tabs are ready
     logTab('trip');
   }
   $('album-page').addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.slot'); if (!b) return;
-    albumPick = +b.getAttribute('data-place'); paintAlbum(); buzz(8);
+    var at = +b.getAttribute('data-place'); buzz(8);
+    if (at < 100) { showPlace(at); return; }
+    albumPick = at; paintAlbum();
   });
   $('home-trip').addEventListener('click', function () { showAlbum(); });
   $('album-far').addEventListener('click', function () { if (store.trip.end) playEnding(); });
@@ -3141,7 +3395,7 @@
     if (!store.sound || !audio) return;
     try {
       if (audio.state === 'suspended') audio.resume();
-      var notes = [523.25, 659.25, 783.99];
+      var notes = [523.25, 659.25, 783.99, 1046.5];
       if (name === 'launch') tone(196, 392, 0, 0.16, 'triangle', 0.09);
       else if (name === 'beacon') tone(notes[n - 1] || 880, notes[n - 1] || 880, 0, 0.3, 'sine', 0.12);
       else if (name === 'warp') { tone(880, 220, 0, 0.14, 'sine', 0.08); tone(220, 880, 0.1, 0.16, 'sine', 0.08); }
@@ -3423,15 +3677,15 @@
     c.width = homeSkyC.width = Math.round(w * d); c.height = homeSkyC.height = Math.round(h * d);
     var box = $('home-scene').getBoundingClientRect(), sg = homeSkyC.getContext('2d');
     // 46 px above and 48 px below the picture are kept free, so a label never sits on the rocket or the planet
-    var room = box.height - 94, S = Math.max(0.4, Math.min(1.3, box.width / 400, room / 300));
-    var cx = box.left + box.width * 0.42, cy = box.top + 46 + room * 0.5;
-    var planet = { x: cx + 168 * S, y: cy + 118 * S, r: 28 * S };
+    var room = box.height - 94, S = Math.max(0.4, Math.min(1.3, box.width / 400, room / 322));
+    var cx = box.left + box.width * 0.385, cy = box.top + 46 + room * 0.5 - 50 * S;   // the station on the left, the rocket standing at its right, the planet below
+    var planet = { x: cx - 62 * S, y: cy + 170 * S, r: 30 * S };
     var hw = homeWorld(), worlds = [{ x: planet.x, y: planet.y, r: planet.r, kind: hw.kind, tint: hw.tint }];
     var real = !!(SPACE && SPACE.ok && SPACE.paint(sg, w, h, d, worlds, 41, rgb01(e.bg).map(function (x) { return x * 0.74; })));
     if (real) skyWash(sg, e, 5);
     else { sg.setTransform(1, 0, 0, 1, 0, 0); sg.fillStyle = e.bg; sg.fillRect(0, 0, c.width, c.height); }
     homeGeo = { w: w, h: h, d: d, S: S, cx: cx, cy: cy, planet: planet, show: room > 70, box: box,
-      rocket: { x: dockAt().x * S, y: dockAt().y * S }, ring: { x: -98 * S, y: -38 * S } };
+      rocket: { x: dockWay().x * S, y: dockWay().y * S }, belly: { x: dockWay().line.x * S, y: dockWay().line.y * S }, ring: { x: -98 * S, y: -38 * S } };
     placePins();
     drawHome(performance.now());
     homeKick();
@@ -3455,11 +3709,13 @@
     }
     var set = [];
     homePins = [];
-    var A = put('home-hangar', G.cx - 60 * S, G.cy + 116 * S, 0.5, 'rocket', 'top');   // under the station, clear of the panels and the planet
+    var A = put('home-hangar', G.cx + 150 * S, G.cy + 146 * S, 0.5, 'rocket', 'top');   // under the rocket
     put('home-board', G.cx - 150 * S, G.cy - 92 * S, 0, 'ring');
     var B = put('home-log', G.planet.x - 6 * S, G.planet.y + G.planet.r * 1.25 + 8, 0.5, 'planet', 'top');
     // Two labels must never lie on each other, however long their words are (German runs longer than English).
-    // The planet's label goes lower if there is room; otherwise the rocket's label moves up, clear of it.
+    // Side by side if the screen is wide enough for both, so neither covers the rocket; otherwise the planet's label goes lower, or the rocket's moves up.
+    // The planet is on the left, the rocket on the right.
+    if (A && B && B.L + B.w + 8 > A.L && A.w + B.w + 28 <= G.w) { A.L = Math.min(G.w - A.w - 10, Math.max(A.L, B.L + B.w + 8)); B.L = Math.min(B.L, A.L - B.w - 8); }
     if (A && B && A.L < B.L + B.w + 8 && B.L < A.L + A.w + 8 && A.T < B.T + B.h + 8 && B.T < A.T + A.h + 8) {
       B.T = Math.min(low - B.h, Math.max(B.T, A.T + A.h + 8));
       if (B.T < A.T + A.h + 8) A.T = Math.max(top, B.T - A.h - 8);
@@ -3507,7 +3763,7 @@
     }
     // the station rides up and down a little, with the rocket parked on its ring
     var by = Math.sin(tt * 0.9) * 5 * S, br = Math.sin(tt * 0.55 + 1) * 0.012, ca = Math.cos(br), sa = Math.sin(br);
-    // Play was pressed: the latches drop open, the rocket floats up out of the cradle, the engine lights and it leaves.
+    // Play was pressed: the tunnel lets go, the rocket floats sideways off it, the engine lights and it leaves upwards.
     var lv = homeLeave ? now - homeLeave.t0 : -1, lopen = 0;
     if (film && film.dock) lopen = 1;                                       // open while the rocket comes in at the end of the opening film
     else if (lv >= 0) lopen = Math.min(1, lv / LEAVE_A);
@@ -3516,12 +3772,12 @@
     if (G.show && film && film.dock) filmDock(g, now);
     if (G.show && lv >= LEAVE_A - 60) {
       var up = easeInOut(Math.min(1, (lv - LEAVE_A + 60) / (LEAVE_B - LEAVE_A + 60))), go = Math.max(0, (lv - LEAVE_B) / (LEAVE_MS - LEAVE_B));
-      var far = G.w + 280 * S, run = go * go * far, lift = up * 30 * S + go * go * go * 260 * S, sway = Math.sin(lv / 260) * 1.2 * S * (1 - go);
-      var lx = G.cx + G.rocket.x + DOCK.ux * run, ly = G.cy + by + G.rocket.y + DOCK.uy * run - lift + sway;
-      var lvx = DOCK.ux * 2 * go * far, lvy = DOCK.uy * 2 * go * far - 3 * go * go * 260 * S, ll = Math.sqrt(lvx * lvx + lvy * lvy);
-      var tip = -0.07 * up * (1 - Math.min(1, go * 4)), hx = DOCK.ux * Math.cos(tip) - DOCK.uy * Math.sin(tip), hy = DOCK.ux * Math.sin(tip) + DOCK.uy * Math.cos(tip);   // nose a little up while it floats
+      var far = G.cy + 420 * S, run = go * go * far, off = up * 13 * S, sway = Math.sin(lv / 260) * 1.2 * S * (1 - go), lean = go * go * go * 70 * S;
+      var lx = G.cx + G.rocket.x - DOCK.uy * (off + lean) + DOCK.ux * run + sway, ly = G.cy + by + G.rocket.y + DOCK.ux * (off + lean) + DOCK.uy * run;
+      var lvx = DOCK.ux * 2 * go * far + 3 * go * go * 70 * S, lvy = DOCK.uy * 2 * go * far, ll = Math.sqrt(lvx * lvx + lvy * lvy), hx = DOCK.ux, hy = DOCK.uy;
+      var W = dockWay();
       if (go > 0.06 && ll > 1) { hx = lvx / ll; hy = lvy / ll; }
-      drawProbe(g, e, lx, ly, hx, hy, go > 0 ? 0.5 + Math.min(1, go * 5) * 1.3 + go * 1.4 : 0, true, now, null, DOCK.k * S);
+      drawDocked(g, e, W, lx, ly, hx, hy, go > 0 ? 0.5 + Math.min(1, go * 5) * 1.3 + go * 1.4 : 0, now, W.k * S);
     }
     // the lines from each label to its thing
     if (G.show && m < 1 && !film && !homeLeave) {
@@ -3530,8 +3786,8 @@
         var pin = homePins[i], ex, ey, q;
         if (pin.to === 'planet') { ex = P.x - 4 * S; ey = P.y + P.r + 5 * S; }
         else {
-          q = G[pin.to]; ex = G.cx + q.x * ca - q.y * sa; ey = G.cy + by + q.x * sa + q.y * ca;
-          if (pin.to === 'rocket') { ex -= 14 * S; ey += 13 * S; }   // the line comes up from the label to the rocket's belly
+          q = pin.to === 'rocket' ? G.belly : G[pin.to];   // the line comes up from the label to the rocket's belly
+          ex = G.cx + q.x * ca - q.y * sa; ey = G.cy + by + q.x * sa + q.y * ca;
         }
         g.beginPath(); g.moveTo(pin.x, pin.y); g.lineTo(ex, ey); g.stroke();
         g.beginPath(); g.arc(ex, ey, 2.6, 0, Math.PI * 2); g.fill();
@@ -3605,6 +3861,13 @@
   $('home-hangar').addEventListener('click', function () { homeGo('rocket', 3.3, showHangar); });
   $('home-board').addEventListener('click', function () { homeGo('station', 2.1, showBoard); });
   $('home-log').addEventListener('click', function () { homeGo('planet', 4.2, showStats); });
+  // The things in the picture open as well, not only their labels: the planet opens its own page, the rocket My rocket.
+  elHome.addEventListener('click', function (ev) {
+    var G = homeGeo; if (STAND || !G || !G.show || (ev.target.closest && ev.target.closest('button, a'))) return;
+    var far = function (x, y) { return Math.sqrt((ev.clientX - x) * (ev.clientX - x) + (ev.clientY - y) * (ev.clientY - y)); };
+    if (far(G.planet.x, G.planet.y) < Math.max(34, G.planet.r * 1.5)) { buzz(8); homeGo('planet', 4.2, function () { var n = tripNow(); showStats(); if (n.next) showPlace(n.n); else logTab('trip'); }); }
+    else if (far(G.cx + G.rocket.x, G.cy + G.rocket.y) < 46 * G.S) { buzz(8); homeGo('rocket', 3.3, showHangar); }
+  });
   $('home-help').addEventListener('click', function () { showHelp(); });
   $('home-prize').addEventListener('click', function () { homeGo('station', 2.1, function () { boardWhich = 'week'; showBoard(); }); });
   window.addEventListener('resize', function () { if (homeOn) paintHome(); });
@@ -3684,17 +3947,17 @@
     elOpen.hidden = true;
     if (homeOn) homeKick();
   }
-  // The last shot, drawn into the home picture over the station: the rocket comes up from the lower left and settles along the front of the ring.
+  // The last shot, drawn into the home picture over the station: the rocket comes up from below and stops beside the ring, where the tunnel locks on.
   function filmDock(g, now) {
-    var F = film, G = homeGeo, e = game.ed, S = G.S, w = F.w, h = F.h, K = Math.min(w, h) / 390, t = now - F.t0;
+    var W = dockWay(), F = film, G = homeGeo, e = game.ed, S = G.S, w = F.w, h = F.h, K = Math.min(w, h) / 390, t = now - F.t0;
     var tt = now / 1000, bob = Math.sin(tt * 0.9) * 5 * S, br = Math.sin(tt * 0.55 + 1) * 0.012, ca = Math.cos(br), sa = Math.sin(br);
-    var Tx = G.cx + G.rocket.x * ca - G.rocket.y * sa, Ty = G.cy + bob + G.rocket.x * sa + G.rocket.y * ca, dx = DOCK.ux * ca - DOCK.uy * sa, dy = DOCK.ux * sa + DOCK.uy * ca;
+    var Tx = G.cx + G.rocket.x * ca - G.rocket.y * sa, Ty = G.cy + bob + G.rocket.x * sa + G.rocket.y * ca, dx = W.ux * ca - W.uy * sa, dy = W.ux * sa + W.uy * ca;
     var f4 = 1 - Math.pow(1 - span(t, FILM_C, FILM_D), 2.4);
-    var P4 = [-0.18 * w, Ty + 0.3 * h, w * 0.12, Ty + 150 * K, Tx - dx * 140 * K, Ty - dy * 140 * K, Tx, Ty], q = bez(P4, f4);
+    var P4 = [w * 0.3, h * 1.12, w * 0.55, h * 0.9, Tx - dx * 140 * K, Ty - dy * 140 * K, Tx, Ty], q = bez(P4, f4);
     g.save(); g.lineCap = 'round'; g.setLineDash([]);
     g.strokeStyle = rgba(e.fg, 0.8 * (1 - f4)); g.lineWidth = 2.6; trailStyle(g, e, lookNow('trail')); bezLine(g, P4, Math.max(0, f4 - 0.45), f4);
     g.restore();
-    drawProbe(g, e, q.x, q.y, f4 > 0.985 ? dx : q.ux, f4 > 0.985 ? dy : q.uy, 0, true, now, null, (3.4 * K) + (DOCK.k * S - 3.4 * K) * f4);
+    drawDocked(g, e, W, q.x, q.y, f4 > 0.985 ? dx : q.ux, f4 > 0.985 ? dy : q.uy, 0, now, (3.4 * K) + (W.k * S - 3.4 * K) * f4);
   }
   function filmSay(text, a) {
     if (elSay.textContent !== text) elSay.textContent = text;
@@ -4077,11 +4340,9 @@
     var c = skyById(id), k = flights[day]; if (!c || !k) return;
     skyNow = day;
     var on = skyStars(c), gold = on.filter(function (x) { return x === 2; }).length, lit = on.filter(Boolean).length, n = on.length;
-    ['stats-list', 'fact-view', 'card-view', 'trip-view', 'sky-view', 'log-tabs'].forEach(function (v) { $(v).hidden = true; });
-    $('con-view').hidden = false; skyNight(true);
-    var cv = $('con-pic'), w = cv.clientWidth, h = cv.clientHeight;
-    var draw = function () { skyDraw(skyCanvas(cv, w, h), c, on, { x: 30, y: 26, w: w - 60, h: h - 58 }, 1.35, null, true); };
-    draw(); if (document.fonts && document.fonts.load) document.fonts.load('500 13px Jost').then(function () { if (skyNow === day && !$('con-view').hidden) draw(); }, function () { /* the fallback face will do */ });
+    logOnly(); logDeep('con-view'); skyNight(true);
+    var cv = $('con-pic');
+    var draw = function () { var w = cv.clientWidth, h = cv.clientHeight; if (w && h) skyDraw(skyCanvas(cv, w, h), c, on, { x: 30, y: 22, w: w - 60, h: h - 50 }, h < 220 ? 1 : 1.25, null, true); };
     $('con-title').textContent = skyName(c);
     var what = inTongue(c.en ? 'The ' + c.en + '.' : '', c.de === c.la ? '' : 'Lateinisch ' + c.la + '.');
     if (c.id === 'UMa') what += inTongue(' Its seven brightest stars are the Big Dipper.', ' Seine sieben hellsten Sterne sind der Große Wagen.');
@@ -4089,8 +4350,9 @@
     $('con-stars').textContent = (gold === n ? inTongue('All ' + n + ' stars are gold.', 'Alle ' + n + ' Sterne sind golden.') : inTongue(gold + ' of ' + n + (gold === 1 ? ' stars is gold.' : ' stars are gold.'), gold + ' von ' + n + (gold === 1 ? ' Sternen ist golden.' : ' Sternen sind golden.')))
       + (lit < n ? inTongue(' ' + (n - lit) + ' still dark.', ' ' + (n - lit) + (n - lit === 1 ? ' ist' : ' sind') + ' noch dunkel.') : '');
     var t = flightTally(k); $('con-day').textContent = dayLabel(keyDate(day)); $('con-tally').textContent = t;
-    langFlush();
-    $('sheet-stats').scrollTop = 0;
+    fitLog = function () { fitPic($('con-view'), cv, 1.05); draw(); };
+    fitLog();
+    if (document.fonts && document.fonts.load) document.fonts.load('500 13px Jost').then(function () { if (skyNow === day && !$('con-view').hidden) draw(); }, function () { /* the fallback face will do */ });
   }
   $('con-back').addEventListener('click', function () { logTab('sky'); var id = flights[skyNow] && flights[skyNow].c, b = id && document.querySelector('#sky-list [data-con="' + id + '"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); } });
   $('con-fly').addEventListener('click', function () {
@@ -4178,7 +4440,6 @@
     $('flown-tom').textContent = stale ? '8 new levels are ready' : (th ? 'Tomorrow is a ' + FEATURE_LEVEL[th] + ' day.' : 'Tomorrow mixes everything.');
     langFlush();
   }
-  // "8 levels, 28 tries. Level 6 took 9 of them. Gold means first try."
   // Everything that holds still is worked out once: where each flight lies on this screen, and the sky with its worlds.
   function flownPlace(F) {
     F.w = window.innerWidth; F.h = window.innerHeight; F.d = Math.min(window.devicePixelRatio || 1, 2);
@@ -4206,25 +4467,53 @@
       more.forEach(function (b) { var R = b.r * (b.giant ? 2.7 : 2) + 4; g.save(); g.setTransform(D, 0, 0, D, 0, 0); g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.clip(); g.drawImage(two, 0, 0, w, h); g.restore(); });
     }
     F.extra = F.legs.map(function (l) { return l.body; }).filter(function (b) { return b && (b.hole || b.pulsar || !real); });
+    flownTrack(F);
   }
-  var LEG_MS = 1350, PULL_MS = 1500;
-  function flownLine(g, p, from, to, breaks) {
+  var PULL_MS = 1500;
+  // When the rocket is where. His words on a phone: it "flung me somewhere random because of the dotted thing". Every level used to get
+  // the same time, so long flights raced, and at a warp gate the rocket jumped across the dots in one step with the view rushing after it.
+  // Now the whole line is flown at one pace, the dots included; near a world it is only a little quicker, as the flight was.
+  function flownTrack(F) {
+    var X = [], Y = [], LG = [], IX = [], T = [0], i, j, l, dist = [], jump = [], sum = 0, many = 0;
+    for (i = 0; i < F.legs.length; i++) for (l = F.legs[i], j = 0; j < l.n; j++) {
+      var x = l.p[j * 2], y = l.p[j * 2 + 1], n = X.length, d = n ? Math.sqrt((x - X[n - 1]) * (x - X[n - 1]) + (y - Y[n - 1]) * (y - Y[n - 1])) : 0, w = j > 0 && l.w.indexOf(j) >= 0;
+      X.push(x); Y.push(y); LG.push(i); IX.push(j); dist.push(d); jump.push(w);
+      if (!w && j) { sum += d; many++; }
+    }
+    var mean = sum / Math.max(1, many) || 1, cost = [0];
+    for (i = 1; i < X.length; i++) { cost[i] = jump[i] ? dist[i] : dist[i] / Math.max(0.8, Math.min(1.35, Math.pow(dist[i] / mean || 1, 0.3))); T[i] = T[i - 1] + cost[i]; }
+    var all = T[T.length - 1] || 1, ms = Math.max(1800, Math.min(13000, all / Math.min(F.w, 620) * 2500));
+    for (i = 0; i < T.length; i++) T[i] = T[i] / all * ms;
+    F.T = ms; F.tr = { x: X, y: Y, leg: LG, j: IX, t: T, i: 0 };
+    F.from = F.legs.map(function (q, n) { return T[LG.indexOf(n)]; });
+    // the view follows the middle of the way just flown and the way ahead, so it glides however the line turns
+    var cam = F.cam = [], GRID = F.grid = 40, WIN = 15, a, b, ws, q;
+    var raw = []; for (a = 0; a * GRID <= ms + GRID; a++) raw.push(flownAt(F, Math.min(ms, a * GRID)));
+    for (a = 0; a < raw.length; a++) { var sx = 0, sy = 0; ws = 0; for (b = -WIN; b <= WIN; b++) { q = raw[Math.max(0, Math.min(raw.length - 1, a + b))]; var wt = Math.exp(-b * b / 90); sx += q.x * wt; sy += q.y * wt; ws += wt; } cam.push([sx / ws, sy / ws]); }
+  }
+  function flownAt(F, t) {
+    var R = F.tr, lo = 0, hi = R.t.length - 1, m;
+    while (hi - lo > 1) { m = (lo + hi) >> 1; if (R.t[m] <= t) lo = m; else hi = m; }
+    if (t >= R.t[hi]) lo = hi;
+    var nx = Math.min(R.t.length - 1, lo + 1), u = nx > lo && R.t[nx] > R.t[lo] ? Math.min(1, Math.max(0, (t - R.t[lo]) / (R.t[nx] - R.t[lo]))) : 0;
+    return { x: R.x[lo] + (R.x[nx] - R.x[lo]) * u, y: R.y[lo] + (R.y[nx] - R.y[lo]) * u, leg: R.leg[lo], j: R.j[lo] };
+  }
+  function flownLine(g, p, from, to, breaks, tip) {
     // the line jumps at a warp gate: the gap is left open here and joined with dots by flownJumps
     g.beginPath(); var up = true;
     for (var j = from; j <= to; j++) { if (breaks.indexOf(j) >= 0) up = true; if (up) g.moveTo(p[j * 2], p[j * 2 + 1]); else g.lineTo(p[j * 2], p[j * 2 + 1]); up = false; }
+    if (tip) g.lineTo(tip.x, tip.y);
     g.stroke();
   }
   function flownDraw(now) {
     var F = flown; if (!F) return;
-    var g = $('flown-film').getContext('2d'), e = F.ed, w = F.w, h = F.h, n = F.legs.length, t = F.still ? 1e9 : now - F.t0, fly = n * LEG_MS, tf = Math.max(0, t), i, j, l, u;
-    var leg = Math.min(n - 1, Math.floor(tf / LEG_MS)), f = t >= fly ? 1 : Math.min(1, (tf - leg * LEG_MS) / LEG_MS), at = Math.round(f * (F.legs[leg].n - 1)), P = F.legs[leg].p;
-    var x = P[at * 2], y = P[at * 2 + 1], back = Math.max(0, at - 3); if (back === at) { back = 0; at = Math.min(3, F.legs[leg].n - 1); }
-    var ux = P[at * 2] - P[back * 2], uy = P[at * 2 + 1] - P[back * 2 + 1], ul = Math.sqrt(ux * ux + uy * uy) || 1; ux /= ul; uy /= ul;
-    // a small turn at the joint of two flights is made over the first steps, so the rocket does not snap round
-    if (F.ux == null || F.still) { F.ux = ux; F.uy = uy; } else { F.ux += (ux - F.ux) * 0.28; F.uy += (uy - F.uy) * 0.28; ul = Math.sqrt(F.ux * F.ux + F.uy * F.uy) || 1; F.ux /= ul; F.uy /= ul; }
+    var g = $('flown-film').getContext('2d'), e = F.ed, w = F.w, h = F.h, n = F.legs.length, t = F.still ? 1e9 : now - F.t0, fly = F.T, tf = Math.max(0, Math.min(fly, t)), i, j, l, u;
+    var H = flownAt(F, tf), leg = H.leg, x = H.x, y = H.y, A = flownAt(F, Math.max(0, tf - 90)), B = flownAt(F, Math.min(fly, Math.max(tf, 20) + 90));
+    var ux = B.x - A.x, uy = B.y - A.y, ul = Math.sqrt(ux * ux + uy * uy); if (ul > 0.01) { F.ux = ux / ul; F.uy = uy / ul; }
     // Close to the rocket while it flies, then back until the whole day is in the picture.
-    var pull = easeInOut(span(t, fly - 250, fly - 250 + PULL_MS)), z = 1 + 0.85 * (1 - pull) * easeInOut(span(t, -400, 700));
-    F.cx = F.cx == null ? x : F.cx + (x - F.cx) * 0.09; F.cy = F.cy == null ? y : F.cy + (y - F.cy) * 0.09;
+    var pull = easeInOut(span(t, fly - 250, fly - 250 + PULL_MS)), z = 1 + 0.5 * (1 - pull) * easeInOut(span(t, -400, 900));
+    var ci = tf / F.grid, c0 = F.cam[Math.floor(ci)], c1 = F.cam[Math.min(F.cam.length - 1, Math.floor(ci) + 1)], cf = ci - Math.floor(ci);
+    F.cx = c0[0] + (c1[0] - c0[0]) * cf; F.cy = c0[1] + (c1[1] - c0[1]) * cf; F.z = z;
     var half = 0.5 / z, cx = Math.max(w * half, Math.min(w * (1 - half), F.cx)), cy = Math.max(h * half, Math.min(h * (1 - half), F.cy));
     g.setTransform(F.d, 0, 0, F.d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]);
     g.translate(w / 2, h / 2); g.scale(z, z); g.translate(-cx, -cy);
@@ -4232,18 +4521,20 @@
     F.extra.forEach(function (b) { drawBody(g, b, e, now); });
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (i = 0; i <= leg; i++) {
-      l = F.legs[i]; u = i < leg ? 1 : span(f, 0, 0.35);
+      l = F.legs[i]; u = F.still ? 1 : span(tf, F.from[i], F.from[i] + 450);
       g.strokeStyle = rgba(e.fg, 0.46 * u); g.lineWidth = 1.2;
       for (j = 0; j < l.miss.length; j++) flownLine(g, l.miss[j].p, 0, l.miss[j].p.length / 2 - 1, l.miss[j].w);
     }
     for (i = 0; i < n; i++) {
-      l = F.legs[i]; var to = i < leg ? l.n - 1 : (i === leg ? Math.round(f * (l.n - 1)) : -1), ink = l.first ? '#FFD66E' : e.fg;
+      l = F.legs[i]; var to = i < leg ? l.n - 1 : (i === leg ? H.j : -1), dots = to + 1 < l.n && l.w.indexOf(to + 1) >= 0, ink = l.first ? '#FFD66E' : e.fg;
       if (to > 0) {
-        g.strokeStyle = rgba(ink, 0.2); g.lineWidth = 8; flownLine(g, l.p, 0, to, l.w);
-        g.strokeStyle = ink; g.lineWidth = 2.6; flownLine(g, l.p, 0, to, l.w);
-        for (j = 0; j < l.w.length; j++) if (l.w[j] <= to && l.w[j] > 0) {
+        var tip = i === leg && !dots ? H : null;      // the line ends at the rocket, not at the last saved step
+        g.strokeStyle = rgba(ink, 0.2); g.lineWidth = 8; flownLine(g, l.p, 0, to, l.w, tip);
+        g.strokeStyle = ink; g.lineWidth = 2.6; flownLine(g, l.p, 0, to, l.w, tip);
+        for (j = 0; j < l.w.length; j++) if (l.w[j] <= to + 1 && l.w[j] > 0 && (i <= leg)) {
+          var on2 = l.w[j] <= to, gx = on2 ? l.p[l.w[j] * 2] : H.x, gy = on2 ? l.p[l.w[j] * 2 + 1] : H.y;      // the dots grow under the rocket
           g.save(); g.setLineDash([0.1, 6]); g.lineWidth = 2; g.strokeStyle = rgba(ink, 0.75); g.beginPath();
-          g.moveTo(l.p[l.w[j] * 2 - 2], l.p[l.w[j] * 2 - 1]); g.lineTo(l.p[l.w[j] * 2], l.p[l.w[j] * 2 + 1]); g.stroke(); g.restore();
+          g.moveTo(l.p[l.w[j] * 2 - 2], l.p[l.w[j] * 2 - 1]); g.lineTo(gx, gy); g.stroke(); g.restore();
           if (!F.still && !F.rang['w' + i + j]) { F.rang['w' + i + j] = now; sound('warp'); }
         }
       }
@@ -4251,7 +4542,7 @@
         var hx = l.p[l.hits[j] * 2], hy = l.p[l.hits[j] * 2 + 1], on = to >= l.hits[j], key = i + ':' + j;
         g.strokeStyle = rgba('#FFD66E', on ? 1 : 0.34); g.lineWidth = on ? 2.2 : 1.4; g.beginPath(); g.arc(hx, hy, 5.5, 0, Math.PI * 2); g.stroke();
         if (on && !F.still) {
-          if (!F.rang[key]) { F.rang[key] = now; sound('beacon', j + 1 + 3 - l.hits.length); }
+          if (!F.rang[key]) { F.rang[key] = now; sound('beacon', l.hits.length > 3 ? j + 1 : j + 1 + 3 - l.hits.length); }
           u = (now - F.rang[key]) / 560; if (u < 1) ringFx(g, e, hx, hy, 5.5, 18, u, lookNow('ring'));
         }
       }
@@ -4262,7 +4553,7 @@
   function flownLoop(now) {
     if (!flown) return;
     flownDraw(now);
-    if (!flown.still && now - flown.t0 < flown.legs.length * LEG_MS + PULL_MS + 400) requestAnimationFrame(flownLoop); else { flown.still = true; flownDraw(now); flown.idle = true; }
+    if (!flown.still && now - flown.t0 < flown.T + PULL_MS + 400) requestAnimationFrame(flownLoop); else { flown.still = true; flownDraw(now); flown.idle = true; }
   }
   // The words and the keys come in once the whole picture is there.
   function flownEnd(ring) {
@@ -4274,7 +4565,7 @@
   }
   // old: the day of a flight opened from the Logbook; otherwise it is today's.
   function showFlown(play, old, pic) {
-    flown = { pic: old ? pic : flownKept.pic, old: old || '', ed: old ? flightInk(pic) : game.ed, sn: old ? flightSky(old) : 3, t0: performance.now() + 350, rang: {}, still: !play || reduceMotion, end: false };
+    flown = game.film = { pic: old ? pic : flownKept.pic, old: old || '', ed: old ? flightInk(pic) : game.ed, sn: old ? flightSky(old) : 3, t0: performance.now() + 350, rang: {}, still: !play || reduceMotion, end: false };
     ['bg', 'fg', 'a', 'b', 'ink'].forEach(function (k) { elFlown.style.setProperty('--' + k, flown.ed[k]); });
     elFlown.classList.remove('late', 'under'); elFlown.hidden = false;
     $('flown-head').inert = $('flown-foot').inert = true;
@@ -4300,7 +4591,7 @@
     elFlown.addEventListener('pointerdown', function (ev) { if (!(ev.target.closest && ev.target.closest('button'))) flownSkip(); });
     $('flown-next').addEventListener('click', flownNext);
     $('flown-again').addEventListener('click', function () { if (flown && flown.ready) showFlown(true, flown.old, flown.pic); });
-    window.addEventListener('resize', function () { if (flown) { flownPlace(flown); flown.cx = flown.cy = null; if (flown.still) requestAnimationFrame(flownDraw); } });
+    window.addEventListener('resize', function () { if (flown) { flownPlace(flown); if (flown.still) requestAnimationFrame(flownDraw); } });
     setInterval(function () { if (flown && flown.end && !flown.old) flownWords(); }, 30000);
     setTimeout(function () { if (game.rec && game.rec.done) flownAsk(); }, 1200);
   }
@@ -4419,14 +4710,14 @@
           var f = el('figure', 'lib-fig'), cap = el('figcaption');
           f.appendChild(tileCanvas(function (g) { partDraw(g, e, kind, item); }));
           cap.appendChild(el('strong', '', item.name));
-          cap.appendChild(el('span', '', item.fact !== undefined && STORIES[item.fact] ? 'Fact: ' + STORIES[item.fact].t : (item.prize ? 'Weekly prize' : (item.pack ? 'Supporter set' : 'You start with it'))));
+          cap.appendChild(el('span', '', item.fact !== undefined && STORIES[item.fact] ? 'Fact: ' + STORIES[item.fact].t : (item.prize ? 'Weekly prize' : (item.pack ? 'Supporter set' : item.how || 'You start with it'))));
           f.appendChild(cap); gr.appendChild(f);
         });
       });
 
       s = section('Painted pictures', 'The files in art/. The rockets and the booster are repainted in code for every paint.');
       gr = grid(s, 'art');
-      ['station', 'rocket', 'rocket-needle', 'rocket-capsule', 'booster', 'pad', 'plate', 'clouds'].forEach(function (n) {
+      ['station', 'rocket', 'rocket-needle', 'rocket-capsule', 'rocket-moonrocket', 'rocket-lander', 'rocket-redstone', 'rocket-plane', 'rocket-apollo', 'rocket-sls', 'rocket-shuttle', 'mural-nebula', 'mural-ice', 'mural-ember', 'mural-orchid', 'mural-aurora', 'mural-tide', 'booster', 'pad', 'plate', 'clouds'].forEach(function (n) {
         var f = el('figure', 'lib-fig'), im = el('img'); im.src = 'art/' + n + '.webp'; im.alt = ''; im.loading = 'lazy';
         if (n === 'clouds') im.style.background = '#101425';
         f.appendChild(im); f.appendChild(el('figcaption', '', 'art/' + n + '.webp')); gr.appendChild(f);

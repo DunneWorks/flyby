@@ -200,6 +200,12 @@
     return { 4: [f[0]], 5: [f[1]], 6: [f[2]], 7: [f[3], f[4]], 8: [f[5], f[Math.floor(rng() * 5)]] };
   }
 
+  // Three rings are the normal level. On Wednesday, Friday and Sunday the last level has a fourth one, so the week starts easy and the
+  // hard ones are spread out. Only from this day on: earlier days stay exactly as they were played, because the Logbook builds them
+  // again. That level is kinder in return: bigger rings, and no more tries than level 7 by the estimate, which does not feel a fourth
+  // ring as much as a person does (the owner found four rings hard; five and six are out).
+  var FOUR_FROM = '2027-01-04';
+  function fourRings(day) { var w = (dayIndex(day) + 3) % 7; return day >= FOUR_FROM && w > 0 && w % 2 === 0; }   // Monday is 0
   function tierForStage(n, day) {
     var t;
     if (n <= 1) t = { beacons: 1, r: 28, turn: 1.1, minBodies: 1, maxBodies: 1, minT: 1.6, show: 1.0, more: 0.3 };
@@ -210,6 +216,7 @@
     else if (n === 6) t = { beacons: 3, r: 21, turn: 1.6, minBodies: 2, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.3, more: 0.14, aim: 3.0 };
     else if (n === 7) t = { beacons: 3, r: 21, turn: 1.5, minBodies: 1, maxBodies: 2, minT: 2.5, show: 0.8, showMin: 0.3, more: 0.14, aim: 3.15 };
     else t = { beacons: 3, r: 20, turn: 1.5, minBodies: 2, maxBodies: 2, minT: 2.6, show: 0.8, showMin: 0.3, more: 0.14, aim: 3.3 };
+    if (n >= 8 && fourRings(day)) { t.beacons = 4; t.r = 22; t.gap = 16; t.aim = 3.15; }
     t.deg = 2; t.pct = 0.04;
     t.features = n >= 4 ? planDay(day || '')[n > 8 ? 8 : n] : [];
     if (t.features.indexOf('gates') >= 0) t.turn = 1.2;   // a warp does the turning
@@ -315,6 +322,13 @@
     return gates.length === 2 ? gates : null;
   }
 
+  // Four rings or more sit evenly along the flight, each nudged a little.
+  function spread(rng, nq) {
+    var f = [], i, a = 0.17, g = (1 - a) / (nq - 1);
+    for (i = 0; i < nq - 1; i++) f.push(a + g * i + (rng() - 0.5) * g * 0.36);
+    f.push(1);
+    return f;
+  }
   // Try to turn one candidate flight into a set of beacons. Returns null if
   // the flight is dull or cramped.
   function beaconsFromFlight(rng, level, vx, vy, tier) {
@@ -397,7 +411,7 @@
     for (var attempt = 0; attempt < 6; attempt++) {
       // Where along the flight each beacon sits; the last is always the far end.
       var fr = nq === 3 ? [0.2 + rng() * 0.16, 0.54 + rng() * 0.16, 1]
-        : (nq === 2 ? [0.4 + rng() * 0.18, 1] : [1]);
+        : (nq === 2 ? [0.4 + rng() * 0.18, 1] : (nq === 1 ? [1] : spread(rng, nq)));
       var bs = [], ok = true;
       for (var q = 0; q < nq && ok; q++) {
         var at = iEnd;
@@ -411,7 +425,7 @@
         for (j = 0; ok && j < bodies.length; j++) ok = far(bx, by, bodies[j], bodies[j].r + tier.r + (bodies[j].pulsar ? 16 : 8));
         for (j = 0; ok && j < bodies.length; j++) if (bodies[j].giant) ok = clearOfRings(bodies[j], bx, by, tier.r + 4);
         for (j = 0; ok && gates && j < 2; j++) ok = far(bx, by, gates[j], tier.r + GATE_R + 8);
-        for (j = 0; ok && j < bs.length; j++) ok = far(bx, by, bs[j], tier.r * 2 + 44);
+        for (j = 0; ok && j < bs.length; j++) ok = far(bx, by, bs[j], tier.r * 2 + (tier.gap || 44));
         if (ok) bs.push({ x: bx, y: by });
       }
       if (ok) return { beacons: bs, turn: turn, steps: iEnd };
@@ -458,7 +472,7 @@
   var EST_A = 81, EST_S = 19;                // aims every two degrees, nineteen powers
   function survey(level) {
     var nq = level.beacons.length, n = EST_A * EST_S;
-    var win = new Uint8Array(n), gone = new Uint8Array(n), endAt = new Int32Array(n), hit = new Int32Array(n * 3);
+    var win = new Uint8Array(n), gone = new Uint8Array(n), endAt = new Int32Array(n), hit = new Int32Array(n * nq);
     var ux = 1, uy = 0, a, s, k, j, t, i = 0;
     for (a = 0; a < 10; a++) { t = ux * COS1 + uy * SIN1; uy = uy * COS1 - ux * SIN1; ux = t; }
     for (a = 0; a < EST_A; a++) {
@@ -468,7 +482,7 @@
         win[i] = r.end === 'win' ? 1 : 0;
         gone[i] = r.end === 'crash' || r.end === 'lost' ? 1 : 0;
         endAt[i] = r.endStep;
-        for (j = 0; j < 3; j++) hit[i * 3 + j] = j < nq ? r.hits[j] : -1;
+        for (j = 0; j < nq; j++) hit[i * nq + j] = r.hits[j];
       }
       for (k = 0; k < 2; k++) { t = ux * COS1 + uy * SIN1; uy = uy * COS1 - ux * SIN1; ux = t; }
     }
@@ -487,7 +501,7 @@
           i = a * EST_S + s;
           if (gone[i] && endAt[i] <= h) continue;
           var seen = 0;
-          for (j = 0; j < nq; j++) if (hit[i * 3 + j] >= 0 && hit[i * 3 + j] <= h) seen++;
+          for (j = 0; j < nq; j++) if (hit[i * nq + j] >= 0 && hit[i * nq + j] <= h) seen++;
           if (seen < best) continue;
           if (seen > best) { best = seen; count = 0; sum = 0; }
           // The thumb lands on a neighbour as often as on the spot.
@@ -528,6 +542,8 @@
       // keep the player waiting. Counted in rounds, never in milliseconds, so
       // every device still lands on the same system.
       var deg = tier.deg - Math.floor(round / 250);
+      // Four rings in a cramped chart can take forever: then it gets three.
+      if (round && round % 5000 === 0 && tier.beacons > 3) { var fewer = {}; for (var tk in tier) fewer[tk] = tier[tk]; fewer.beacons--; tier = fewer; }
       if (deg < 1) deg = 1;                  // never less than a degree either way
       var anyBand = round >= 120;
 

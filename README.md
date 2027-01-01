@@ -75,4 +75,4 @@ Second typeface: Tilt Warp, under the SIL Open Font License (see `fonts/OFL-Tilt
 
 Star places: Hipparcos catalogue, from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD license, in `stars.js`).
 
-Photos in the Logbook: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.
+Photos in the Logbook: NASA and its partners, named beside each photo, and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.

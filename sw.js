@@ -1,10 +1,13 @@
 /* Flyby service worker: lets the game open with no connection, or with a bad one.
  * Network first, so players get the newest build when they are online; the saved
  * copy is the fallback, also when the network takes too long. Bump VERSION to drop old caches. */
-var VERSION = 'flyby-78';
+var VERSION = 'flyby-79';
 var SHELL = [
   './', 'index.html', 'style.css', 'look.css', 'core.js', 'stories.js', 'de.js', 'space.js', 'build.js', 'flown.js', 'stars.js', 'app.js', 'manifest.webmanifest', 'privacy.html', 'art/qr-home.svg',
-  'fonts/jost-latin-wght-normal.woff2', 'art/station.webp', 'art/latch-l.webp', 'art/latch-r.webp', 'art/rocket.webp', 'art/rocket-needle.webp', 'art/rocket-capsule.webp', 'art/booster.webp', 'art/clouds.webp', 'art/plate.webp', 'art/places.webp', 'art/album.webp', 'art/badge-guest.webp', 'art/voyager.webp', 'art/ch-ships.webp', 'art/ch-flybys.webp', 'art/ch-planets.webp', 'art/ch-sun.webp', 'art/ch-strange.webp', 'art/ch-far.webp',
+  'fonts/jost-latin-wght-normal.woff2', 'art/station.webp', 'art/dock-tunnel.webp', 'art/rocket.webp', 'art/rocket-needle.webp', 'art/rocket-capsule.webp', 'art/rocket-moonrocket.webp', 'art/rocket-lander.webp', 'art/rocket-landerfold.webp', 'art/rocket-redstone.webp', 'art/rocket-plane.webp', 'art/rocket-apollo.webp', 'art/rocket-sls.webp', 'art/rocket-shuttle.webp',
+  'art/real-moonrocket.webp', 'art/real-lander.webp', 'art/real-redstone.webp', 'art/real-plane.webp', 'art/real-apollo.webp', 'art/real-sls.webp', 'art/real-shuttle.webp',
+  'art/mural-nebula.webp', 'art/mural-ice.webp', 'art/mural-ember.webp', 'art/mural-orchid.webp', 'art/mural-aurora.webp', 'art/mural-tide.webp', 'art/booster.webp', 'art/clouds.webp', 'art/plate.webp', 'art/places.webp', 'art/album.webp', 'art/badge-guest.webp', 'art/voyager.webp', 'art/ch-ships.webp', 'art/ch-flybys.webp', 'art/ch-planets.webp', 'art/ch-sun.webp', 'art/ch-strange.webp', 'art/ch-far.webp',
+  'art/at-moon.webp', 'art/at-mars.webp', 'art/at-ceres.webp', 'art/at-jupiter.webp', 'art/at-io.webp', 'art/at-europa.webp', 'art/at-saturn.webp', 'art/at-titan.webp', 'art/at-uranus.webp', 'art/at-neptune.webp', 'art/at-pluto.webp', 'art/at-edge.webp',
   'art/pad.webp', 'fonts/tilt-warp-latin-400-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];

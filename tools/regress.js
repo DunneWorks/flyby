@@ -251,7 +251,17 @@
     var tabs = $('log-tabs').querySelectorAll('button');
     tabs[0].click(); await sleep(400);
     if ($('trip-view').hidden || !$('stats-list').hidden) rep.tabTrip = ['the My trip tab did not show the trip'];
-    if (document.querySelectorAll('#album-page .slot').length !== 12) rep.places = ['expected 12 places on My trip'];
+    if (document.querySelectorAll('#album-page .slot').length < 12) rep.places = ['expected 12 places on My trip'];
+    // every place opens, with its photograph, and fits the screen
+    for (var pl = 0; pl < 12; pl++) {
+      $('log-tabs').querySelector('[data-tab="trip"]').click(); document.querySelector('#album-page [data-place="' + pl + '"]').click(); await sleep(260);
+      var ps = $('sheet-stats'), pa = [];
+      if ($('place-view').hidden) pa.push('did not open');
+      if (!$('place-pic').naturalWidth) { await sleep(500); if (!$('place-pic').naturalWidth) pa.push('has no photograph'); }
+      if (ps.scrollHeight > ps.clientHeight + 2) pa.push('is taller than the screen: ' + ps.scrollHeight + ' of ' + ps.clientHeight);
+      pa = pa.concat(audit()); if (pa.length) rep['place ' + pl] = pa;
+      $('place-back').click(); await sleep(120); if ($('trip-view').hidden) rep.placeBack = ['did not come back to My trip'];
+    }
     note(rep, 'my trip');
     tabs[2].click(); await sleep(400);
     if (!$('trip-view').hidden || $('stats-list').hidden) rep.tabFacts = ['the Space facts tab did not come back'];
@@ -290,10 +300,13 @@
     rows[rows.length - 1].scrollIntoView({ block: 'end' }); await sleep(200); note(rep, 'the end of the sky');
     rows[1].click(); await sleep(500);
     if ($('con-view').hidden) rep.open = ['the constellation did not open'];
-    note(rep, 'one constellation'); $('con-fly').scrollIntoView({ block: 'end' }); await sleep(150); note(rep, 'its words');
+    note(rep, 'one constellation'); if ($('sheet-stats').scrollHeight > $('sheet-stats').clientHeight + 2) rep.tall = ['an opened constellation is taller than the screen'];
     $('con-fly').click(); await sleep(700);
     if ($('flown').hidden) rep.fly = ['the day did not fly'];
     else {
+      // the rocket and the view must never jump: no step faster than 320 px a second, warp gates included
+      var R = window.__flyby.game.film.tr, top = 0; for (i = 1; i < R.t.length; i++) { var dt = R.t[i] - R.t[i - 1]; if (dt > 0) top = Math.max(top, Math.hypot(R.x[i] - R.x[i - 1], R.y[i] - R.y[i - 1]) / dt * 1000); else if (Math.hypot(R.x[i] - R.x[i - 1], R.y[i] - R.y[i - 1]) > 2) top = 1e6; }
+      if (top > 320 && innerWidth < 500) rep.speed = ['the film goes too fast: ' + Math.round(top) + ' px a second'];
       $('flown').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(900);
       note(rep, 'an old day'); if (!$('flown').classList.contains('late')) rep.skip = ['a tap did not skip'];
       if (document.querySelector('.flown-tom').offsetParent) rep.tom = ['an old day speaks about tomorrow'];
@@ -342,5 +355,29 @@
     a = audit(); if (a.length) rep.endAudit = a;
     return rep;
   }
-  window.__regress = { awake: awake, fakeDay: fakeDay, walkSky: walkSky, walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
+  // My rocket: every tab, every body put on in turn, and every locked part says how to get it
+  async function walkRocket() {
+    var rep = {}, a, i, tabs, n = 0;
+    $('home-hangar').click(); await sleep(2200);
+    if ($('sheet-hangar').hidden) return { open: ['My rocket did not open'] };
+    tabs = document.querySelectorAll('#hangar-tabs button');
+    for (i = 0; i < tabs.length; i++) { tabs[i].click(); await sleep(350); a = audit(); if (a.length) rep['tab ' + tabs[i].getAttribute('data-tab')] = a; }
+    [].forEach.call(document.querySelectorAll('#sheet-hangar .tile.locked span'), function (x) { if (!x.textContent || /more days$/.test(x.textContent)) rep.how = ['a locked part does not say how to get it']; });
+    tabs[0].click(); await sleep(200);
+    n = document.querySelectorAll('#hangar-bodies .tile').length; if (n !== 10) rep.bodies = ['expected 10 bodies, got ' + n];
+    var realPage = async function (i) {
+      var s = $('sheet-stats'), p = []; await sleep(300); if (!$('place-pic').naturalWidth) await sleep(600);
+      if (s.hidden || $('place-view').hidden) p.push('the real one did not open'); else { if (!$('place-pic').naturalWidth) p.push('has no photograph'); if (s.scrollHeight > s.clientHeight + 2) p.push('is taller than the screen: ' + s.scrollHeight + ' of ' + s.clientHeight); p = p.concat(audit()); }
+      if (p.length) rep['real ' + i] = p; $('place-back').click(); await sleep(500); if ($('sheet-hangar').hidden) rep['back ' + i] = ['did not come back to My rocket'];
+    };
+    for (i = 0; i < n; i++) {
+      var t = document.querySelectorAll('#hangar-bodies .tile')[i]; if (t.disabled) continue;
+      if (t.classList.contains('locked')) { t.click(); await realPage(i); continue; }
+      t.click(); await sleep(250); a = audit(); if ($('hangar-now').clientHeight > 30) a.push('the caption on the picture wraps: ' + $('hangar-now').textContent); if (a.length) rep['body ' + i] = a;
+      if (i > 2) { [].filter.call(document.querySelectorAll('#hangar-from button'), function (x) { return /real one|Original/.test(x.textContent); })[0].click(); await realPage(i); }
+    }
+    $('sheet-hangar').querySelector('[data-close]').click(); await sleep(1000); a = audit(); if (a.length) rep.home = a;
+    return rep;
+  }
+  window.__regress = { walkRocket: walkRocket, awake: awake, fakeDay: fakeDay, walkSky: walkSky, walkStand: walkStand, audit: audit, errors: errors, walkHome: walkHome, walkResult: walkResult, walkLevels: walkLevels, walkBar: walkBar, walkHomeStates: walkHomeStates, walkEnding: walkEnding, walkFacts: walkFacts, playDay: playDay, played: '' };
 })();
