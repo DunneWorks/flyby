@@ -160,6 +160,10 @@
   }
   try { ok = setup(); } catch (err) { ok = false; }
   glc.addEventListener('webglcontextlost', function (ev) { ev.preventDefault(); api.ok = false; });
+  glc.addEventListener('webglcontextrestored', function () {
+    try { api.ok = setup(); } catch (err) { api.ok = false; }
+    if (api.ok) window.dispatchEvent(new Event('flyby-sky'));
+  });
 
   function frac(x) { return x - Math.floor(x); }
   // Which kind of world to paint for one of the chart's bodies. The same body always gets the same face.

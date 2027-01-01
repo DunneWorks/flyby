@@ -42,6 +42,7 @@
   var STAND_IDLE = 90, STAND_END = 45;   // seconds without a touch before a new game starts: during a game, and on the end screen
   if (STAND) STAGES = 3;
 
+  var PLACES_N = 12;              // the places of the trip, see PLACES
   var STORE_KEY = 'flyby.v3';
   if (TRY) STORE_KEY += '.try';
   if (STAND) { STORE_KEY += '.stand'; try { localStorage.removeItem(STORE_KEY); } catch (e) { /* private mode: nothing was kept anyway */ } }
@@ -82,22 +83,43 @@
     return { played: 0, cleared: 0, streak: 0, best: 0, last: null, bestRun: 0 };
   }
   function loadStore() {
-    var s = null;
+    var s = null, k;
     try { s = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { s = null; }
-    if (!s || s.v !== 3) s = { v: 3, sound: true, days: {}, stats: blankStats() };
-    if (!s.days) s.days = {};
-    if (!s.stats) s.stats = blankStats();
-    if (!s.look) s.look = { paint: 'classic', trail: 'line' };
+    if (!isObj(s) || s.v !== 3) s = { v: 3, sound: true, days: {}, stats: blankStats() };
+    // A missing or damaged part of the save is replaced and the rest is kept, so the game always opens.
+    if (!isObj(s.days)) s.days = {};
+    for (k in s.days) if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !goodRun(s.days[k])) delete s.days[k];
+    var blank = blankStats();
+    if (!isObj(s.stats)) s.stats = blank;
+    for (k in blank) if (k === 'last' ? typeof s.stats.last !== 'string' : !(s.stats[k] >= 0 && s.stats[k] < 1e6)) s.stats[k] = blank[k];
+    if (!isObj(s.look)) s.look = { paint: 'classic', trail: 'line' };
     if (!s.look.boost) s.look.boost = 'twin';
-    if (!s.seen) s.seen = ['classic', 'line', 'twin'];
-    // newer parts of the save: a missing or damaged one is replaced, so the game always opens
-    if (!s.special || typeof s.special !== 'object' || Array.isArray(s.special)) s.special = {};
-    if (s.trip && (typeof s.trip !== 'object' || Array.isArray(s.trip))) delete s.trip;
-    if (s.chapters && (typeof s.chapters !== 'object' || Array.isArray(s.chapters))) delete s.chapters;
-    if (s.stories && (typeof s.stories !== 'object' || Array.isArray(s.stories))) delete s.stories;
+    if (!Array.isArray(s.seen)) s.seen = ['classic', 'line', 'twin'];
+    if (!isObj(s.special)) s.special = {};
+    for (k in s.special) if (!/^\d{4}-\d{2}-\d{2}$/.test(s.special[k])) s.special[k] = dayKey(today());
+    ['trip', 'chapters', 'stories', 'cache'].forEach(function (p) { if (s[p] !== undefined && !isObj(s[p])) delete s[p]; });
+    ['kept', 'prizes'].forEach(function (p) { if (s[p] !== undefined && !Array.isArray(s[p])) delete s[p]; });
+    ['name', 'id'].forEach(function (p) { if (s[p] !== undefined && typeof s[p] !== 'string') delete s[p]; });
     return s;
   }
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  // A day's run as it was saved: every number the game counts with has to be one.
+  function goodRun(r) {
+    if (!isObj(r) || !Array.isArray(r.used) || !Array.isArray(r.shots) || !(r.stage >= 0 && r.stage <= C.STAGES && r.stage % 1 === 0)) return false;
+    if (r.done && r.done !== 'won' && r.done !== 'lost') return false;
+    if (r.used.length > C.STAGES || r.used.length < r.stage || !r.used.every(function (n) { return n >= 1 && n <= PROBES; })) return false;
+    if (!r.shots.every(function (v) { return Array.isArray(v) && isFinite(v[0]) && isFinite(v[1]) && typeof v[0] === 'number' && typeof v[1] === 'number'; })) return false;
+    if (r.done === 'won' && r.used.length < C.STAGES) r.done = null;
+    ['log', 'hops', 'chapters', 'facts'].forEach(function (p) { if (r[p] !== undefined && !Array.isArray(r[p])) delete r[p]; });
+    if (r.hops) r.hops = r.hops.filter(function (i) { return PLACES_N > i && i >= 0; });
+    return true;
+  }
+  // The same game can be open twice, in the app and in a browser tab. Whoever was in the background holds an old save:
+  // it must never write that over the newer one, so it reads the game again when it comes back to the front.
+  var stale = false;
+  window.addEventListener('storage', function (ev) { if (ev.key === STORE_KEY && document.hidden) stale = true; });
   function saveStore() {
+    if (stale) return;
     // Keep the last 45 days; older runs are only history.
     var keys = Object.keys(store.days).sort();
     while (keys.length > 45) delete store.days[keys.shift()];
@@ -297,30 +319,50 @@
   }
 
   function nextSystem() {
+    if (stillBuilding(game.key + '/' + (game.rec.stage + 1))) return;
+    calm();
     game.stage = game.rec.stage + 1;
     loadSystem(game.key + '/' + game.stage, C.tierForStage(game.stage, game.key));
     buildAhead();
     settle();
   }
 
-  // The next system is built in the background while this one is played.
-  var builder = null, ahead = null;
+  // All the levels still to come today are built in the background, from the first moment on. A few rare ones take seconds on a
+  // slow phone, so they must be done long before they are needed.
+  var builder = null, ahead = {}, asked = {}, waiting = '';
   try {
     builder = new Worker('build.js');
-    builder.onmessage = function (e) { if (e.data && 'flown' in e.data) { flownIn(e.data); return; } if (e.data && e.data.level && e.data.gen === C.GEN) ahead = e.data; };
-    builder.onerror = function () { builder = null; };
+    builder.onmessage = function (e) { if (e.data && 'flown' in e.data) { flownIn(e.data); return; } if (!e.data || !e.data.seed) return; if (e.data.level && e.data.gen === C.GEN) ahead[e.data.seed] = e.data.level; asked[e.data.seed] = 'done'; waited(e.data.seed); };
+    builder.onerror = function () { builder = null; waited(waiting); };
   } catch (err) { builder = null; }
   function buildAhead() {
-    if (!builder || game.stage >= STAGES) return;
-    var seed = game.key + '/' + (game.stage + 1);
-    if (ahead && ahead.seed === seed) return;
-    builder.postMessage({ seed: seed, stage: game.stage + 1, day: game.key });
+    for (var n = game.stage + 1; builder && n <= STAGES; n++) {
+      var seed = game.key + '/' + n;
+      if (asked[seed]) continue;
+      asked[seed] = 'busy'; builder.postMessage({ seed: seed, stage: n, day: game.key });
+    }
+  }
+  // Is the next level still being built? Then wait for it. Building it here as well would freeze the screen for just as long.
+  function stillBuilding(seed) {
+    if (!builder || asked[seed] !== 'busy' || (store.cache && store.cache.seed === seed)) return false;
+    waiting = seed; elLaunch.disabled = true; setMsg('One moment, this level is still being built.');
+    return true;
+  }
+  function waited(seed) {
+    if (!waiting || waiting !== seed) return;
+    waiting = '';
+    if (game.state === 'cleared' && game.key + '/' + (game.rec.stage + 1) === seed) nextSystem(); else elLaunch.disabled = false;
   }
 
+  // A level read from the save is flown once with its own answer. If that fails, it is built again.
+  function goodLevel(level) {
+    try { return C.simulate(level, level.solution.vx, level.solution.vy, true).end === 'win' && level.beacons.length > 0; } catch (e) { return false; }
+  }
   function loadSystem(seed, tier) {
     // Building a system takes a moment on a phone, so keep the last one.
     var kept = store.cache && store.cache.seed === seed && store.cache.gen === C.GEN ? store.cache.level : null;
-    if (!kept && ahead && ahead.seed === seed && ahead.gen === C.GEN) kept = ahead.level;
+    if (kept && !goodLevel(kept)) { kept = null; store.cache = null; }
+    if (!kept && ahead[seed]) kept = ahead[seed];
     game.level = kept || C.generate(seed, tier);
     if (!store.cache || store.cache.seed !== seed || store.cache.gen !== C.GEN) { store.cache = { seed: seed, gen: C.GEN, level: game.level }; saveStore(); }
     game.nq = game.level.beacons.length;
@@ -2444,7 +2486,16 @@
     if (step >= fl.sim.endStep) endFlight(fl, now);
   }
 
+  // The app was closed while the last flight was still in the air. Its try is saved at the launch but its end was not,
+  // so a winning flight was lost and the level had to be flown again. Now it lands when the game opens.
+  function landLeft() {
+    var n = game.shots.length, s = n ? game.shots[n - 1] : null;
+    if (!s || game.rec.done || !(s.end === 'win' || probesLeft() <= 0)) return;
+    game.shots.pop(); game.solved = false;
+    endFlight({ sim: C.simulate(game.level, s.vx, s.vy, true), vx: s.vx, vy: s.vy }, performance.now());
+  }
   function endFlight(fl, now) {
+    calm();
     var sim = fl.sim;
     game.shots.push(shotFrom(fl.vx, fl.vy, sim));
     game.flight = null;
@@ -2469,11 +2520,12 @@
       var hops = tripCount();
       if (hops.length) {
         rec.hops = (rec.hops || []).concat(hops);
-        setTimeout(function () { var k = hops[hops.length - 1]; toast('You reached ' + PLACES[k].to + '!', 4600, placeBadge(k, store.trip.got[k])); }, found >= 0 ? 6000 : 1500);
+        new Image().src = 'art/at-' + PLACE_PIC[hops[hops.length - 1]][0] + '.webp';       // for the page that Next level opens
       }
       if (game.stage >= STAGES) { rec.done = 'won'; runWon = true; recordRun(); flownAsk(); }
       else {
         rec.stage = game.stage; rec.shots = [];
+        if (hops.length) rec.arrive = hops[hops.length - 1];                // told by showArrive, before the next level
         // Cleared with the very last probe: nothing is left for the next system.
         if (usedSoFar() >= PROBES) {
           rec.done = 'lost'; spent = true; game.failed = true; flownAsk();
@@ -2485,9 +2537,9 @@
       settle();
       if (spent) {
         setMsg('You made it, but that was your last try today.');
-        setTimeout(function () { if (game.failed && !openSheet) endDay(true); }, reduceMotion ? 600 : 3000);
+        setTimeout(function () { if (game.failed && !openSheet && !homeOn) endDay(true); }, reduceMotion ? 600 : 3000);
       }
-      if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet) endDay(true); }, reduceMotion ? 300 : 2300);
+      if (runWon) setTimeout(function () { if (game.rec.done === 'won' && !openSheet && !homeOn) endDay(true); }, reduceMotion ? 300 : 2300);
     } else {
       var what = sim.end === 'lost' ? 'Drifted off' : (sim.end === 'fuel' ? 'Out of fuel'
         : (game.level.bodies[sim.crashBody].hole ? 'Into the black hole' : (sim.ring ? 'Crashed in the giant\u2019s rings' : 'Crashed')));
@@ -2507,7 +2559,7 @@
         showLoss(now);
         settle();
         setMsg(what + '. No tries left today. The dotted line shows one way to do it.');
-        setTimeout(function () { if (game.failed && !openSheet) endDay(true); }, reduceMotion ? 600 : 3000);
+        setTimeout(function () { if (game.failed && !openSheet && !homeOn) endDay(true); }, reduceMotion ? 600 : 3000);
       } else {
         settle();
         var tail = left === 1 ? ' Last try today.' : (left <= 8 ? ' ' + left + ' tries left today.' : '');
@@ -2681,10 +2733,52 @@
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
 
+  // A double tap must never do two things: the second tap used to land on the next page, or to launch the level that had just opened.
+  // Right after a page or a level has changed, taps are left out for a moment; so is a quick second tap that meets something else than the first.
+  var calmTill = 0, tapAt = 0, tapOn = null, tapX = 0, tapY = 0;
+  function calm() { calmTill = performance.now() + 450; }
+  document.addEventListener('click', function (ev) {
+    if (!ev.isTrusted) return;
+    var t = performance.now(), twice = t - tapAt < 400 && ev.target !== tapOn && Math.abs(ev.clientX - tapX) < 24 && Math.abs(ev.clientY - tapY) < 24;
+    if (t < calmTill || twice) { ev.preventDefault(); ev.stopPropagation(); return; }
+    tapAt = t; tapOn = ev.target; tapX = ev.clientX; tapY = ev.clientY;
+  }, true);
+
+  // The phone's Back closes what is open, then leads home, and only leaves the game from there. For that the address gets one extra
+  // step in the browser's history while something is open, and gives it back when the home screen is free again.
+  var backOn = false, backBusy = false;
+  try { backOn = !!(history.state && history.state.flyby); } catch (e) { backOn = false; }
+  function backDeep() { return !!(openSheet || flown || film || !homeOn); }
+  function backSync() {
+    if (STAND || backBusy) return;
+    var d = backDeep();
+    try {
+      if (d && !backOn) { history.pushState({ flyby: 1 }, ''); backOn = true; }
+      else if (!d && backOn) { backOn = false; backBusy = true; history.back(); setTimeout(function () { backBusy = false; }, 1000); }
+    } catch (e) { /* no history here: Back simply leaves */ }
+  }
+  window.addEventListener('popstate', function (ev) {
+    backOn = !!(ev.state && ev.state.flyby);
+    if (backBusy) { backBusy = false; backSync(); return; }
+    if (!backOn && backDeep()) backOne();
+    setTimeout(backSync, 0);
+  });
+  function backOne() {
+    var sub = null;
+    if (film) { endOpening(); return; }
+    if (flown) { flownNext(); return; }
+    if (openSheet) {
+      if (openSheet.id === 'sheet-stats') ['card-back', 'fact-back', 'place-back', 'con-back'].forEach(function (id) { var b = $(id); if (b && b.getClientRects().length) sub = b; });
+      if (sub) sub.click(); else closeSheet();
+      return;
+    }
+    if (!homeOn) showHome();
+  }
+
   // The one big key: launch, move on, or see how the day went.
   elLaunch.addEventListener('click', function () {
     if (game.state === 'aim') launch();
-    else if (game.state === 'cleared') nextSystem();
+    else if (game.state === 'cleared') { if (!arriveDue()) nextSystem(); }
     else if (game.state === 'over') endDay(true);
   });
 
@@ -2719,6 +2813,7 @@
   // `back` is true for a page opened from the result: closing it shows the result again.
   var returnTo = false;
   function showSheet(id, back) {
+    calm();
     if (openSheet) { returnTo = false; closeSheet(true); }
     returnTo = !!back;
     var el = $(id);
@@ -2727,18 +2822,19 @@
     void el.offsetHeight;               // let the closed position paint first
     el.classList.add('open'); scrim.classList.add('open');
     openSheet = el;
-    el.scrollTop = 0;
+    el.scrollTop = 0; backSync();
     el.focus({ preventScroll: true });   // not a button: Space must not trigger one by accident
   }
   function closeSheet(instant) {
     var el = openSheet, back = returnTo && !instant;
     if (!el) return;
     returnTo = false;
-    openSheet = null;
+    openSheet = null; calm(); setTimeout(backSync, 0);
     el.classList.remove('open'); scrim.classList.remove('open');
     var done = function () { if (openSheet !== el) el.hidden = true; if (!openSheet) scrim.hidden = true; };
     if (instant) done(); else setTimeout(done, reduceMotion ? 10 : 480);
     requestFrame();
+    if (el.id === 'sheet-arrive' && !back) arriveDone();
     if (el.id === 'sheet-result' && game.rec && game.rec.done && !homeOn) showHome();
     else if (homeOn) { fillHome(); paintHome(); }
     if (back && game.rec && game.rec.done) { showResult(); return; }
@@ -2761,7 +2857,7 @@
   }
 
   // The day's story: a real place or moment, read once the run is cleared.
-  function storyIndex() { return (dayNumber(game.date) - 1) % STORIES.length; }
+  function storyIndex() { var n = STORIES.length; return ((dayNumber(game.date) - 1) % n + n) % n; }
   function storiesRead() { return Object.keys(store.stories || {}).length; }
 
   // Launches spent at each of today's systems; the one the run ended on last.
@@ -2803,7 +2899,7 @@
       b.addEventListener('click', function () { buzz(8); go(); }); box.appendChild(b); return b;
     };
     var hops = rec.hops || [], nb = badgesOf(rec), last = hops.length ? hops[hops.length - 1] : -1, w = tripNow(), album = function () { showAlbum(undefined, true); };
-    if (last >= 0) row('You reached ' + PLACES[last].to + '!', album);
+    if (last >= 0) row('You reached ' + PLACES[last].to + '!', function () { showArrive(last, true); });
     else if (w.next) row((nb ? inTongue(nb === 1 ? '1 badge. ' : nb + ' badges. ', nb === 1 ? '1 Abzeichen. ' : nb + ' Abzeichen. ') : '') + inTongue(w.left + ' more to ' + w.next.to, 'Noch ' + w.left + ' bis ' + (w.next.name === 'The Moon' ? 'zum Mond' : w.next.name === 'The edge' ? 'zum Rand des Sonnenwinds' : say(w.next.name))), album, true);
     else row(nb === 1 ? '1 badge today.' : nb + ' badges today.', album);
     var chaps = rec.chapters || [], todays = (rec.facts || []).filter(function (n) { return PART_OF[n] && STORIES[n]; });
@@ -3227,9 +3323,48 @@
     $('place-title').textContent = p.name; $('place-fact').textContent = p.fact;
     $('place-state').textContent = i === w.n && w.next ? (w.left === 1 ? 'Your next stop. 1 more badge.' : 'Your next stop. ' + w.left + ' more badges.')
       : i < t.got.length ? RIM_LINE[t.got[i]] : 'It takes ' + p.at + ' badges in all. You have ' + t.fuel + '.';
+    var b = prizeAt(i), had = i < t.got.length; $('place-prize').hidden = !b;
+    if (b) $('place-prize').textContent = (had ? inTongue('It gave you a rocket: ', 'Dort gab es eine Rakete: ') : inTongue('A rocket waits there: ', 'Dort wartet eine Rakete: ')) + say(b.name) + '.';
     fitLog = function () { fitPic($('place-view'), img, 1); };
     fitLog();
   }
+  // A place just reached. It used to be a message over the level, for a few seconds: nobody knew what it meant, and the made-up planet of
+  // the level behind it was a different one. Now it is a page of its own between two levels: the real place, and the rocket it gave.
+  // rec.arrive keeps it until it has been seen, also when the app is closed in between. back: opened from the day's result.
+  function prizeAt(i) { return BODIES.filter(function (b) { return b.place === i; })[0]; }
+  function showArrive(i, back) {
+    var p = PLACES[i], ph = PLACE_PIC[i], img = $('arrive-pic'), fly = $('arrive-fly'), b = store.trip.lap ? null : prizeAt(i), w = tripNow();
+    $('arrive-title').textContent = 'You reached ' + p.to + '!';
+    img.hidden = false; img.classList.toggle('whole', ph[0] === 'saturn' || ph[0] === 'europa'); img.src = 'art/at-' + ph[0] + '.webp';
+    $('arrive-cap').textContent = ph[1]; $('arrive-by').textContent = ph[2];
+    $('arrive-got').hidden = !b;
+    if (b) {
+      $('arrive-name').textContent = inTongue('New rocket: ', 'Neue Rakete: ');
+      var nm = document.createElement('span'); nm.style.whiteSpace = 'nowrap'; nm.textContent = say(b.name); $('arrive-name').appendChild(nm);    // X-15 stays on one line
+      var box = $('arrive-ship'); box.textContent = ''; box.appendChild(tileCanvas(function (g) { partDraw(g, game.ed, 'body', b); }, 2));
+      var paint = function () { var on = lookNow('body') === b.id; fly.textContent = on ? '\u2713 Flying now' : 'Fly it now'; fly.disabled = on; fly.classList.toggle('on', on); };
+      fly.onclick = function () {
+        buzz(8); store.look.body = b.id; if (store.seen.indexOf(b.id) < 0) store.seen.push(b.id);
+        saveStore(); paintCountShip(); hangarBadge(); requestFrame(); if (homeOn) paintHome(); paint();
+      };
+      paint();
+    }
+    $('arrive-next').textContent = w.next ? tripLine() : ''; $('arrive-next').hidden = !w.next;
+    $('arrive-go').textContent = back ? 'Back' : 'Next level';
+    showSheet('sheet-arrive', back);
+  }
+  function arriveDue() {
+    var k = game.rec && !STAND ? game.rec.arrive : undefined;
+    if (k === undefined || !PLACES[k]) return false;
+    showArrive(k); return true;
+  }
+  function arriveDone() {
+    if (!game.rec || game.rec.arrive === undefined) return;
+    delete game.rec.arrive; saveStore();
+    if (game.state === 'cleared') nextSystem();
+  }
+  $('arrive-go').addEventListener('click', function () { buzz(8); closeSheet(); });
+  $('arrive-pic').addEventListener('error', function () { this.hidden = true; });
   // The real spacecraft behind a body: its photograph, one thing to know, and how to get it. Open to everybody from the start.
   function showReal(id) {
     var b = byId(BODIES, id), img = $('place-pic'); if (!b.real) return;
@@ -3237,7 +3372,7 @@
     logOnly(); logDeep('place-view'); skyNight(false);
     img.hidden = false; img.alt = ''; img.classList.remove('whole'); img.src = 'art/real-' + id + '.webp';
     $('place-cap').textContent = b.photo[0]; $('place-by').textContent = b.photo[1];
-    $('place-title').textContent = b.name; $('place-fact').textContent = b.line;
+    $('place-title').textContent = b.name; $('place-fact').textContent = b.line; $('place-prize').hidden = true;
     $('place-state').textContent = b.ok() ? 'You have this rocket.' : b.every ? 'You get it for all 36 space facts. You have ' + factsHave() + '.' : 'You get it for reaching ' + PLACES[b.place].to + '.';
     fitLog = function () { fitPic($('place-view'), img, b.photo[2]); };
     fitLog();
@@ -3447,9 +3582,20 @@
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* offline play is optional */ });
+      navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; swAt = Date.now(); }, function () { /* offline play is optional */ });
     });
+    // A new version has been fetched whole and is ready. It is shown as soon as the player is on the home screen with nothing open, never in a level.
+    var hadWorker = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } updateReady = true; freshen(); });
   }
+  var swReg, swAt;
+  function freshen() { if (updateReady && homeOn && !openSheet && !flown && !film && !homeLeave && cam.mode === 'idle' && !document.hidden) location.reload(); }
+  // An installed game asks the phone to keep its save when room gets short. Chrome decides by itself and asks nobody.
+  if (standalone && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* then not */ });
+  // A day played without a connection goes to the ranking when the connection is back.
+  window.addEventListener('online', function () { if (store.name && canSend(game.rec) && game.rec.sent !== true) sendRun(); });
+  // The graphics chip can drop the planets while the game is in the background; paint them again when it is back.
+  window.addEventListener('flyby-sky', function () { paintBackdrop(); requestFrame(); if (homeOn) paintHome(); });
 
   // ---------- Go ----------
 
@@ -3457,11 +3603,17 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { bandStop(); return; }
+    if (stale) { location.reload(); return; }
     bandStart();
+    if (updateReady) freshen();
+    else if (swReg && Date.now() - swAt > 3600000) { swAt = Date.now(); swReg.update().catch(function () { /* no connection */ }); }
     // Left open overnight: move on to the new day's run.
     if (game.state !== 'fly' && dayKey(today()) !== game.key) {
       if (openSheet) closeSheet(true);
+      var mid = !homeOn && !game.rec.done && !STAND;
       startDaily();
+      if (homeOn) { fillHome(); paintHome(); }
+      if (mid) toast('A new day has begun. Here are 8 new levels.', 4600);
     }
     requestFrame();
   });
@@ -3605,7 +3757,8 @@
   function fillHome() {
     var rec = game.rec, done = rec.done, st = store.stats, started = rec.stage > 0 || rec.shots.length > 0, now = today();
     var stale = dayKey(now) !== game.key;
-    $('home-sub').textContent = 'Day ' + dayNumber(stale ? now : game.date) + ' \u00B7 ' + dayLabel(stale ? now : game.date) + (TRY ? ' \u00B7 test day' : '');
+    var nth = dayNumber(stale ? now : game.date);      // a phone with a wrong clock can be before day 1
+    $('home-sub').textContent = (nth > 0 ? 'Day ' + nth + ' \u00B7 ' : '') + dayLabel(stale ? now : game.date) + (TRY ? ' \u00B7 test day' : '');
     var big, dim, key;
     if (stale) { big = '8 new levels are ready'; dim = 'Yesterday is over. Today is a new set.'; key = 'Play'; }
     else if (done) {
@@ -3814,18 +3967,22 @@
     cam = { mode: 'in', t0: performance.now(), t1: 0, x: p.x, y: p.y, k: k, open: open };
     elHome.classList.add('going'); homeKick();
   }
+  var updateReady = false;
   function showHome() {
     homeOn = true; elHome.hidden = false;
     document.querySelector('.top').inert = document.querySelector('.bottom').inert = true;
+    calm(); setTimeout(backSync, 0);
     fillHome(); paintHome();
+    if (updateReady) setTimeout(freshen, 400);
     clearInterval(homeTimer); homeTimer = setInterval(fillHome, 20000);
     if (BOARD && store.id && !board) loadBoard();
   }
   function hideHome() {
-    homeOn = false; elHome.hidden = true; clearInterval(homeTimer);
+    homeOn = false; elHome.hidden = true; clearInterval(homeTimer); calm(); backSync();
     cam.mode = 'idle'; elHome.classList.remove('going');
     document.querySelector('.top').inert = document.querySelector('.bottom').inert = false;
     requestFrame();
+    if (game.state === 'aim') arriveDue();                     // the app was closed between reaching a place and the next level
   }
   // Last week's place on the board, asked once a week: the top 10 take that week's paint.
   function checkPrize() {
@@ -4202,7 +4359,7 @@
     }
   }
   function flightInk(pic) { return edFor({ edition: pic.sky }); }
-  function flightSky(day) { return 3 + dayNumber(keyDate(day)) % 6; }      // the clouds lie differently from day to day
+  function flightSky(day) { return 3 + Math.abs(dayNumber(keyDate(day))) % 6; }      // the clouds lie differently from day to day
 
   // The words here are made of names, so they are written in the player's language at once instead of going through the German file.
   function inTongue(en, de) { return document.documentElement.lang === 'de' ? de : en; }
@@ -4372,7 +4529,7 @@
     // the page has to be open before its picture has a size
     setTimeout(function () {
       var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || turn !== skyTurn) return;
-      var sky = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91 + dayNumber(keyDate(day)) % 8), t0 = performance.now() + 500, was = -1;
+      var sky = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91 + Math.abs(dayNumber(keyDate(day))) % 8), t0 = performance.now() + 500, was = -1;
       var step = function (now) {
         if (turn !== skyTurn || box.hidden || openSheet !== $('sheet-result')) return;
         var u = reduceMotion || box.getAttribute('data-seen') === day ? 1 : Math.max(0, Math.min(1, (now - t0) / 2200)), m = Math.floor(u * n + 0.001);
@@ -4572,7 +4729,7 @@
     flownWords();
     $('flown-film').setAttribute('aria-label', old ? 'Your winning flights of that day, joined into one line.' : 'Your winning flights today, joined into one line.');
     flownPlace(flown);
-    elFlown.focus({ preventScroll: true });
+    elFlown.focus({ preventScroll: true }); calm(); backSync();
     requestAnimationFrame(flownLoop);
   }
   function flownNext() {
@@ -4739,6 +4896,7 @@
     raf = requestAnimationFrame(loop);
   }
 
+  landLeft();
   showHome();
   if (/[?&]library\b/.test(location.search)) showLibrary();
   else if (!TRY && !(store.coached || store.stats.played)) playOpening();
@@ -4753,4 +4911,5 @@
       toast(specialNow.fresh ? 'Special badge collected!' : 'You already have this badge.', 4200);
     }, 500);
   }
+  window.__flybyUp = true;      // index.html looks for this: without it the start went wrong
 })();

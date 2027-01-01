@@ -142,6 +142,21 @@
   <div class="actions"><button type="button" class="btn primary" id="btn-dock">Back home</button></div>
 </section>
 
+<section class="sheet" id="sheet-arrive" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="arrive-title" hidden>
+  <button type="button" class="icon close" data-close aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+  </button>
+  <h2 id="arrive-title"></h2>
+  <p class="sub">Your badges took you here.</p>
+  <figure class="chfig"><img class="place-pic" id="arrive-pic" alt="" width="960" height="720"><figcaption class="chcap"><span id="arrive-cap"></span><span class="chby" id="arrive-by" data-keep></span></figcaption></figure>
+  <div class="arrive-got" id="arrive-got" hidden>
+    <div class="arrive-ship" id="arrive-ship" aria-hidden="true"></div>
+    <div><p id="arrive-name" data-keep></p><button type="button" class="btn" id="arrive-fly"></button></div>
+  </div>
+  <p class="note" id="arrive-next"></p>
+  <div class="actions"><button type="button" class="btn primary" id="arrive-go"></button></div>
+</section>
+
 <section class="sheet" id="sheet-stats" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="stats-title" hidden>
   <button type="button" class="icon close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
@@ -183,6 +198,7 @@
     <h3 id="place-title"></h3>
     <p class="note" id="place-fact"></p>
     <p class="note new" id="place-state"></p>
+    <p class="note" id="place-prize" data-keep></p>
   </div>
   <div id="fact-view" hidden>
     <button type="button" class="text" id="fact-back">All space facts</button>
@@ -367,5 +383,23 @@
 <script src="flown.js"></script>
 <script src="stars.js"></script>
 <script src="app.js"></script>
+<script>
+/* If the game did not start, say so and offer a way out, instead of a page that does nothing.
+ * A damaged save is set aside for one try, never deleted; if that did not help, it is put back. */
+(function () {
+  if (window.__flybyUp) return;
+  var K = 'flyby.v3', A = K + '.aside', all = window.FlybyCore && window.FlybyStories && window.FlybySpace && window.FlybyFlown && window.FlybyLang, old = null, de = /^de/i.test(navigator.language || '');
+  try {
+    old = localStorage.getItem(A);
+    if (all && !old && localStorage.getItem(K)) { localStorage.setItem(A, localStorage.getItem(K)); localStorage.removeItem(K); location.reload(); return; }
+    if (old) { localStorage.setItem(K, old); localStorage.removeItem(A); }
+  } catch (e) { /* no storage */ }
+  var d = document.createElement('div'); d.id = 'no-start';
+  d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:999;background:#0F6B5E;color:#F4EBD2;font:500 20px/1.4 sans-serif;padding:30vh 28px 0;text-align:center';
+  d.innerHTML = '<p>' + (de ? 'Flyby konnte nicht ganz geladen werden.' : 'Flyby did not load completely.') + '</p><p><button type="button" style="font:600 20px sans-serif;padding:14px 26px;min-height:48px;border:0;border-radius:10px;background:#F4EBD2;color:#062B26">' + (de ? 'Nochmals versuchen' : 'Try again') + '</button></p>';
+  d.querySelector('button').onclick = function () { location.reload(); };
+  document.body.appendChild(d);
+})();
+</script>
 </body>
 </html>

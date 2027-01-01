@@ -141,6 +141,7 @@
       if (!$('flown').hidden) { if (window.__regress.hold) { clearInterval(iv); window.__regress.played = 'flown'; } else if ($('flown').classList.contains('late')) $('flown-next').click(); return; }
       if (Date.now() - t0 > 240000) { clearInterval(iv); window.__regress.played = 'stuck'; return; }
       if (!$('home').hidden) return;
+      if (!$('sheet-arrive').hidden) { $('arrive-go').click(); return; }      // a place was reached
       var g = F.game;
       if (g.state === 'cleared' || g.state === 'over') { $('launch').click(); return; }
       if (g.state !== 'aim') return;
