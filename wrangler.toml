@@ -1,0 +1,14 @@
+# Cloudflare settings for https://moonerang.seandunne.ch. Only files, no code runs there.
+#   node tools/stamp.cjs && node tools/site.cjs && npx wrangler deploy
+name = "moonerang"
+compatibility_date = "2026-12-01"
+
+# One public address. The workers.dev address and preview addresses are off, so there is only this one.
+routes = [{ pattern = "moonerang.seandunne.ch", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./.site"
+html_handling = "none"
+not_found_handling = "none"

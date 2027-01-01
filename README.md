@@ -1,6 +1,6 @@
-# Flyby
+# Moonerang
 
-A daily gravity puzzle. Play it here: https://dunneworks.github.io/flyby/
+A daily gravity puzzle. Play it here: https://moonerang.seandunne.ch/
 
 You turn a tin toy rocket, choose how hard the boosters burn and press Launch. After that the rocket has no engine, so the planets do the steering: they pull on it and bend its path. The goal is to fly through every ring. Real spacecraft steer this way.
 
@@ -14,7 +14,7 @@ You turn a tin toy rocket, choose how hard the boosters burn and press Launch. A
 - **36 real space facts** to find, in six chapters with photos from NASA, and a trip that leads from the Moon out to where Voyager 1 flies.
 - In English and German.
 
-It is an installable web app: open the link on a phone and choose "Add to Home screen". After the first visit it also opens without a connection. There is no account and there are no ads. Progress is saved on the device. Only if you join the ranking are a random name from the game, your tries and a random number for your phone sent; [the privacy page](https://dunneworks.github.io/flyby/privacy.html) says exactly what and for how long.
+It is an installable web app: open the link on a phone and choose "Add to Home screen". After the first visit it also opens without a connection. There is no account and there are no ads. Progress is saved on the device. Only if you join the ranking are a random name from the game, your tries and a random number for your phone sent; [the privacy page](https://moonerang.seandunne.ch/privacy.html) says exactly what and for how long.
 
 For a shared screen, at a museum stand for example, add `?stand` to the address: a visit is then three levels, every visitor starts fresh, and it ends with a QR code to carry on at home.
 
@@ -61,17 +61,12 @@ node tools/test-core.cjs 40 runs.svg
 
 audits the next 40 days: builds all eight systems of each day the way a phone would, re-flies every solution to confirm it wins, and measures how wide the winning window is in aim and in power. It exits with an error if any system cannot be built or solved. The optional second argument writes a contact sheet of the first three days. Run it after any change to `core.js`, and bump `GEN` there so saved systems are rebuilt.
 
-```bash
-node tools/make-icons.cjs
-```
-
-redraws the app icons.
+The app icons and the name are finished pictures (`icons/`, `art/name.webp`), not drawn by a script.
 
 ## Credits
 
-Typeface: Jost by Owen Earl, under the SIL Open Font License (see `fonts/OFL.txt`).
+Typefaces: Barlow and Barlow Condensed by Jeremy Tribby, under the SIL Open Font License (see `fonts/OFL-Barlow.txt`). The name is a picture, drawn from Molle by Elena Albertoni (SIL Open Font License).
 
-Second typeface: Tilt Warp, under the SIL Open Font License (see `fonts/OFL-TiltWarp.txt`).
 
 Star places: Hipparcos catalogue, from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD license, in `stars.js`).
 

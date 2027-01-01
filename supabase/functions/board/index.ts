@@ -49,6 +49,6 @@ const store = {
   }
 };
 
-const origins = (Deno.env.get('FLYBY_ORIGINS') || 'https://dunneworks.github.io').split(',');
+const origins = (Deno.env.get('FLYBY_ORIGINS') || 'https://moonerang.seandunne.ch,https://dunneworks.github.io').split(',');
 const handle = makeBoard(C, store, origins);
 Deno.serve((req) => handle(req));

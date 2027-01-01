@@ -3,32 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flyby and your data</title>
-<meta name="description" content="What the game Flyby keeps on your phone, what it sends and when.">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<title>Moonerang and your data</title>
+<meta name="description" content="What the game Moonerang keeps on your phone, what it sends and when.">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
 <style>
-@font-face { font-family: "Jost"; src: url("fonts/jost-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("fonts/barlow-latin-500-normal.woff2") format("woff2"); font-weight: 100 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
 :root { --paper: #f5eddc; --ink: #2a1a40; --soft: #55456b; --line: #d8ccb4; }
 * { box-sizing: border-box; }
-html { background: var(--paper); color: var(--ink); font: 500 17px/1.55 Jost, Futura, "Trebuchet MS", sans-serif; -webkit-text-size-adjust: 100%; }
+html { background: var(--paper); color: var(--ink); font: 500 16px/1.5 Barlow, "Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust: 100%; }
 body { margin: 0 auto; max-width: 40rem; padding: 28px 22px 56px; }
 ::selection { background: var(--ink); color: var(--paper); }
-h1 { margin: 0 0 6px; font: 600 2.1rem/1.1 Jost, Futura, sans-serif; letter-spacing: -0.01em; text-wrap: balance; }
-h2 { margin: 30px 0 4px; font: 600 1.2rem/1.25 Jost, Futura, sans-serif; }
+h1 { margin: 0 0 6px; font: 700 38px/1.04 "Barlow Condensed", "Arial Narrow", sans-serif; text-wrap: balance; }
+h2 { margin: 30px 0 4px; font: 700 22px/1.15 "Barlow Condensed", "Arial Narrow", sans-serif; }
 p { margin: 0 0 12px; max-width: 65ch; }
 a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 .top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 22px; font-weight: 600; }
-.small { color: var(--soft); font-size: 0.9rem; }
+.small { color: var(--soft); font-size: 14px; }
 section + section { margin-top: 44px; padding-top: 34px; border-top: 1px solid var(--line); }
 </style>
 </head>
 <body>
-<p class="top"><a href="./">Back to Flyby</a><a href="#de" lang="de">Deutsch</a></p>
+<p class="top"><a href="./">Back to Moonerang</a><a href="#de" lang="de">Deutsch</a></p>
 
 <section id="en">
-<h1>Flyby and your data</h1>
-<p>Flyby is made by DunneWorks in Switzerland. You play without an account. The game has no ads and no tracking.</p>
+<h1>Moonerang and your data</h1>
+<p>Moonerang is made by DunneWorks in Switzerland. You play without an account. The game has no ads and no tracking.</p>
 
 <h2>What stays on your phone</h2>
 <p>Your progress is saved in the browser on your own device: the levels you played, a drawing of each day's flight and the constellation it lit, your badges, your space facts, how your rocket looks, your language and, if you joined the ranking, your name there. Nobody else can see this. You delete it by clearing the site's data in your browser or by removing the app.</p>
@@ -36,10 +38,12 @@ section + section { margin-top: 44px; padding-top: 34px; border-top: 1px solid v
 <h2>What is sent, and only if you join the ranking</h2>
 <p>When you tap Join, the game sends four things: a random name the game gives you, the date of that day, your tries at each level (so the server can check the result) and a random number made on your phone that stands for this phone. The ranking shows your name and your tries to other players. Entries are deleted after about 60 days. The ranking runs on Supabase.</p>
 <p>When you open the ranking, the game asks that server for the day's list. That request carries the date and, if you joined before, your random number, so the list can mark your own entry.</p>
-<p>If you never join the ranking, nothing about your play is sent.</p>
+<p>If you never join the ranking, the game itself sends nothing about your play.</p>
+<p>"Send to a friend" opens your phone's own share menu with a picture of your flight, your tries and the game's address. You choose who gets it, and the game does not see who that is. Your ranking name is not in it.</p>
 
 <h2>What the web host sees</h2>
-<p>The game's files come from GitHub Pages. Like every web server, GitHub receives your IP address when your phone loads them. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a> says what it does with that.</p>
+<p>The game's files come from Cloudflare. Like every web server, Cloudflare receives your IP address when your phone loads them. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a> says what it does with that.</p>
+<p>The game used to be called Flyby and lived at dunneworks.github.io/flyby. That address is on GitHub Pages and sends you here, or runs the game itself if you installed it from there. GitHub then receives your IP address in the same way, see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>. Your saved game comes along inside the link, in a part that stays in your browser and is not sent to any server.</p>
 
 <h2>Links to other sites</h2>
 <p>"More on Wikipedia" and the lessons from NASA and ESA open those sites. They have their own rules.</p>
@@ -53,8 +57,8 @@ section + section { margin-top: 44px; padding-top: 34px; border-top: 1px solid v
 </section>
 
 <section id="de" lang="de">
-<h1>Flyby und deine Daten</h1>
-<p>Flyby wird von DunneWorks in der Schweiz gemacht. Du spielst ohne Konto. Das Spiel hat keine Werbung und kein Tracking.</p>
+<h1>Moonerang und deine Daten</h1>
+<p>Moonerang wird von DunneWorks in der Schweiz gemacht. Du spielst ohne Konto. Das Spiel hat keine Werbung und kein Tracking.</p>
 
 <h2>Was auf deinem Handy bleibt</h2>
 <p>Dein Fortschritt wird im Browser auf deinem eigenen Gerät gespeichert: die gespielten Level, eine Zeichnung der Flüge jedes Tages und sein Sternbild, deine Abzeichen, deine Weltraum-Fakten, das Aussehen deiner Rakete, deine Sprache und, falls du mitgemacht hast, dein Name in der Rangliste. Niemand sonst kann das sehen. Du löschst es, indem du die Daten der Website im Browser löschst oder die App entfernst.</p>
@@ -62,10 +66,12 @@ section + section { margin-top: 44px; padding-top: 34px; border-top: 1px solid v
 <h2>Was gesendet wird, und nur wenn du in die Rangliste gehst</h2>
 <p>Wenn du auf «Mitmachen» tippst, sendet das Spiel vier Dinge: einen zufälligen Namen, den dir das Spiel gibt, das Datum des Tages, deine Versuche in jedem Level (damit der Server das Ergebnis prüfen kann) und eine Zufallszahl, die auf deinem Handy entsteht und für dieses Handy steht. Die Rangliste zeigt anderen deinen Namen und deine Versuche. Einträge werden nach etwa 60 Tagen gelöscht. Die Rangliste läuft bei Supabase.</p>
 <p>Wenn du die Rangliste öffnest, fragt das Spiel diesen Server nach der Liste des Tages. Diese Anfrage enthält das Datum und, falls du schon mitgemacht hast, deine Zufallszahl, damit die Liste deinen eigenen Eintrag markieren kann.</p>
-<p>Wenn du nie in die Rangliste gehst, wird nichts über dein Spiel gesendet.</p>
+<p>Wenn du nie in die Rangliste gehst, sendet das Spiel selbst nichts über dein Spiel.</p>
+<p>«An Freunde schicken» öffnet das Teilen-Menü deines Handys mit einem Bild deines Flugs, deinen Versuchen und der Adresse des Spiels. Du wählst, wer es bekommt, und das Spiel sieht nicht, wer das ist. Dein Name in der Rangliste steht nicht darin.</p>
 
 <h2>Was der Webserver sieht</h2>
-<p>Die Dateien des Spiels kommen von GitHub Pages. Wie jeder Webserver erhält GitHub deine IP-Adresse, wenn dein Handy sie lädt. In der <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a> steht, was damit geschieht (auf Englisch).</p>
+<p>Die Dateien des Spiels kommen von Cloudflare. Wie jeder Webserver erhält Cloudflare deine IP-Adresse, wenn dein Handy sie lädt. In der <a href="https://www.cloudflare.com/privacypolicy/">Datenschutzerklärung von Cloudflare</a> steht, was damit geschieht (auf Englisch).</p>
+<p>Früher hiess das Spiel Flyby und war unter dunneworks.github.io/flyby zu finden. Diese Adresse liegt bei GitHub Pages und schickt dich hierher, oder sie zeigt das Spiel selbst, wenn du es von dort installiert hast. GitHub erhält deine IP-Adresse dann auf dieselbe Weise, siehe <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a> (auf Englisch). Dein Spielstand kommt im Link mit, in einem Teil, der in deinem Browser bleibt und an keinen Server geht.</p>
 
 <h2>Links zu anderen Seiten</h2>
 <p>«Mehr auf Wikipedia» und die Lektionen von NASA und ESA öffnen deren Seiten. Dort gelten deren eigene Regeln.</p>

@@ -21,6 +21,24 @@
   }
   function name(el) { return (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ')[0] : '')) + ' "' + (el.textContent || '').trim().slice(0, 28) + '"'; }
   function hit(a, b, gap) { return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap; }
+  // Every text on the screen, by typeface, weight and size: window.__types collects them over all screens that are visited.
+  function lettering(el, out) {
+    var s = getComputedStyle(el), key = (/Condensed/.test(s.fontFamily.split(',')[0]) ? 'narrow' : /Barlow/.test(s.fontFamily.split(',')[0]) ? 'wide' : s.fontFamily.split(',')[0]) + ' ' + s.fontWeight + ' ' + Math.round(parseFloat(s.fontSize) * 10) / 10;
+    var all = window.__types = window.__types || {}, path = [], e = el;
+    for (var i = 0; i < 3 && e && e !== document.body; i++, e = e.parentElement) path.unshift(e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''));
+    (all[key] = all[key] || {})[path.join(' ')] = (el.textContent || '').trim().slice(0, 34);
+  }
+  // The seven letterings of style.css (--f-page to --f-note) are the only ones allowed, so a new size cannot slip in by the back door.
+  var seven = null;
+  function wrongLettering(el) {
+    var s = getComputedStyle(el), root = getComputedStyle(document.documentElement), narrow = /Condensed/.test(s.fontFamily.split(',')[0]), size = parseFloat(s.fontSize), w = +s.fontWeight;
+    if (size === 0 || el.closest('.lib-set')) return '';
+    var key = (narrow ? 'narrow ' : 'wide ') + w + ' ' + Math.round(size * 10) / 10;
+    if (el.matches('button:not(.text)') && !narrow) return 'a key in the wide lettering';
+    if (el.closest('#album-page')) return size < 10 ? key : '';                     // printed on the page, so it grows with the page
+    seven = ['page', 'head', 'part', 'name', 'lead', 'body', 'note'].map(function (n) { var m = /(\d+) (\d+)px/.exec(root.getPropertyValue('--f-' + n)); return [+m[1] === 700, +m[2]]; });
+    return seven.some(function (f) { return f[0] === narrow && Math.abs(f[1] - size) < 0.1; }) && (narrow ? w >= 600 : w === 500 || w === 600) ? '' : key;
+  }
   function audit() {
     var out = [], W = window.innerWidth, H = window.innerHeight;
     // the top open layer: a sheet if one is open, else home if shown, else the level
@@ -45,6 +63,7 @@
       if (r.width < 3 || r.height < 3 || el.closest('.vh')) continue;   // .vh is text for screen readers only
       var own = false;
       for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) own = true;
+      if (own) { lettering(el, out); var odd = wrongLettering(el); if (odd) out.push('lettering ' + odd + ': ' + name(el)); }
       if (own && (r.right > W + 1 || r.left < -1)) out.push('off the side: ' + name(el) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
       if (own && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible') out.push('text cut off: ' + name(el));
       if (/^(BUTTON|A)$/.test(el.tagName) && el.matches('.btn, .pin, .launch, [role=tab], .seg button')) {

@@ -78,15 +78,15 @@
     'Yesterday is over. Today is a new set.': 'Gestern ist vorbei. Heute gibt es neue Level.',
     'Done for today!': 'Für heute geschafft!', 'Today mixes everything.': 'Heute ist alles gemischt.',
     'This week’s prize:': 'Preis der Woche:', 'It ends tonight.': 'Heute ist der letzte Tag.',
-    'Every day you play lights a real constellation. A first try turns its stars gold.': 'Jeder Tag bringt ein echtes Sternbild zum Leuchten. Beim ersten Versuch werden seine Sterne golden.',
+    'Every day you play lights a real constellation. A first try turns its stars red.': 'Jeder Tag bringt ein echtes Sternbild zum Leuchten. Beim ersten Versuch werden seine Sterne rot.',
     'Every day you play lights a real constellation. Your first one comes when today’s levels are done.': 'Jeder Tag bringt ein echtes Sternbild zum Leuchten. Das erste kommt, wenn die Level von heute fertig sind.',
-    'You have all 88. From now on every day brings one of them back, so stars that aren’t gold yet get another chance.': 'Du hast alle 88. Ab jetzt bringt jeder Tag eines davon zurück, und Sterne, die noch nicht golden sind, bekommen eine neue Chance.',
+    'You have all 88. From now on every day brings one of them back, so stars that aren’t red yet get another chance.': 'Du hast alle 88. Ab jetzt bringt jeder Tag eines davon zurück, und Sterne, die noch nicht rot sind, bekommen eine neue Chance.',
     'Stars of the constellations: Hipparcos catalogue, from d3-celestial by Olaf Frohn.': 'Sterne der Sternbilder: Hipparcos-Katalog, aus d3-celestial von Olaf Frohn.',
     'Fly this day again': 'Diesen Tag nochmal fliegen', 'Back to the Logbook': 'Zurück zum Logbuch', 'Your winning flights of that day, joined into one line.': 'Deine geschafften Flüge von diesem Tag, zu einer Linie verbunden.',
-    'Tap to skip': 'Überspringen', 'You flew this today': 'Das bist du heute geflogen', 'All on the first try.': 'Alle auf Anhieb.', 'Gold means first try.': 'Gold: auf Anhieb.',
+    'Tap to skip': 'Überspringen', 'You flew this today': 'Das bist du heute geflogen', 'All on the first try.': 'Alle auf Anhieb.',
     'Tomorrow mixes everything.': 'Morgen ist alles gemischt.', 'Next': 'Weiter', 'Watch again': 'Nochmal ansehen', 'Your winning flights today, joined into one line.': 'Deine geschafften Flüge von heute, zu einer Linie verbunden.', 'test day': 'Testtag',
     // result
-    'Close': 'Schliessen', 'Back home': 'Nach Hause', 'Your name in the ranking': 'Dein Name in der Rangliste',
+    'Close': 'Schliessen', 'Back home': 'Nach Hause', 'Send to a friend': 'An Freunde schicken', 'Copied. Now paste it into a chat.': 'Kopiert. Jetzt in einen Chat einfügen.', 'Your name in the ranking': 'Dein Name in der Rangliste',
     'Join the ranking': 'In die Rangliste', 'Join': 'Mitmachen', 'Save': 'Speichern', 'Try again': 'Nochmal', 'Change name': 'Namen ändern', 'Another name': 'Anderer Name',
     'Only this name, your tries and a random number for this phone are sent. No account, no email.': 'Gesendet werden nur dieser Name, deine Versuche und eine Zufallszahl für dieses Handy. Kein Konto, keine E-Mail.',
     'You get a badge for every level you finish in 3 tries or fewer. Gold means first try.': 'Ein Abzeichen für jedes Level in höchstens 3 Versuchen. Gold: auf Anhieb.',
@@ -116,7 +116,7 @@
     'Card and lessons': 'Karte und Lektionen',
     'NASA/JPL': 'NASA/JPL', 'NASA/JPL/Space Science Institute': 'NASA/JPL/Space Science Institute', 'NASA/GSFC/SDO': 'NASA/GSFC/SDO',
     'EHT Collaboration': 'EHT Collaboration', 'NASA/JPL-Caltech': 'NASA/JPL-Caltech',
-    'All six space facts of this chapter, found in Flyby.': 'Alle sechs Weltraum-Fakten dieses Kapitels, gefunden in Flyby.',
+    'All six space facts of this chapter, found in Moonerang.': 'Alle sechs Weltraum-Fakten dieses Kapitels, gefunden in Moonerang.',
     'Voyager 1 lifts off, 5 September 1977': 'Voyager 1 hebt ab, 5. September 1977',
     'Jupiter with its moons Io and Europa, seen by Voyager 1 in 1979': 'Jupiter mit seinen Monden Io und Europa, 1979 von Voyager 1 gesehen',
     'Saturn, seen by Cassini in 2004': 'Saturn, 2004 von Cassini gesehen',
@@ -182,8 +182,9 @@
     'Fly through every ring.': 'Flieg durch jeden Ring.', 'A daily gravity puzzle': 'Ein tägliches Schwerkraft-Rätsel', '3 levels to try': '3 Level zum Ausprobieren', 'All 3 levels done!': 'Alle 3 Level geschafft!',
     'No tries left': 'Keine Versuche mehr', 'New game': 'Neues Spiel', 'The full game has 8 new levels every day.': 'Das ganze Spiel hat jeden Tag 8 neue Level.',
     'That was the short round for this stand.': 'Das war die kurze Runde für diesen Stand.', 'The full game has 8 new levels every day and real space facts to collect, and it is free.': 'Das ganze Spiel hat jeden Tag 8 neue Level und echte Weltraum-Fakten zum Sammeln, und es ist kostenlos.',
-    'Scan the code with your phone to play at home.': 'Scanne den Code mit deinem Handy und spiel zu Hause weiter.', 'dunneworks.github.io/flyby': 'dunneworks.github.io/flyby',
-    'QR code that opens dunneworks.github.io/flyby': 'QR-Code, der dunneworks.github.io/flyby öffnet', 'Aim past the planet and let it bend your path.': 'Ziel am Planeten vorbei und lass ihn deine Bahn biegen.', 'Planets bend your path.': 'Planeten biegen deine Bahn.',
+    'Scan the code with your phone to play at home.': 'Scanne den Code mit deinem Handy und spiel zu Hause weiter.', 'moonerang.seandunne.ch': 'moonerang.seandunne.ch',
+    'QR code that opens moonerang.seandunne.ch': 'QR-Code, der moonerang.seandunne.ch öffnet',
+    'Flyby is now called Moonerang. Your progress came along.': 'Flyby heisst jetzt Moonerang. Dein Fortschritt ist mitgekommen.', 'Aim past the planet and let it bend your path.': 'Ziel am Planeten vorbei und lass ihn deine Bahn biegen.', 'Planets bend your path.': 'Planeten biegen deine Bahn.',
     'A miss stays on screen': 'Ein Fehlversuch bleibt sichtbar', 'And the dotted line gets longer, so you see more of the path.': 'Und die gepunktete Linie wird länger, so siehst du mehr von der Bahn.',
     'Three misses, one hint': 'Drei Fehlversuche, ein Tipp', 'A mark on the slider shows a burn that works.': 'Eine Marke am Regler zeigt einen Schub, der funktioniert.',
     'The boosters only fire at launch. After that the rocket has no engine. Planets pull on it and bend its path. The closer it passes, the sharper the turn. Real spacecraft steer this way.': 'Die Booster zünden nur beim Start. Danach hat die Rakete keinen Antrieb. Planeten ziehen sie an und biegen ihre Bahn. Je näher sie vorbeifliegt, desto enger die Kurve. Echte Raumsonden steuern so.',
@@ -193,10 +194,10 @@
     'Tap the small rocket at the bottom to change how yours looks.': 'Tippe unten auf die kleine Rakete, um ihr Aussehen zu ändern.',
     'When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.': 'Wenn du fertig bist, kannst du dein Ergebnis in die Rangliste stellen. Das Spiel gibt dir einen zufälligen Namen. Gesendet werden nur dieser Name, deine Versuche und eine Zufallszahl, die für dieses Handy steht.',
     'Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.': 'Tastatur: links und rechts zielen, hoch und runter für den Schub, Umschalt für grössere Schritte, Leertaste startet.',
-    'To keep Flyby on your home screen: tap Share, then Add to Home Screen.': 'So bleibt Flyby auf deinem Home-Bildschirm: Tippe auf Teilen, dann auf «Zum Home-Bildschirm».',
-    'Flyby rocket set. Hours of quiet fun. Made by DunneWorks.': 'Flyby Raketen-Set. Stunden stiller Freude. Von DunneWorks.',
+    'To keep Moonerang on your home screen: tap Share, then Add to Home Screen.': 'So bleibt Moonerang auf deinem Home-Bildschirm: Tippe auf Teilen, dann auf «Zum Home-Bildschirm».',
+    'Moonerang rocket set. Hours of quiet fun. Made by DunneWorks.': 'Moonerang, das Raketen-Set. Stunden stiller Freude. Von DunneWorks.',
     'Watch the opening': 'Vorspann ansehen', 'Got it': 'Alles klar',
-    'Flyby': 'Flyby', 'Voyager 1': 'Voyager 1',
+    'Moonerang': 'Moonerang', 'Voyager 1': 'Voyager 1',
     // the trip and the album
     'Logbook': 'Logbuch', 'My trip': 'Reise', 'My sky': 'Himmel', 'Pages of the logbook': 'Seiten des Logbuchs', 'Every badge is fuel. Fuel takes your rocket to real places, out to where Voyager 1 flies.': 'Jedes Abzeichen ist Treibstoff. Er bringt deine Rakete an echte Orte, bis hinaus zu Voyager 1.',
     // the ending and the trips after it
@@ -239,7 +240,7 @@
     'Neptune has the fastest winds in the solar system, about 2,000 kilometres an hour.': 'Neptun hat die schnellsten Winde im Sonnensystem, etwa 2000 Kilometer pro Stunde.',
     'Pluto has a pale heart about 1,600 kilometres across. Its western half is a plain of nitrogen ice. New Horizons photographed it in July 2015.': 'Pluto hat ein helles Herz, etwa 1600 Kilometer breit. Seine westliche Hälfte ist eine Ebene aus Stickstoff-Eis. New Horizons fotografierte es im Juli 2015.',
     'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.': 'Etwa 18 Milliarden Kilometer draussen weicht der Wind der Sonne dem Gas zwischen den Sternen. Voyager 1 überquerte diese Grenze im August 2012.',
-    'Flyby flies upright.': 'Flyby fliegt hochkant.', 'Turn your phone.': 'Dreh dein Handy.'
+    'This game flies upright.': 'Dieses Spiel fliegt hochkant.', 'Turn your phone.': 'Dreh dein Handy.'
   };
 
   // Names of rocket parts.

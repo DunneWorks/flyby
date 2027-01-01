@@ -2,33 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Flyby</title>
+<title>Moonerang</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="description" content="A daily gravity puzzle. Fly a tin toy rocket through eight new levels every day, collect real space facts and travel out to where Voyager 1 flies.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Flyby: a daily gravity puzzle">
+<meta property="og:title" content="Moonerang: a daily gravity puzzle">
 <meta property="og:description" content="Fly a tin toy rocket through eight new levels every day and collect real space facts. Free, no ads, no account.">
-<meta property="og:url" content="https://dunneworks.github.io/flyby/">
-<meta property="og:image" content="https://dunneworks.github.io/flyby/icons/share.png">
+<link rel="canonical" href="https://moonerang.seandunne.ch/">
+<meta property="og:url" content="https://moonerang.seandunne.ch/">
+<meta property="og:image" content="https://moonerang.seandunne.ch/icons/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#2340C4">
+<meta name="theme-color" content="#17699C">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Flyby">
+<meta name="apple-mobile-web-app-title" content="Moonerang">
+<script>
+/* The game moved from dunneworks.github.io/flyby to moonerang.seandunne.ch when it got its name. This page is the same at both addresses.
+ * The old one first asks whether the new one answers, then sends the player on with their saved game in the part of the link after the #.
+ * That part stays in the browser and never reaches a server. The new one puts the save where app.js merges it (broughtBack).
+ * Nobody is sent on without a connection, from the installed app, from a stand, or once they have started to play. */
+(function () {
+  var OLD = 'dunneworks.github.io', NEW = 'https://moonerang.seandunne.ch/', K = 'flyby.v3', F = 'flyby.flights', L = 'flyby.lang', LONG = 60000;
+  function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function obj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function pack(o) { return btoa(JSON.stringify(o).replace(/[\u0080-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function bring() {
+    try {
+      var s = read(K), f = read(F), o = { l: localStorage.getItem(L) }, days, out;
+      if (!obj(s)) return '';
+      delete s.cache; o.s = s; o.f = obj(f) && obj(f.d) ? f.d : {}; days = Object.keys(o.f).sort();
+      while ((out = pack(o)).length > LONG && days.length) delete o.f[days.shift()];      // a link has its limits: the oldest drawings go, the game draws them again
+      return '#from=' + out;
+    } catch (e) { return ''; }
+  }
+  if (location.hostname === OLD) {
+    if (/[?&](stand|library)\b/.test(location.search) || navigator.standalone === true || !window.fetch || !window.matchMedia || !matchMedia('(display-mode: browser)').matches) return;
+    var t0 = Date.now(), playing = false, on = function () { playing = true; };
+    addEventListener('pointerdown', on, true); addEventListener('keydown', on, true);
+    fetch(NEW + 'here.txt', { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      if (t.trim() === 'moonerang' && !playing && Date.now() - t0 < 5000) location.replace(NEW + location.search + bring());
+    }).catch(function () { /* not there, or no connection: play here */ });
+    return;
+  }
+  var m = /^#from=([\w-]+)$/.exec(location.hash); if (!m) return;
+  try {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (document.referrer && document.referrer.indexOf('//' + OLD) < 0) return;      // only the old address may bring a save
+    var o = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))), now = read(K), d = read(F), k, more = false;
+    var far = function (x) { return (obj(x.trip) && x.trip.fuel > 0 ? x.trip.fuel * 1000 : 0) + (obj(x.stats) && x.stats.played > 0 ? x.stats.played : 0); };
+    if (!obj(o) || !obj(o.s) || o.s.v !== 3) return;
+    if (!obj(now) || now.v !== 3 || far(o.s) > far(now)) { localStorage.setItem(K + '.aside', JSON.stringify(o.s)); window.__flybyMoved = far(o.s) > 0; }
+    if (!localStorage.getItem(L) && /^(en|de)$/.test(o.l)) localStorage.setItem(L, o.l);
+    if (!obj(d) || !obj(d.d)) d = { v: 1, d: {} };
+    for (k in obj(o.f) ? o.f : {}) if (/^\d{4}-\d\d-\d\d$/.test(k) && !d.d[k] && obj(o.f[k])) { d.d[k] = o.f[k]; more = true; }
+    if (more) localStorage.setItem(F, JSON.stringify(d));
+  } catch (e) { /* a broken link: start without it */ }
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/tilt-warp-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=703f2727">
-<link rel="stylesheet" href="look.css?v=703f2727">
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=ef83a97e">
+<link rel="stylesheet" href="look.css?v=ef83a97e">
 <style>
-/* The loading picture: the app's own sign, on the same blue the phone shows while it opens the app. It stays until the home screen is complete. */
-html { background: #2340C4; }
-#boot { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 900; background: #2340C4; display: flex; align-items: center; justify-content: center; transition: opacity 0.35s ease; }
+/* The loading picture: the rocket flying round the Moon, on the same blue the phone shows while it opens the app. It stays until the home screen is complete. */
+html { background: #17699C; }
+#boot { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 900; background: #17699C; display: flex; align-items: center; justify-content: center; transition: opacity 0.35s ease; }
 #boot[hidden] { display: none; }
 #boot.gone { opacity: 0; pointer-events: none; }
 #boot svg { width: min(46vw, 210px); height: auto; opacity: 0; animation: bootin 0.3s 0.15s forwards; }
@@ -40,10 +84,10 @@ html { background: #2340C4; }
 </head>
 <body>
 
-<div id="boot" role="status" aria-label="Flyby">
+<div id="boot" role="status" aria-label="Moonerang">
   <svg viewBox="0 0 300 300" aria-hidden="true">
-    <circle cx="150" cy="150" r="44" fill="#F5F0E1"/>
-    <g class="go"><path d="M62 211.6A107.4 107.4 0 1 1 251 114.1" fill="none" stroke="#F5F0E1" stroke-width="11" stroke-linecap="round"/><circle cx="251" cy="114.1" r="34" fill="#2340C4"/><circle cx="251" cy="114.1" r="24" fill="none" stroke="#FFC83A" stroke-width="11"/><circle cx="251" cy="114.1" r="6" fill="#FFC83A"/></g>
+    <image href="data:image/webp;base64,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" x="92" y="92" width="116" height="116"/>
+    <g class="go"><path d="M77.5 222.5A102.5 102.5 0 1 1 252.5 150" fill="none" stroke="#B8351B" stroke-width="18" stroke-linecap="round"/><path d="M77.5 222.5A102.5 102.5 0 1 1 252.5 150" fill="none" stroke="#F5EAD2" stroke-width="11" stroke-linecap="round"/><image href="data:image/webp;base64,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" x="236.4" y="128" width="32.2" height="88" transform="rotate(180 252.5 172)"/></g>
   </svg>
 </div>
 <script>setTimeout(function () { document.getElementById('boot').hidden = true; }, 12000);   /* whatever happens, never stuck behind it */</script>
@@ -52,7 +96,7 @@ html { background: #2340C4; }
 
 <header class="top">
   <div class="mast">
-    <h1 class="vh">Flyby</h1>
+    <h1 class="vh">Moonerang</h1>
     <ol class="run" id="run" aria-label="Launches spent at each system"></ol>
     <p id="edition"></p>
   </div>
@@ -92,7 +136,7 @@ html { background: #2340C4; }
   <button type="button" class="home-prize" id="home-prize" hidden><canvas id="home-prize-ship" aria-hidden="true"></canvas><span><strong id="home-prize-t"></strong> <span id="home-prize-s"></span></span></button>
   <div class="home-in">
     <header class="home-top">
-      <div><h2 id="home-title">Flyby</h2><p id="home-sub"></p></div>
+      <div><h2 id="home-title"><img src="art/name.webp" alt="Moonerang" width="1320" height="290"></h2><p id="home-sub"></p></div>
       <div class="home-keys"><button type="button" class="lang" id="btn-lang" data-keep hidden></button>
       <button type="button" class="icon" id="home-help" aria-label="How to play">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="solid" cx="12" cy="12" r="10.2"/><path class="cut" d="M9.2 9.5a2.9 2.9 0 1 1 4.3 2.5c-.9.6-1.5 1.1-1.5 2.1"/><path class="cut" d="M12 17.4v.2"/></svg>
@@ -158,7 +202,10 @@ html { background: #2340C4; }
     <p class="sub" id="result-sub"></p>
     <div class="res-rows" id="result-rows"></div>
   </div>
-  <button type="button" class="launch" id="btn-dock">Back home</button>
+  <div class="res-keys">
+    <button type="button" class="launch" id="btn-send">Send to a friend</button>
+    <button type="button" class="launch" id="btn-dock">Back home</button>
+  </div>
 </section>
 
 <section class="sheet" id="sheet-arrive" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="arrive-title" hidden>
@@ -332,10 +379,10 @@ html { background: #2340C4; }
   <h2 id="stand-title"></h2>
   <p class="note lede">That was the short round for this stand. The full game has 8 new levels every day and real space facts to collect, and it is free.</p>
   <figure class="stand-qr">
-    <img src="art/qr-home.svg" width="220" height="220" alt="QR code that opens dunneworks.github.io/flyby">
+    <img src="art/qr-home.svg" width="220" height="220" alt="QR code that opens moonerang.seandunne.ch">
     <figcaption>Scan the code with your phone to play at home.</figcaption>
   </figure>
-  <p class="stand-url">dunneworks.github.io/flyby</p>
+  <p class="stand-url">moonerang.seandunne.ch</p>
   <div class="actions">
     <button type="button" class="btn primary" id="stand-next">New game</button>
   </div>
@@ -375,7 +422,7 @@ html { background: #2340C4; }
   </ul>
   <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.</p>
   <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
-  <p class="note" id="help-ios" hidden>To keep Flyby on your home screen: tap Share, then Add to Home Screen.</p>
+  <p class="note" id="help-ios" hidden>To keep Moonerang on your home screen: tap Share, then Add to Home Screen.</p>
   <h3 id="help-why">Why this game exists</h3>
   <p class="note">The first schooling I ever had was NASA schooling in Indonesia, when I was six. And then, as a kid, I sat in a planetarium, looked up at the sky and was amazed about our world.</p>
   <p class="note">Today I work in the dental industry, which is far from space. But one night it dawned on me how little we still know about our own body, our brain and even our seas. So I let an AI come up with an app I might like, and then I started to poke at it, and it became this game.</p>
@@ -383,7 +430,7 @@ html { background: #2340C4; }
   <p class="note why-by">Sean</p>
   <p class="note cap" id="help-credits">Photos in the Logbook: NASA and its partners, named beside each photo, and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.</p>
   <p class="note cap">Stars of the constellations: Hipparcos catalogue, from d3-celestial by Olaf Frohn.</p>
-  <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Flyby rocket set. Hours of quiet fun. Made by DunneWorks.</p>
+  <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Moonerang rocket set. Hours of quiet fun. Made by DunneWorks.</p>
   <p class="note cap" id="help-privacy-p"><a class="text more" id="help-privacy" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   <p class="note"><button type="button" class="text" id="btn-opening">Watch the opening</button></p>
   <div class="actions">
@@ -391,17 +438,17 @@ html { background: #2340C4; }
   </div>
 </section>
 
-<div class="turn"><p>Flyby flies upright.<br>Turn your phone.</p></div>
+<div class="turn"><p>This game flies upright.<br>Turn your phone.</p></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="core.js?v=703f2727"></script>
-<script src="stories.js?v=703f2727"></script>
-<script src="de.js?v=703f2727"></script>
-<script src="space.js?v=703f2727"></script>
-<script src="flown.js?v=703f2727"></script>
-<script src="stars.js?v=703f2727"></script>
-<script src="app.js?v=703f2727"></script>
+<script src="core.js?v=ef83a97e"></script>
+<script src="stories.js?v=ef83a97e"></script>
+<script src="de.js?v=ef83a97e"></script>
+<script src="space.js?v=ef83a97e"></script>
+<script src="flown.js?v=ef83a97e"></script>
+<script src="stars.js?v=ef83a97e"></script>
+<script src="app.js?v=ef83a97e"></script>
 <script>
 /* If the game did not start, say so and offer a way out, instead of a page that does nothing.
  * A save is only touched when this version's own app.js ran and broke on it: then it is kept under another name for a fresh start. */
@@ -418,8 +465,8 @@ html { background: #2340C4; }
     } catch (e) { /* no storage */ }
   }
   var d = document.createElement('div'); d.id = 'no-start';
-  d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:999;background:#2340C4;color:#F5F0E1;font:500 20px/1.4 Jost,sans-serif;padding:30vh 28px 0;text-align:center';
-  d.innerHTML = '<p>' + (de ? 'Flyby konnte nicht ganz geladen werden.' : 'Flyby did not load completely.') + '</p><p><button type="button" style="font:600 20px Jost,sans-serif;padding:14px 26px;min-height:48px;border:0;border-radius:10px;background:#F5F0E1;color:#0B1445">' + (de ? 'Nochmals versuchen' : 'Try again') + '</button></p>';
+  d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:999;background:#17699C;color:#F5F0E1;font:500 18px/1.38 Barlow,sans-serif;padding:30vh 28px 0;text-align:center';
+  d.innerHTML = '<p>' + (de ? 'Das Spiel konnte nicht ganz geladen werden.' : 'The game did not load completely.') + '</p><p><button type="button" style="font:700 22px \'Barlow Condensed\',\'Arial Narrow\',sans-serif;padding:14px 26px;min-height:48px;border:0;border-radius:10px;background:#F5F0E1;color:#0B1445">' + (de ? 'Nochmals versuchen' : 'Try again') + '</button></p>';
   d.querySelector('button').onclick = function () { location.reload(); };
   document.body.appendChild(d);
 })();

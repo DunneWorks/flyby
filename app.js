@@ -12,16 +12,30 @@
   var W = C.W, DT = C.DT, STAGES = C.STAGES;
 
   // The six two-ink editions a chart can be printed in.
-  // bg ground, fg paper (type, trails), a and b spot colours, ink type on paper.
+  // bg ground, fg paper (type, trails), a spot colour, b light and flames, ink type on paper.
+  // One red for the rocket, the station, the rings and the name, on every sky that is not red or pink itself. There it is navy.
+  // gold is only for things that are gold themselves: paints and tanks. star: a star you lit on the first try.
+  // The painted tin of the Moonerang look: c the face, side its thickness, edge a rim round it, hi the light along the top.
+  // line: the strip the rocket leaves. on: a ring you flew through, and the line of a finished level. off: a ring still to fly through.
+  var TIN = {
+    line: { c: '#F5EAD2', side: '#B8351B', hi: 'rgba(255,255,255,0.9)' },
+    on: { c: '#D2401F', edge: '#F5EAD2', side: '#8E7C56', hi: 'rgba(255,214,190,0.65)' },
+    navy: { c: '#1E2C6E', edge: '#F5EAD2', side: '#8E7C56', hi: 'rgba(190,205,255,0.6)' },
+    lineNavy: { c: '#F5EAD2', side: '#1E2C6E', hi: 'rgba(255,255,255,0.9)' },
+    off: { c: '#9AA5A9', side: '#3B444A', hi: 'rgba(255,255,255,0.75)' },
+    red: '#DE4826', glow: '#FFC9B0', star: '#FF6A3E'
+  };
   var EDITIONS = [
-    { name: 'Cobalt',    bg: '#2340C4', fg: '#F5F0E1', a: '#FF5B38', b: '#FFC83A', ink: '#0B1445' },
-    { name: 'Pine',      bg: '#0F6B5E', fg: '#F4EBD2', a: '#FF7B3A', b: '#F7C948', ink: '#062B26' },
-    { name: 'Vermilion', bg: '#C23A22', fg: '#FBF1DE', a: '#17225C', b: '#FFD45E', ink: '#3A0E06' },
-    { name: 'Plum',      bg: '#5A2A82', fg: '#F6EEDD', a: '#FF8C5A', b: '#F8D75E', ink: '#230C38' },
-    { name: 'Rose',      bg: '#B0256E', fg: '#FBEFE3', a: '#1C1F6B', b: '#FFD152', ink: '#3B0A24' },
-    { name: 'Azure',     bg: '#17699C', fg: '#F4F0E2', a: '#FF6B3D', b: '#FFD152', ink: '#06283E' }
+    { name: 'Cobalt',    bg: '#2340C4', fg: '#F5F0E1', a: TIN.red, b: TIN.glow, gold: '#FFC83A', ink: '#0B1445' },
+    { name: 'Pine',      bg: '#0F6B5E', fg: '#F4EBD2', a: TIN.red, b: TIN.glow, gold: '#F7C948', ink: '#062B26' },
+    { name: 'Vermilion', bg: '#C23A22', fg: '#FBF1DE', a: '#17225C', b: TIN.glow, gold: '#FFD45E', ink: '#3A0E06', navy: true },
+    { name: 'Plum',      bg: '#5A2A82', fg: '#F6EEDD', a: TIN.red, b: TIN.glow, gold: '#F8D75E', ink: '#230C38' },
+    { name: 'Rose',      bg: '#B0256E', fg: '#FBEFE3', a: '#1C1F6B', b: TIN.glow, gold: '#FFD152', ink: '#3B0A24', navy: true },
+    { name: 'Azure',     bg: '#17699C', fg: '#F4F0E2', a: TIN.red, b: TIN.glow, gold: '#FFD152', ink: '#06283E' }
   ];
 
+  // The lettering on canvases, the same as in look.css: one for titles, one for reading.
+  var FACE_BIG = '"Barlow Condensed", "Arial Narrow", sans-serif', FACE = 'Barlow, "Helvetica Neue", Arial, sans-serif';
   var AIM_K = 0.9;                 // world units of arrow per unit of launch speed
   var START_SPEED = 64;            // where the arrow starts: the middle of the power range
   var PROBES = C.PROBES;           // probes for the whole daily run
@@ -72,7 +86,7 @@
     return e;
   }
   function rgb01(hex) { return [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255]; }
-  var REAL = { name: 'Night', bg: '#05060A', fg: '#EEF0F2', a: '#D8412C', b: '#F0C27B', ink: '#161B2B', ghost: '#7F97BD' };
+  var REAL = { name: 'Night', bg: '#05060A', fg: '#EEF0F2', a: '#D8412C', b: TIN.glow, gold: '#F0C27B', ink: '#161B2B', ghost: '#7F97BD' };
   var PROBE_K = 1.9;                          // how large the rocket is drawn on the chart
   var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -284,7 +298,7 @@
     revealAt: 0,
     fx: [],               // short-lived effects
     pop: {},              // beacon index -> when it was reached, for the pop
-    winAt: 0,             // when the winning flight landed, for the gold sweep
+    winAt: 0,             // when the winning flight landed, for the red sweep
     shake: null,
     iris: null            // the chart opening out from the pad
   };
@@ -514,7 +528,7 @@
     var tries = game.state === 'aim' && !game.solved && !game.failed ? game.rec.shots.length + 1 : Math.max(1, game.flight ? game.rec.shots.length : game.shots.length);
     elProbesN.textContent = tries;
     elProbesWord.textContent = 'Attempt';
-    // The run so far: one slot per system, holding the probes it cost. Gold is
+    // The run so far: one slot per system, holding the probes it cost. The ring is
     // the system in hand, counting as it goes.
     while (elRun.children.length < STAGES) elRun.appendChild(document.createElement('li'));
     var used = game.rec.used || [], said = [];
@@ -549,6 +563,7 @@
     var e = game.ed, st = document.documentElement.style;
     st.setProperty('--bg', e.bg); st.setProperty('--fg', e.fg);
     st.setProperty('--a', e.a); st.setProperty('--b', e.b); st.setProperty('--ink', e.ink);
+    st.setProperty('--tin', onTin().c);
     plateOn(e.ink);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', e.bg);
@@ -600,14 +615,6 @@
     return waxPat;
   }
   // A ring drawn by hand: a little uneven, and the same every time for the same place.
-  function handRing(g, x, y, R, seed) {
-    var rnd = C.mulberry32(seed), n = 30, a0 = rnd() * 6.28, i, a, rr;
-    g.beginPath();
-    for (i = 0; i <= n + 2; i++) {
-      a = a0 + i / n * Math.PI * 2; rr = R * (1 + (rnd() - 0.5) * 0.045 + i * 0.0018);
-      if (i) g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-    }
-  }
   var grainTile = null;
   function grain() {
     if (grainTile) return grainTile;
@@ -775,7 +782,7 @@
   function drawBody(g, b, e, now) {
     if (b.hole) { drawHole(g, b, e, now); return; }
     if (b.pulsar) { drawPulsar(g, b, e, now); return; }
-    var col = [e.fg, e.a, e.b][b.tint % 3];
+    var col = [e.fg, e.a, e.gold][b.tint % 3];
     var r = b.r;
     g.save();
     g.translate(b.x, b.y);
@@ -853,6 +860,7 @@
       }
       g.stroke();
     }
+    castShadows(g, level.bodies);
     var zones = level.zones || [];
     for (var z = 0; z < zones.length; z++) if (zones[z].type === 'dust') drawDust(g, zones[z], e);
     g.restore();
@@ -913,39 +921,53 @@
     }
   }
 
+  // A painted strip of tin along a path. draw() sets the path and strokes it. Four layers from the bottom up: the shadow on
+  // the sky, the thickness below, the face, a line of light along the top. No blur: it runs on every frame, also on old phones.
+  function tinPass(g, draw, w, o, pass) {
+    var W = w * (o.edge ? 1.5 : 1), h = Math.max(0.5, w * 0.36);
+    function lay(col, lw, dx, dy) { g.strokeStyle = col; g.lineWidth = lw; g.translate(dx, dy); draw(); g.translate(-dx, -dy); }
+    if (pass === 0) { lay('rgba(0,6,24,0.10)', W * 1.55, w * 0.34, w * 0.72); lay('rgba(0,6,24,0.16)', W * 1.22, w * 0.3, w * 0.64); lay('rgba(0,6,24,0.2)', W * 0.92, w * 0.26, w * 0.56); }
+    else if (pass === 1) { lay(o.side, W, 0, h); lay(o.side, W, 0, h * 0.5); }
+    else if (pass === 2) { if (o.edge) lay(o.edge, W, 0, 0); lay(o.c, w, 0, 0); }
+    else lay(o.hi, w * 0.15, -w * 0.15, -w * 0.22);
+  }
+  function tin(g, draw, w, o) {
+    g.save(); g.setLineDash([]); g.lineJoin = 'round'; g.lineCap = 'round';
+    for (var i = 0; i < 4; i++) tinPass(g, draw, w, o, i);
+    g.restore();
+  }
+  // Everything else the player marks on the sky is broken up by a crayon grain (see render). Tin is solid, so it waits and is painted on top.
+  var heldTin = null;
+  function solid(g, fn) { if (heldTin && g === waxG) heldTin.push(fn); else fn(g); }
+  // On the red and the pink sky red tin would sink into the sky, so there it is navy, like the rocket.
+  function onTin() { return game.ed && game.ed.navy ? TIN.navy : TIN.on; }
+  function lineTin() { return game.ed && game.ed.navy ? TIN.lineNavy : TIN.line; }
+  function tinRing(g, x, y, R, w, on) { tin(g, function () { g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.stroke(); }, on ? w * 0.85 : w, on ? onTin() : TIN.off); }
+  // The trail of a flight up to this step: the strip for the plain line, everything else keeps its own look (see trailStyle).
+  function tinTrail(g, sim, to, w, o) { tin(g, function () { tracePath(g, sim.path, 0, to, 2, sim.warps); g.stroke(); }, w, o); }
+  // Worlds cast a shadow on the sky, down and to the right like the strip. Painted once, into the picture behind.
+  function castShadows(g, bodies) {
+    var k = g.getTransform().a, far = 4000;
+    bodies.forEach(function (b) {
+      if (b.hole || b.pulsar) return;
+      var r = b.r, u = r * 0.24 + 1.2;
+      g.save(); g.beginPath(); g.rect(b.x - r * 9, b.y - r * 9, r * 18, r * 18); g.arc(b.x, b.y, r, 0, Math.PI * 2, true); g.clip('evenodd');
+      g.shadowColor = 'rgba(0,6,24,0.6)'; g.shadowBlur = u * 1.3 * k; g.shadowOffsetX = far + u * 0.95 * k; g.shadowOffsetY = u * 1.6 * k;
+      g.fillStyle = '#000'; g.beginPath(); g.arc(b.x - far / k, b.y, r * 0.99, 0, Math.PI * 2); g.fill(); g.restore();
+    });
+  }
+
+  // A ring is the same strip, closed: grey tin until you fly through it, then red with a cream edge.
   function drawBeacon(g, q, e, lit, now, popAt) {
-    var R = game.level.beaconR, t = now ? now * 0.001 : 0, i, an;
-    if (lit) {
-      var pt = now && popAt ? (now - popAt) / 380 : 1;
-      var sc = pt < 1 && pt >= 0 ? 1 + 0.32 * Math.pow(1 - pt, 3) : 1;
-      // Awake: the ring holds, a lamp burns at its centre, and its signal
-      // goes out in rings, one after another. A relay, not a sun.
-      for (i = 0; i < 2; i++) {
-        var ph = (t * 0.42 + i * 0.5 + q.x * 0.013) % 1;
-        g.strokeStyle = rgba(e.b, (1 - ph) * 0.75); g.lineWidth = 1.7;
-        g.beginPath(); g.arc(q.x, q.y, R + 1.5 + ph * 11, 0, Math.PI * 2); g.stroke();
-      }
-      g.fillStyle = rgba(e.b, 0.16);
-      g.beginPath(); g.arc(q.x, q.y, (R - 1.4) * sc, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = e.b; g.lineWidth = 3.2;
-      handRing(g, q.x, q.y, (R - 1.4) * sc, Math.round(q.x * 7 + q.y * 13)); g.stroke();
-      g.fillStyle = rgba(e.b, 0.45);
-      g.beginPath(); g.arc(q.x, q.y, 7.5 * sc, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#FFF6D8';
-      g.beginPath(); g.arc(q.x, q.y, 3.4 * sc, 0, Math.PI * 2); g.fill();
-    } else {
-      // Asleep: a ring breathing slowly, a dial inside it barely turning.
-      var breath = now ? Math.sin(now * 0.0026 + q.x) * 0.9 : 0;
-      g.strokeStyle = rgba(e.fg, 0.92); g.lineWidth = 2.3;
-      handRing(g, q.x, q.y, R - 1.4 + breath * 0.6, Math.round(q.x * 7 + q.y * 13)); g.stroke();
-      // the relay itself: a small glint that slowly brightens and dims
-      var gl = 4.2 + (now ? Math.sin(now * 0.0031 + q.y) * 0.8 : 0);
-      g.fillStyle = e.fg;
-      g.beginPath();
-      g.moveTo(q.x, q.y - gl); g.quadraticCurveTo(q.x + 0.5, q.y - 0.5, q.x + gl, q.y); g.quadraticCurveTo(q.x + 0.5, q.y + 0.5, q.x, q.y + gl);
-      g.quadraticCurveTo(q.x - 0.5, q.y + 0.5, q.x - gl, q.y); g.quadraticCurveTo(q.x - 0.5, q.y - 0.5, q.x, q.y - gl);
-      g.fill();
-    }
+    var R = game.level.beaconR, pt = lit && now && popAt ? (now - popAt) / 380 : 1, sc = pt < 1 && pt >= 0 ? 1 + 0.32 * Math.pow(1 - pt, 3) : 1;
+    solid(g, function (g) {
+      tinRing(g, q.x, q.y, (R - 2) * sc, 5.4, lit);
+      if (lit) return;
+      // a glint runs round the grey tin, so the eye finds the ring
+      var an = (now ? now * 0.0011 : 0) + q.x;
+      g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.7; g.lineCap = 'round';
+      g.beginPath(); g.arc(q.x, q.y, R - 2.3, an, an + 0.6); g.stroke();
+    });
   }
 
   // A warp gate: a dark hole in the sky with a swirl turning in it, and chevrons leaving it the way it throws.
@@ -1017,7 +1039,7 @@
     g.lineCap = 'round'; g.lineJoin = 'round';
     var zones = level.zones || [];
     for (i = 0; i < zones.length; i++) if (zones[i].type === 'wind') drawWind(g, zones[i], e, now, k);
-    // After a win the gold line sweeps along the flight and the misses recede.
+    // After a win the red line sweeps along the flight and the misses recede.
     var wk = 1;
     if (now && game.winAt) {
       var wt = (now - game.winAt) / 900;
@@ -1047,7 +1069,7 @@
       }
     }
 
-    // After a loss: a flight that works, as a dotted gold line.
+    // After a loss: a flight that works, as a dotted line.
     if (game.failed && game.reveal) {
       var rk = 1;
       if (now && game.revealAt) {
@@ -1142,8 +1164,9 @@
     var live = fl || (game.solved ? { sim: shots[shots.length - 1], step: shots[shots.length - 1].endStep, won: true } : null);
     if (live && live.step > 0) {
       var won = live.won || (live.sim.end === 'win' && live.step >= live.sim.endStep);
-      var trail = lookNow('trail');
-      if (!won || wk < 1) {
+      var trail = lookNow('trail'), strip = trail === 'line';
+      if (strip && (!won || wk < 1)) solid(g, function (g) { tinTrail(g, live.sim, live.step, 6.8, lineTin()); });
+      else if (!won || wk < 1) {
         g.save();
         g.strokeStyle = e.fg; g.lineWidth = 2.6;
         trailStyle(g, e, trail);
@@ -1152,11 +1175,8 @@
         if (trail === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.6; g.stroke(); }
         g.restore();
       }
-      if (won) {
-        g.strokeStyle = e.b; g.lineWidth = 3.4;
-        tracePath(g, live.sim.path, 0, Math.max(2, Math.floor(live.step * wk)), 2, live.sim.warps);
-        g.stroke();
-      } else if (fl && live.step > 4) {
+      if (won) solid(g, function (g) { tinTrail(g, live.sim, Math.max(2, Math.floor(live.step * wk)), 5.4, onTin()); });
+      else if (fl && live.step > 4 && !strip) {
         // A heavier stroke just behind the probe: the wet end of the line.
         if (trail === 'comet') {
           var tail = [], tp = live.sim.path, ti, tx, ty;
@@ -1224,7 +1244,7 @@
     im.onload = function () {
       var c = document.createElement('canvas'); c.width = wide; c.height = Math.round(wide * im.height / im.width);
       var cg = c.getContext('2d', { willReadFrequently: true }); cg.drawImage(im, 0, 0, c.width, c.height);
-      ART[name] = name === 'clouds' || name === 'pad' ? c : { w: c.width, h: c.height, px: cg.getImageData(0, 0, c.width, c.height) };
+      ART[name] = /^(clouds|pad|moon|name)$/.test(name) ? c : { w: c.width, h: c.height, px: cg.getImageData(0, 0, c.width, c.height) };
       artHere(name);
     };
     im.src = src;
@@ -1234,7 +1254,7 @@
     artVer++;
     if (!booted) { bootDone(name); return; }
     var own = byId(BODIES, lookNow('body'));
-    if (name === own.art || (own.docked && name === own.docked.art) || /^(booster|clouds|pad|mural-.*)$/.test(name)) {
+    if (name === own.art || (own.docked && name === own.docked.art) || /^(booster|clouds|pad|moon|mural-.*)$/.test(name)) {
       paintBackdrop(); paintCountShip(); requestFrame();
       if (homeOn) { fillHome(); paintHome(); }
     }
@@ -1247,7 +1267,7 @@
   var booted = false, bootLeft = {}, bootTimer = 0;
   function bootDone(name) { delete bootLeft[name]; if (!booted && !Object.keys(bootLeft).length) bootEnd(); }
   function bootStart() {
-    var Bd = byId(BODIES, lookNow('body')), P = byId(PAINTS, lookNow('paint')), need = ['font', 'station', 'tunnel', 'booster', 'clouds', 'pad', Bd.art];
+    var Bd = byId(BODIES, lookNow('body')), P = byId(PAINTS, lookNow('paint')), need = ['font', 'station', 'tunnel', 'booster', 'clouds', 'pad', 'moon', 'name', Bd.art];
     if (Bd.docked) need.push(Bd.docked.art);
     var Z = BOARD ? prizeFor(game.date) : null;                                  // the little rocket in the prize strip
     if (P.mural) need.push('mural-' + P.mural);
@@ -1256,7 +1276,7 @@
     bootTimer = setTimeout(bootEnd, 6000);          // never wait longer than this, whatever is missing
     if (stationOk || stationLost) delete bootLeft.station;
     if (TUNNEL.ok || TUNNEL.lost) delete bootLeft.tunnel;
-    if (document.fonts && document.fonts.load) { var f = function () { bootDone('font'); }; document.fonts.load('600 20px Jost').then(f, f); } else delete bootLeft.font;
+    if (document.fonts && document.fonts.load) { var f = function () { bootDone('font'); }; Promise.all([document.fonts.load('600 20px Barlow'), document.fonts.load('500 20px Barlow'), document.fonts.load('700 30px "Barlow Condensed"')]).then(f, f); } else delete bootLeft.font;
     need.forEach(function (n) { if (ART_SRC[n]) loadArt(n, ART_SRC[n][0], ART_SRC[n][1]); });
     muralAt(P); if (Z) muralAt(Z);
     bootDone('');
@@ -1303,7 +1323,7 @@
     return function (u, v) { var x = Math.max(0, Math.min(a.w - 1, Math.round(u * a.w))), y = Math.max(0, Math.min(a.h - 1, Math.round(a.h / 2 + v * a.w))), o = (y * a.w + x) * 4, d = a.px.data; return [d[o], d[o + 1], d[o + 2]]; };
   }
   function rocketSprite(e, P, Bd) {
-    var mural = muralAt(P), key = 'r|' + (mural ? 'm' : '') + '|' + Bd.id + '|' + P.id + '|' + e.fg + e.a + e.b + e.ink, asp = ART[Bd.art].w / ART[Bd.art].h;
+    var mural = muralAt(P), key = 'r|' + (mural ? 'm' : '') + '|' + Bd.id + '|' + P.id + '|' + e.fg + e.a + e.gold + e.ink, asp = ART[Bd.art].w / ART[Bd.art].h;
     if (artTint[key]) return artTint[key];
     var hull = paintRgb(e, P.hull), nose = paintRgb(e, P.nose), fin = paintRgb(e, P.fin), rim = P.rim ? paintRgb(e, P.rim) : P.hull === 'fg' ? fin : paintRgb(e, 'fg');
     var stripe = P.stripes ? paintRgb(e, P.stripes) : null, check = P.checks ? paintRgb(e, P.checks) : null, glass = P.win === 'ink' ? null : paintRgb(e, P.win);
@@ -1327,7 +1347,7 @@
     });
   }
   function boosterSprite(e, B, P) {
-    var mural = muralAt(P), colKey = B.col || P.fin, key = 'b|' + (mural ? P.mural : '') + '|' + colKey + '|' + (B.band || '') + '|' + e.fg + e.a + e.b + e.ink;
+    var mural = muralAt(P), colKey = B.col || P.fin, key = 'b|' + (mural ? P.mural : '') + '|' + colKey + '|' + (B.band || '') + '|' + e.fg + e.a + e.gold + e.ink;
     if (artTint[key]) return artTint[key];
     var col = paintRgb(e, colKey), band = B.band ? paintRgb(e, B.band) : null;
     return tintArt('booster', key, function (r, g, b, fx, fy, d, o) {
@@ -1337,7 +1357,7 @@
     });
   }
   // What there is to load, and how wide it is kept.
-  var ART_SRC = { rocket: ['art/rocket.webp', 440], needle: ['art/rocket-needle.webp', 500], capsule: ['art/rocket-capsule.webp', 400], booster: ['art/booster.webp', 200], clouds: ['art/clouds.webp', 256], pad: ['art/pad.webp', 256] };
+  var ART_SRC = { rocket: ['art/rocket.webp', 440], needle: ['art/rocket-needle.webp', 500], capsule: ['art/rocket-capsule.webp', 400], booster: ['art/booster.webp', 200], clouds: ['art/clouds.webp', 256], pad: ['art/pad.webp', 256], moon: ['art/moon.webp', 520], name: ['art/name.webp', 1320] };
   ['moonrocket', 'lander', 'landerfold', 'redstone', 'plane', 'apollo', 'sls', 'shuttle'].forEach(function (n) { ART_SRC[n] = ['art/rocket-' + n + '.webp', n.indexOf('lander') === 0 ? 420 : 600]; });
   // The launch pad the rocket stands and turns on: the painted tin one, or a plain ring until it has loaded.
   function drawPad(g, e, x, y, r, k) {
@@ -1535,25 +1555,25 @@
     { id: 'classic', name: 'Factory', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', how: '', ok: function () { return true; } },
     { id: 'bluebird', name: 'Pale blue', hull: '#F5F0E1', nose: '#2B6FD6', fin: '#2B6FD6', win: 'ink', stripes: '#2B6FD6', how: '', ok: function () { return true; } },
     { id: 'mint', name: 'Little green', hull: '#DFF5E6', nose: '#1E9E7A', fin: '#1E9E7A', win: 'ink', how: '', ok: function () { return true; } },
-    { id: 'sunday', name: 'Sunday best', hull: 'fg', nose: 'b', fin: 'b', win: 'ink', how: 'Finish all 8 levels in a day.', ok: function (s) { return s.cleared >= 1; } },
+    { id: 'sunday', name: 'Sunday best', hull: 'fg', nose: 'gold', fin: 'gold', win: 'ink', how: 'Finish all 8 levels in a day.', ok: function (s) { return s.cleared >= 1; } },
     { id: 'racer', name: 'Grand Tour', hull: 'fg', nose: 'a', fin: 'a', win: 'ink', stripes: 'a', how: 'Finish all 8, 3 days in a row.', ok: function (s) { return s.best >= 3; } },
     { id: 'pilot', name: 'Test pilot', hull: 'fg', nose: 'ink', fin: 'ink', win: 'ink', checks: 'ink', how: 'Finish all 8 on 5 days.', ok: function (s) { return s.cleared >= 5; } },
-    { id: 'night', name: 'Night flight', hull: 'ink', nose: 'b', fin: 'fg', win: 'b', edge: 'fg', how: 'Finish all 8 in 20 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 20; } },
-    { id: 'candy', name: 'Sunbeam', hull: 'a', nose: 'fg', fin: 'b', win: 'ink', stripes: 'fg', how: 'Finish all 8, 7 days in a row.', ok: function (s) { return s.best >= 7; } },
+    { id: 'night', name: 'Night flight', hull: 'ink', nose: 'gold', fin: 'fg', win: 'gold', edge: 'fg', how: 'Finish all 8 in 20 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 20; } },
+    { id: 'candy', name: 'Sunbeam', hull: 'a', nose: 'fg', fin: 'gold', win: 'ink', stripes: 'fg', how: 'Finish all 8, 7 days in a row.', ok: function (s) { return s.best >= 7; } },
     { id: 'flamingo', name: 'Venus', hull: '#FF9DBB', nose: '#FBEFE3', fin: '#C22C74', win: 'ink', how: 'Finish all 8, 2 days in a row.', ok: function (s) { return s.best >= 2; } },
     { id: 'bumble', name: 'Pioneer', hull: '#F6C453', nose: '#1C2230', fin: '#1C2230', win: 'ink', stripes: '#1C2230', how: 'Finish all 8 on 10 days.', ok: function (s) { return s.cleared >= 10; } },
-    { id: 'shadow', name: 'Shadow', hull: '#14151C', nose: '#FF8A2B', fin: '#FF8A2B', win: 'b', edge: '#FF8A2B' },
+    { id: 'shadow', name: 'Shadow', hull: '#14151C', nose: '#FF8A2B', fin: '#FF8A2B', win: 'gold', edge: '#FF8A2B' },
     { id: 'shield', name: 'Heat shield', hull: '#F7F3EA', nose: '#2A2A2E', fin: '#E2572B', win: 'ink', stripes: '#E2572B' },
     { id: 'solar', name: 'Solar wind', hull: '#FFE9A8', nose: '#F08A1C', fin: '#F08A1C', win: 'ink', stripes: '#F08A1C' },
     { id: 'farside', name: 'Far side', hull: '#B9BBC2', nose: '#5B5E6B', fin: '#5B5E6B', win: 'ink' },
     { id: 'mirror', name: 'Gold mirror', hull: '#E8B93A', nose: '#7A4E12', fin: '#F5F0E1', win: 'ink', checks: '#7A4E12' },
     { id: 'moondust', name: 'Moon dust', hull: '#E6E2D6', nose: '#8E8B82', fin: '#8E8B82', win: 'ink', stripes: '#8E8B82' },
-    { id: 'neptune', name: 'Neptune', hull: '#3D6BE0', nose: '#BFE0FF', fin: '#BFE0FF', win: 'b' },
+    { id: 'neptune', name: 'Neptune', hull: '#3D6BE0', nose: '#BFE0FF', fin: '#BFE0FF', win: 'gold' },
     { id: 'jupiter', name: 'Jupiter', hull: '#E7C9A0', nose: '#B5532C', fin: '#B5532C', win: 'ink', stripes: '#B5532C' },
-    { id: 'eclipse', name: 'Eclipse', hull: '#22242E', nose: '#F5F0E1', fin: '#F5F0E1', win: 'b', edge: '#F5F0E1' },
+    { id: 'eclipse', name: 'Eclipse', hull: '#22242E', nose: '#F5F0E1', fin: '#F5F0E1', win: 'gold', edge: '#F5F0E1' },
     { id: 'tail', name: 'Comet tail', hull: '#EAFBF4', nose: '#35C9B0', fin: '#8BE3F2', win: 'ink' },
     { id: 'mercury', name: 'Mercury', hull: '#C9CDD3', nose: '#E0A23B', fin: '#E0A23B', win: 'ink', checks: '#6B6F78' },
-    { id: 'deep', name: 'Deep space', hull: '#2B1E57', nose: '#C8B8FF', fin: '#C8B8FF', win: 'b', edge: '#C8B8FF' },
+    { id: 'deep', name: 'Deep space', hull: '#2B1E57', nose: '#C8B8FF', fin: '#C8B8FF', win: 'gold', edge: '#C8B8FF' },
     { id: 'polar', name: 'Polar', hull: '#FFFFFF', nose: '#2B8FD6', fin: '#D8412C', win: 'ink', stripes: '#2B8FD6' },
     { id: 'halley', name: 'Halley', hull: '#F5F0E1', nose: '#6B3FA0', fin: '#6B3FA0', win: 'ink', stripes: '#F2A900' },
     { id: 'record', name: 'Golden record', end: true, hull: '#E3B341', nose: '#1C2230', fin: '#F5F0E1', win: 'ink', stripes: '#9A6B14', how: 'Find Voyager 1.', ok: function () { return !!(store.trip && store.trip.end); } },
@@ -1562,9 +1582,9 @@
     { id: 'ch-flybys', name: 'Mariner', ch: 'flybys', hull: '#DDE3EA', nose: '#2D4A8A', fin: '#2D4A8A', win: 'ink', stripes: '#E2572B', how: 'Finish the chapter \u201CFlybys\u201D in Space facts.', ok: function () { return chapterDone('flybys'); } },
     { id: 'ch-planets', name: 'Saturn', ch: 'planets', hull: '#E9D6A6', nose: '#B8742A', fin: '#8A5A2B', win: 'ink', stripes: '#B8742A', how: 'Finish the chapter \u201CPlanets and moons\u201D in Space facts.', ok: function () { return chapterDone('planets'); } },
     { id: 'ch-sun', name: 'Corona', ch: 'sun', hull: '#FFB23E', nose: '#FFF3C4', fin: '#E2572B', win: 'ink', stripes: '#FFF3C4', how: 'Finish the chapter \u201CAround the Sun\u201D in Space facts.', ok: function () { return chapterDone('sun'); } },
-    { id: 'ch-strange', name: 'Wormhole', ch: 'strange', hull: '#2A1E4F', nose: '#7DE3E1', fin: '#7DE3E1', win: 'b', edge: '#7DE3E1', stripes: '#C77DFF', how: 'Finish the chapter \u201CStrange things\u201D in Space facts.', ok: function () { return chapterDone('strange'); } },
+    { id: 'ch-strange', name: 'Wormhole', ch: 'strange', hull: '#2A1E4F', nose: '#7DE3E1', fin: '#7DE3E1', win: 'gold', edge: '#7DE3E1', stripes: '#C77DFF', how: 'Finish the chapter \u201CStrange things\u201D in Space facts.', ok: function () { return chapterDone('strange'); } },
     { id: 'ch-far', name: 'Andromeda', ch: 'far', hull: '#5B3FA8', nose: '#F4B6D8', fin: '#F4B6D8', win: 'ink', stripes: '#CFE3FF', how: 'Finish the chapter \u201CGravity and distance\u201D in Space facts.', ok: function () { return chapterDone('far'); } },
-    { id: 'brass', name: 'Brass band', pack: true, hull: 'b', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
+    { id: 'brass', name: 'Brass band', pack: true, hull: 'gold', nose: 'ink', fin: 'ink', win: 'ink', stripes: 'ink', how: 'Supporter set', ok: backer },
     { id: 'hotrod', name: 'Hot rod', pack: true, hull: 'a', nose: 'ink', fin: 'ink', win: 'ink', checks: 'fg', how: 'Supporter set', ok: backer }
   ];
   // One of these is the prize each week, in turn, for finishing that week in the top 10. Each is a mural around the whole rocket
@@ -1574,9 +1594,9 @@
   var PRIZES = [
     { id: 'wk-pennant', name: 'Nebula', mural: 'nebula', hull: '#8A1FA0', nose: '#FF8A3C', fin: '#12A7C4', win: 'ink', sparks: ['#FF8A3C', '#F0357F', '#9CF7E4'] },
     { id: 'wk-ice', name: 'Ice comet', mural: 'ice', hull: '#1670B8', nose: '#BFF4FF', fin: '#6FD0F2', win: 'ink', sparks: ['#FFFFFF', '#8FEBFF', '#BFF4FF'] },
-    { id: 'wk-ember', name: 'Ember', mural: 'ember', hull: '#E2420F', nose: '#FFD23C', fin: '#1E1418', win: 'b', sparks: ['#FFD23C', '#FF8A12', '#FF4A1C'] },
+    { id: 'wk-ember', name: 'Ember', mural: 'ember', hull: '#E2420F', nose: '#FFD23C', fin: '#1E1418', win: 'gold', sparks: ['#FFD23C', '#FF8A12', '#FF4A1C'] },
     { id: 'wk-orchid', name: 'Orchid', mural: 'orchid', hull: '#43107A', nose: '#FF6FA0', fin: '#8D6BFF', win: 'ink', sparks: ['#FFD3F4', '#E24BC4', '#FFD23C'] },
-    { id: 'wk-lime', name: 'Aurora', mural: 'aurora', hull: '#14D98B', nose: '#7A2BE0', fin: '#07223C', win: 'b', sparks: ['#A8FF3E', '#3EFFC0', '#B03CFF'] },
+    { id: 'wk-lime', name: 'Aurora', mural: 'aurora', hull: '#14D98B', nose: '#7A2BE0', fin: '#07223C', win: 'gold', sparks: ['#A8FF3E', '#3EFFC0', '#B03CFF'] },
     { id: 'wk-royal', name: 'High tide', mural: 'tide', hull: '#1C6BE0', nose: '#F4EBD2', fin: '#081A4E', win: 'ink', sparks: ['#F2C14E', '#FFFFFF', '#39C0EE'] }
   ];
   PRIZES.forEach(function (p) { p.prize = true; p.how = 'Top 10 in its week.'; p.ok = wonPrize(p.id); });
@@ -1586,7 +1606,7 @@
     { id: 'twin', name: 'Twin', len: 3.4, wid: 1.2, how: '', ok: function () { return true; } },
     { id: 'darts', name: 'Darts', len: 4.6, wid: 0.95, tip: 'point', how: 'Play on 3 days.', ok: function (s) { return s.played >= 3; } },
     { id: 'heavy', name: 'Heavy lifters', len: 4.1, wid: 1.7, band: 'fg', how: 'Finish all 8 on 2 days.', ok: function (s) { return s.cleared >= 2; } },
-    { id: 'tanks', name: 'Gold tanks', len: 3.6, wid: 1.35, col: 'b', band: 'ink', how: 'Finish all 8 in 24 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 24; } },
+    { id: 'tanks', name: 'Gold tanks', len: 3.6, wid: 1.35, col: 'gold', band: 'ink', how: 'Finish all 8 in 24 tries or fewer.', ok: function (s) { return s.bestRun > 0 && s.bestRun <= 24; } },
     // four: two on each side
     { id: 'four', name: 'Four-pack', place: 1, four: true, len: 3.3, wid: 0.95 },
     { id: 'long', name: 'Long tanks', len: 6, wid: 1, col: 'fg', band: 'a', ok: function () { return false; } },
@@ -2010,7 +2030,8 @@
     g.lineCap = 'round';
     g.strokeStyle = e.fg; g.lineWidth = 2.6;
     trailStyle(g, e, id);
-    g.beginPath(); g.moveTo(8, 58); g.quadraticCurveTo(44, 56, 60, 24); g.stroke();
+    var arc = function () { g.beginPath(); g.moveTo(8, 58); g.quadraticCurveTo(44, 56, 60, 24); g.stroke(); };
+    if (id === 'line') tin(g, arc, 5, lineTin()); else arc();
     if (id === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.6; g.stroke(); }
     g.setLineDash([]);
     if (id === 'comet') {
@@ -2026,7 +2047,7 @@
     else if (kind === 'boost') drawProbe(g, e, 42, 36, 0.78, -0.62, 5, item, 0, null, 3);
     else if (kind === 'trail') trailSample(g, e, item.id);
     else if (kind === 'ring') {
-      g.strokeStyle = e.b; g.lineWidth = 2.2; g.beginPath(); g.arc(44, 34, 9, 0, Math.PI * 2); g.stroke();
+      tinRing(g, 44, 34, 9, 4, true);
       ringFx(g, e, 44, 34, 9, 20, 0.4, item.id);
     } else {
       var at = exitFx(g, e, { x: 6, y: 62, ux: 0.78, uy: -0.62 }, 0.26, item.id);
@@ -2265,7 +2286,8 @@
     if (!leaving) {
       g.save(); g.lineCap = 'round'; g.strokeStyle = e.fg; g.lineWidth = 3.2;
       trailStyle(g, e, id); g.lineDashOffset = tt * 46;
-      g.beginPath(); g.moveTo(tx - w * 0.62, ty + h * 0.3); g.quadraticCurveTo(tx - K * z * 7, ty + h * 0.2 * z, tx, ty); g.stroke();
+      var way = function () { g.beginPath(); g.moveTo(tx - w * 0.62, ty + h * 0.3); g.quadraticCurveTo(tx - K * z * 7, ty + h * 0.2 * z, tx, ty); g.stroke(); };
+      if (id === 'line') tin(g, way, 9, lineTin()); else way();
       if (id === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.8; g.stroke(); }
       g.setLineDash([]);
       if (id === 'comet') {
@@ -2277,7 +2299,7 @@
     }
     if (stageFx && stageFx.kind === 'ring') {
       var s = (0.5 - span(fu, 0.16, 0.84)) * w * 1.5, qx = rx + ux * s, qy = ry + uy * s, R = K * z * 5.6;
-      g.setLineDash([]); g.strokeStyle = e.b; g.lineWidth = 3; g.beginPath(); g.arc(qx, qy, R, 0, Math.PI * 2); g.stroke();
+      tinRing(g, qx, qy, R, 6, fu > 0.5);
       if (fu > 0.5) {
         if (!stageFx.rang) { stageFx.rang = true; sound('beacon', 3); }
         ringFx(g, e, qx, qy, R, R * 2.2, span(fu, 0.5, 0.84), stageFx.id);
@@ -2569,15 +2591,16 @@
     wg.setTransform(1, 0, 0, 1, 0, 0);
     wg.clearRect(0, 0, waxC.width, waxC.height);
     wg.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
-    heldProbes = []; waxG = wg;
+    heldProbes = []; heldTin = []; waxG = wg;
     drawPlay(wg, game.ed, { aim: game.state === 'aim', flight: game.flight, sling: drag && drag.sling ? drag : null, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
-    var held = heldProbes; heldProbes = null; waxG = null;
+    var held = heldProbes, strips = heldTin; heldProbes = heldTin = null; waxG = null;
     wg.setTransform(1, 0, 0, 1, 0, 0);
     wg.globalCompositeOperation = 'destination-in';
     wg.fillStyle = waxGrain(wg);
     wg.fillRect(0, 0, waxC.width, waxC.height);
     wg.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(waxC, 0, 0); ctx.restore();
+    for (var ts = 0; ts < strips.length; ts++) { ctx.save(); strips[ts](ctx); ctx.restore(); }
     for (var hp = 0; hp < held.length; hp++) drawProbe.apply(null, [ctx].concat(held[hp]));
     if (coach && coach.step === 'aim' && game.state === 'aim' && !drag && !openSheet) drawCoach(ctx, game.ed, reduceMotion ? 0 : now);
     drawFx(ctx, game.ed, now);
@@ -2801,7 +2824,7 @@
     requestFrame();
   }
 
-  // The power bar: where the knob sits, and the gold mark once it is earned.
+  // The power bar: where the knob sits, and the red mark once it is earned.
   function powerShare(speed) { return (speed - C.VMIN) / (C.VMAX - C.VMIN); }
   function syncPower() {
     var p = powerShare(speedOf(game.aim));
@@ -2816,7 +2839,7 @@
   }
   function setPower(p) {
     if (game.state !== 'aim') return;
-    // The gold mark is easy to land on.
+    // The red mark is easy to land on.
     if (hinted()) { var m = powerShare(speedOf(game.level.solution)); if (Math.abs(p - m) < 0.02) p = m; }
     p = p < 0 ? 0 : (p > 1 ? 1 : p);
     var sp = C.VMIN + p * (C.VMAX - C.VMIN), cur = speedOf(game.aim);
@@ -3084,6 +3107,7 @@
     else if (BOARD && rec.sent === true && !board) loadBoard();
     showSheet('sheet-result');
     skyResult();
+    setTimeout(function () { if (!$('sheet-result').hidden) sendMake(); }, 1400);
   }
   // One headline, one line and a short list, each thing with its own small picture. He asked for those ("we're just missing like minor
   // icons for the results of the day"). Numbers and forms live where they belong: the days in the Logbook, the name in the Ranking.
@@ -3115,7 +3139,7 @@
     var news = freshLooks().filter(function (x) { return todays.indexOf(x.fact) < 0 && chaps.indexOf(x.ch) < 0 && x !== prize; });
     if (news.length) row(news[0], news.length === 1 ? say(news[0].kind === 'body' ? news[0].name : partShort(news[0])) : inTongue(news.length + ' new parts', news.length + ' neue Teile'), inTongue('New for your rocket', 'Neu für deine Rakete'), hangar);
     if (BOARD) {
-      var r = row('<svg viewBox="0 0 34 30"><path d="M1 17h10v12H1z" fill="#C9CDD3"/><path d="M12 6h10v23H12z" fill="#FFD25A"/><path d="M23 21h10v8H23z" fill="#D08B52"/></svg>', '', '', function () { showBoard(true); });
+      var r = row('<svg viewBox="0 0 34 30"><path d="M1 17h10v12H1z" fill="#F5EAD2"/><path d="M12 6h10v23H12z" fill="#DE4826"/><path d="M23 21h10v8H23z" fill="#9AA5A9"/></svg>', '', '', function () { showBoard(true); });
       r.id = 'result-rank'; r.querySelector('strong').removeAttribute('data-keep');
     }
     boardEdit = false;
@@ -3152,7 +3176,7 @@
   function say(t) { var L = window.FlybyLang; return L && L.t ? L.t(t) : t; }
   var cardNow = '';
   function fitText(g, text, weight, size, max) {
-    for (; size > 18; size -= 2) { g.font = weight + ' ' + size + 'px Jost, Futura, sans-serif'; if (g.measureText(text).width <= max) break; }
+    for (; size > 18; size -= 2) { g.font = weight + ' ' + size + 'px ' + (weight > 600 ? FACE_BIG : FACE); if (g.measureText(text).width <= max) break; }
     return size;
   }
   // The card is a photo print: the real picture, what it shows and who took it, the chapter and its six facts. Nothing else.
@@ -3165,10 +3189,10 @@
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     var cap = say(ch.cap);
     g.fillStyle = soft; fitText(g, cap, 500, 28, pw); g.fillText(cap, px, 862);
-    g.font = '500 24px Jost, Futura, sans-serif'; g.fillText(say('Photo: ' + ch.credit), px, 898);
+    g.font = '500 24px ' + FACE; g.fillText(say('Photo: ' + ch.credit), px, 898);
     g.fillStyle = ink; var title = say(ch.name);
     fitText(g, title, 700, 92, pw); g.fillText(title, px, 1010);
-    var line = say('All six space facts of this chapter, found in Flyby.');
+    var line = say('All six space facts of this chapter, found in Moonerang.');
     g.fillStyle = soft; fitText(g, line, 500, 32, pw); g.fillText(line, px, 1066);
     g.fillStyle = ink;
     for (i = 0; i < ch.facts.length; i++) {
@@ -3179,7 +3203,7 @@
     var day = (store.chapters && store.chapters[ch.id]) || dayKey(today()), dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
     var left = (store.name ? store.name + ' \u00B7 ' : '') + (dm ? dm[3] + '.' + dm[2] + '.' + dm[1] : '');
     g.fillStyle = ink; fitText(g, left, 600, 28, 520); g.fillText(left, px, 1314);
-    g.textAlign = 'right'; g.font = '600 28px Jost, Futura, sans-serif'; g.fillText('dunneworks.github.io/flyby', px + pw, 1314);
+    g.textAlign = 'right'; g.font = '600 28px ' + FACE; g.fillText(playAt(), px + pw, 1314);
     g.textAlign = 'left';
   }
   function showCard(id) {
@@ -3188,7 +3212,7 @@
     drawCard(c, ch);
     c.setAttribute('aria-label', 'Card: ' + ch.name + '. ' + ch.cap + '.');
     // once more when the typeface is surely there
-    if (document.fonts && document.fonts.load) document.fonts.load('700 92px Jost').then(function () { if (cardNow === id) drawCard(c, ch); }, function () { /* the fallback face will do */ });
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 92px "Barlow Condensed"'), document.fonts.load('500 32px Barlow')]).then(function () { if (cardNow === id) drawCard(c, ch); }, function () { /* the fallback face will do */ });
     // the lessons this chapter opened, and ESA's children's pages in the player's language
     var links = $('card-links'), de = document.documentElement.lang === 'de';
     links.textContent = '';
@@ -3203,12 +3227,12 @@
   $('card-back').addEventListener('click', function () { logTab('facts'); });
   // Share where the phone can share a picture (that is also how it gets saved or printed there); otherwise a plain download.
   $('card-save').addEventListener('click', function () {
-    var name = 'flyby-' + cardNow + '.png';
+    var name = 'moonerang-' + cardNow + '.png';
     $('card-pic').toBlob(function (b) {
       if (!b) return;
       var file = null;
       try { file = new File([b], name, { type: 'image/png' }); } catch (err) { file = null; }
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Flyby' }).catch(function () { /* closed without sharing */ }); return; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Moonerang' }).catch(function () { /* closed without sharing */ }); return; }
       var a = document.createElement('a'), u = URL.createObjectURL(b);
       a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
@@ -3616,10 +3640,10 @@
   $('help-board').hidden = !BOARD;
 
   var toastTimer = 0;
-  function toast(t, ms, pic) {
+  function toast(t, ms, pic, top) {
     if (STAND) return;   // facts and paints are for the full game; a stand visit has nowhere to keep them
     var el = $('toast');
-    el.textContent = '';
+    el.textContent = ''; el.style.top = top ? top + 'px' : '';
     el.classList.toggle('pic', !!pic);
     if (pic) { var p = document.createElement('span'); p.className = 'toast-pic'; p.innerHTML = pic; el.appendChild(p); }
     var w = document.createElement('span'); w.textContent = t; el.appendChild(w);
@@ -3829,6 +3853,9 @@
     requestFrame();
   });
 
+  // Somebody who came over from the first address (the script at the top of index.html) sees why the name is new.
+  if (window.__flybyMoved) setTimeout(function () { toast('Flyby is now called Moonerang. Your progress came along.', 5600, '', homeOn ? Math.round($('home-title').getBoundingClientRect().bottom + 14) : 0); }, 2200);      // below the name, which it talks about
+
   if (/[?&]thanks=flyby(&|$)/.test(location.search)) {
     store.supporter = true; saveStore();
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* the address just keeps its tail */ }
@@ -3836,7 +3863,6 @@
     setTimeout(function () { toast('Thank you. The supporter set is ready under My rocket.'); }, 1400);
   }
   $('btn-opening').addEventListener('click', function () { closeSheet(true); playOpening(); });
-  if (document.fonts && document.fonts.load) document.fonts.load('600 78px Jost');
 
   // ---------- Home: the station. You start here, and you dock here when the tour is done. ----------
   // ---------- How to play: four small films, painted with the game's own rocket, planets and sky ----------
@@ -3851,6 +3877,12 @@
     var dy = 3 * a * a * (p[3] - p[1]) + 6 * a * u * (p[5] - p[3]) + 3 * u * u * (p[7] - p[5]);
     var l = Math.sqrt(dx * dx + dy * dy) || 1;
     return { x: x, y: y, ux: dx / l, uy: dy / l };
+  }
+  // The same with the player's trail: the tin strip if they fly with the plain line.
+  function bezTrail(g, e, p, u0, u1, w) {
+    var id = lookNow('trail');
+    if (id === 'line') { tin(g, function () { bezLine(g, p, u0, u1); }, w, lineTin()); return; }
+    trailStyle(g, e, id); bezLine(g, p, u0, u1); g.setLineDash([]);
   }
   function bezLine(g, p, u0, u1) {
     g.beginPath();
@@ -3878,7 +3910,7 @@
   }
   var demoHit = (function () { var best = 0, bd = 1e9, s, q, dd; for (s = 0; s <= 200; s++) { q = bez(DEMO_FLY, s / 200); dd = (q.x - 105.5) * (q.x - 105.5) + (q.y - 26.7) * (q.y - 26.7); if (dd < bd) { bd = dd; best = s / 200; } } return best; }());
   function demoPad(g, e, x, y) { drawPad(g, e, x, y, 7.5, 0.8); }
-  function demoRing(g, e, x, y, lit) { g.setLineDash([]); g.strokeStyle = e.b; g.lineWidth = lit ? 3 : 2; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.stroke(); if (lit) { g.fillStyle = e.b; g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill(); } }
+  function demoRing(g, e, x, y, lit) { tinRing(g, x, y, 9, 3.6, lit); }
   var demoDraw = {
     // 1: turn the rocket, set the burn, launch
     1: function (g, e, u, now) {
@@ -3897,7 +3929,7 @@
           g.strokeStyle = rgba(e.fg, al); g.lineWidth = 1.6; g.beginPath(); g.arc(fx, 96, 7, 0, Math.PI * 2); g.stroke(); }
       } else {
         var f = span(u, 0.62, 0.92), dd = 170 * f * (0.35 + 0.65 * f);
-        g.setLineDash([]); g.strokeStyle = rgba(e.fg, 0.8); g.lineWidth = 1.8; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + ux * dd, sy + uy * dd); g.stroke();
+        if (dd > 1) tin(g, function () { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + ux * dd, sy + uy * dd); g.stroke(); }, 3, lineTin());
         drawProbe(g, e, sx + ux * dd, sy + uy * dd, ux, uy, f < 0.4 ? 7 : 0, false, now, null, 1.2);
       }
     },
@@ -3905,8 +3937,8 @@
     2: function (g, e, u, now) {
       var f = span(u, 0.08, 0.78), lit = f > demoHit, q = bez(DEMO_FLY, f);
       demoPad(g, e, 30, 92);
-      g.setLineDash([]); g.strokeStyle = e.fg; g.lineWidth = 1.8; g.lineCap = 'round'; bezLine(g, DEMO_FLY, 0, f);
-      demoRing(g, e, 105.5, 26.7, lit);
+      g.setLineDash([]); demoRing(g, e, 105.5, 26.7, lit);
+      if (f > 0.02) tin(g, function () { bezLine(g, DEMO_FLY, 0, f); }, 3, lineTin());
       if (lit) { var tr = span(u, 0.08 + demoHit * 0.7, 0.08 + demoHit * 0.7 + 0.22); if (tr < 1) ringFx(g, e, 105.5, 26.7, 9, 20, tr, lookNow('ring')); }
       if (f < 1) drawProbe(g, e, q.x, q.y, q.ux, q.uy, 0, false, now, null, 1.2);
     },
@@ -3928,7 +3960,7 @@
       for (j = 0; j < 3; j++) if (u > 0.08 + j * 0.14) { var x = 50 + j * 30; g.beginPath(); g.moveTo(x - 4, 32); g.lineTo(x + 4, 40); g.moveTo(x + 4, 32); g.lineTo(x - 4, 40); g.stroke(); }
       g.strokeStyle = rgba(e.fg, 0.3); g.lineWidth = 5; g.beginPath(); g.moveTo(28, 76); g.lineTo(132, 76); g.stroke();
       g.strokeStyle = e.fg; g.beginPath(); g.moveTo(28, 76); g.lineTo(kx, 76); g.stroke();
-      if (u > 0.5) { g.fillStyle = e.b; g.fillRect(101.5, 63, 5, 26); }
+      if (u > 0.5) { g.fillStyle = TIN.line.c; g.fillRect(100.3, 61.8, 7.4, 28.4); g.fillStyle = onTin().c; g.fillRect(101.8, 63.3, 4.4, 25.4); }
       g.fillStyle = e.fg; g.fillRect(kx - 5, 67, 10, 18);
     }
   };
@@ -4045,12 +4077,17 @@
     var room = box.height - 94, S = Math.max(0.4, Math.min(1.3, box.width / 400, room / 322));
     var cx = box.left + box.width * 0.385, cy = box.top + 46 + room * 0.5 - 50 * S;   // the station on the left, the rocket standing at its right, the planet below
     var planet = { x: cx - 62 * S, y: cy + 170 * S, r: 30 * S };
-    var hw = homeWorld(), worlds = [{ x: planet.x, y: planet.y, r: planet.r, kind: hw.kind, tint: hw.tint }];
+    var hw = homeWorld(); if (hw.kind === 1) planet.r *= 0.74;      // the line has to pass outside the ring
+    var worlds = [{ x: planet.x, y: planet.y, r: planet.r, kind: hw.kind, tint: hw.tint }];
     var real = !!(SPACE && SPACE.ok && SPACE.paint(sg, w, h, d, worlds, 41, rgb01(e.bg).map(function (x) { return x * 0.74; })));
     if (real) skyWash(sg, e, 5);
     else { sg.setTransform(1, 0, 0, 1, 0, 0); sg.fillStyle = e.bg; sg.fillRect(0, 0, c.width, c.height); }
-    homeGeo = { w: w, h: h, d: d, S: S, cx: cx, cy: cy, planet: planet, show: room > 70, box: box,
+    // the next stop throws its shadow on the sky; the Moon is a little bigger than the world under it
+    var moon = tripNow().n === 0 && !!ART.moon;
+    sg.setTransform(d, 0, 0, d, 0, 0); castShadows(sg, [{ x: planet.x, y: planet.y, r: planet.r * (moon ? 1.16 : 1) }]);
+    homeGeo = { w: w, h: h, d: d, moon: moon, S: S, cx: cx, cy: cy, planet: planet, show: room > 70, box: box,
       rocket: { x: dockWay().x * S, y: dockWay().y * S }, belly: { x: dockWay().line.x * S, y: dockWay().line.y * S }, ring: { x: -98 * S, y: -38 * S } };
+    homeGeo.line = homeWay(homeGeo);
     placePins();
     drawHome(performance.now());
     homeKick();
@@ -4091,6 +4128,21 @@
     });
   }
   function easeInOut(m) { return m < 0.5 ? 4 * m * m * m : 1 - Math.pow(-2 * m + 2, 3) / 2; }
+  // The line of the name. It comes in from the right, flies round the next stop and ends at the rocket in the dock: [x, y, how much it rides with the rocket].
+  function homeWay(G) {
+    var P = G.planet, S = G.S, R = 47 * S, tx = G.cx + G.belly.x, ty = G.cy + G.belly.y - 9 * S, y0 = P.y - R, y1 = P.y + R, out = [], i, q, a;
+    for (i = 0; i <= 26; i++) { q = bez([G.w + 30, y1 + 26 * S, G.w - 60 * S, y1 + 26 * S, P.x + 120 * S, y1, P.x, y1], i / 26); out.push([q.x, q.y, 0]); }
+    for (i = 1; i < 30; i++) { a = Math.PI * (0.5 + i / 30); out.push([P.x + Math.cos(a) * R, P.y + Math.sin(a) * R, 0]); }
+    for (i = 0; i <= 26; i++) { q = bez([P.x, y0, P.x + 90 * S, y0, tx, y0 + 12 * S, tx, ty], i / 26); out.push([q.x, q.y, i / 26]); }
+    return out;
+  }
+  // from and to run 0 to 1 along it, bob is how far the rocket has moved up or down.
+  function drawHomeLine(g, G, from, to, bob) {
+    var L = G.line, a = from * (L.length - 1), b = to * (L.length - 1); if (b - a < 0.5) return;
+    function at(u) { var i = Math.min(L.length - 2, Math.floor(u)), f = u - i, p = L[i], q = L[i + 1], k = p[2] + (q[2] - p[2]) * f; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f + bob * k * k]; }
+    var pts = [at(a)], i; for (i = Math.ceil(a + 0.01); i < b; i++) pts.push(at(i)); pts.push(at(b));
+    tin(g, function () { g.beginPath(); for (var n = 0; n < pts.length; n++) { if (n) g.lineTo(pts[n][0], pts[n][1]); else g.moveTo(pts[n][0], pts[n][1]); } g.stroke(); }, 12 * G.S, lineTin());
+  }
   function drawHome(now) {
     var G = homeGeo; if (!G) return;
     var g = $('home-sky').getContext('2d'), e = game.ed, tt = reduceMotion ? 0 : now / 1000, d = G.d, S = G.S, i, m = 0;
@@ -4126,6 +4178,12 @@
       mg.addColorStop(0, e.fg); mg.addColorStop(1, rgba(e.ink, 0.95));
       g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
     }
+    // the line, and the tin Moon while that is the next stop. When Play is pressed the rocket pulls the line in before it leaves.
+    if (G.show && !film) {
+      var inn = homeLeave && !reduceMotion ? easeInOut(span(now, homeLeave.t0, homeLeave.t0 + LEAVE_B)) : 0, grow = reduceMotion ? 1 : 1 - Math.pow(1 - span(now, homeLineT0, homeLineT0 + 1100), 3);
+      if (inn < 1) drawHomeLine(g, G, inn, grow, Math.sin(tt * 0.9) * 5 * S);
+    }
+    if (G.show && G.moon) { var mo2 = G.planet.r * 1.16; g.drawImage(ART.moon, G.planet.x - mo2, G.planet.y - mo2, mo2 * 2, mo2 * 2); }
     // the station rides up and down a little, with the rocket parked on its ring
     var by = Math.sin(tt * 0.9) * 5 * S, br = Math.sin(tt * 0.55 + 1) * 0.012, ca = Math.cos(br), sa = Math.sin(br);
     // Play was pressed: the tunnel lets go, the rocket floats sideways off it, the engine lights and it leaves upwards.
@@ -4323,7 +4381,7 @@
     var f4 = 1 - Math.pow(1 - span(t, FILM_C, FILM_D), 2.4);
     var P4 = [w * 0.3, h * 1.12, w * 0.55, h * 0.9, Tx - dx * 140 * K, Ty - dy * 140 * K, Tx, Ty], q = bez(P4, f4);
     g.save(); g.lineCap = 'round'; g.setLineDash([]);
-    g.strokeStyle = rgba(e.fg, 0.8 * (1 - f4)); g.lineWidth = 2.6; trailStyle(g, e, lookNow('trail')); bezLine(g, P4, Math.max(0, f4 - 0.45), f4);
+    g.strokeStyle = rgba(e.fg, 0.8 * (1 - f4)); g.lineWidth = 2.6; if (f4 < 1) bezTrail(g, e, P4, Math.max(0, f4 - 0.45 * (1 - f4)), f4, 9 * K);
     g.restore();
     drawDocked(g, e, W, q.x, q.y, f4 > 0.985 ? dx : q.ux, f4 > 0.985 ? dy : q.uy, 0, now, (3.4 * K) + (W.k * S - 3.4 * K) * f4);
   }
@@ -4362,7 +4420,7 @@
       u = 0.25 * easeInOut(f) + 0.75 * f; q = bez(P, u);
       g.strokeStyle = rgba(e.fg, 0.2); g.lineWidth = 1.2; g.beginPath(); g.arc(F.planet.x, F.planet.y, F.planet.r * 2.1, 0, Math.PI * 2); g.stroke();
       g.strokeStyle = rgba(e.fg, 0.12); g.beginPath(); g.arc(F.planet.x, F.planet.y, F.planet.r * 3, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = e.fg; g.lineWidth = 2.8; trailStyle(g, e, lookNow('trail')); bezLine(g, P, 0, u); g.setLineDash([]);
+      g.strokeStyle = e.fg; g.lineWidth = 2.8; bezTrail(g, e, P, 0, u, 10 * K);
       drawProbe(g, e, q.x, q.y, q.ux, q.uy, 0, true, now, null, 2.8 * K);
       filmSay('Planets bend your path.', Math.min(span(t, FILM_A + 250, FILM_A + 600), 1 - span(t, FILM_B - 380, FILM_B - 60)));
     } else if (t < FILM_C || !homeGeo || !homeGeo.show) {
@@ -4372,8 +4430,8 @@
       var ax = -0.15 * w, ay = 0.8 * h, bx = 1.15 * w, by = 0.04 * h, hit = FILM_B + (FILM_C - FILM_B) * 0.5, f3 = span(t, FILM_B, FILM_C);
       var qx = (ax + bx) / 2, qy = (ay + by) / 2, R = Math.min(w * 0.13, h * 0.075), ll = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)), vx = (bx - ax) / ll, vy = (by - ay) / ll;
       var rx3 = ax + (bx - ax) * f3, ry3 = ay + (by - ay) * f3, lit = t >= hit;
-      g.strokeStyle = e.fg; g.lineWidth = 2.8; trailStyle(g, e, lookNow('trail')); g.beginPath(); g.moveTo(ax, ay); g.lineTo(rx3, ry3); g.stroke(); g.setLineDash([]);
-      g.strokeStyle = e.b; g.lineWidth = lit ? 5 : 3.4; g.beginPath(); g.arc(qx, qy, R, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = e.fg; g.lineWidth = 2.8; bezTrail(g, e, [ax, ay, ax + (rx3 - ax) / 3, ay + (ry3 - ay) / 3, ax + (rx3 - ax) * 2 / 3, ay + (ry3 - ay) * 2 / 3, rx3, ry3], 0, 1, 12 * K);
+      tinRing(g, qx, qy, R, R * 0.3, lit);
       if (lit) {
         if (!F.rang.c) { F.rang.c = 1; sound('beacon', 3); }
         var tr = span(t, hit, hit + 620); if (tr < 1) ringFx(g, e, qx, qy, R, R * 2.4, tr, lookNow('ring'));
@@ -4536,7 +4594,7 @@
   setInterval(function () { if (endingDue() && !document.hidden && (homeOn || (openSheet && openSheet.id === 'sheet-result')) && !(elOpen && !elOpen.hidden)) maybeEnding(); }, 1200);
 
   // ---------- The Logbook: My sky ----------
-  // Every day played lights one real constellation (stars.js). The levels cleared light its stars, a first try turns them gold, and on a
+  // Every day played lights one real constellation (stars.js). The levels cleared light its stars, a first try turns them red, and on a
   // day that ran out of tries the rest stays dark. There are 88; after that they come round again and every star keeps its best result.
   // With each day goes its flight, one line, which can be flown again. The save only holds the last 45 days and an old launch means
   // nothing once the level maker has changed, so the finished line itself is kept, packed by the worker to about 1,300 letters a day.
@@ -4584,7 +4642,7 @@
     for (k in flights) if (k !== day && flights[k] && flights[k].c) used[flights[k].c] = (used[flights[k].c] || 0) + 1;
     for (i = 0; i < SKY.length; i++) {
       c = SKY[i]; cost = skyOff(c.ra, at) + c.rank * 3 + (c.dec < -38 ? 14 : c.dec < -25 ? 5 : 0) + (used[c.id] || 0) * 1000;
-      if (used[c.id] && skyStars(c).every(function (x) { return x === 2; })) cost += 100;         // all gold already: the others first
+      if (used[c.id] && skyStars(c).every(function (x) { return x === 2; })) cost += 100;         // all red already: the others first
       if (cost < low) { low = cost; best = c; }
     }
     return best ? best.id : '';
@@ -4643,16 +4701,16 @@
       g.beginPath(); g.moveTo(a[0] + dx * ga, a[1] + dy * ga); g.lineTo(b[0] - dx * gb, b[1] - dy * gb); g.stroke();
     });
     P.forEach(function (p, n) {
-      var r = p[2], ink = on[n] === 2 ? '#FFD66E' : CREAM, x = p[0], y = p[1];
+      var r = p[2], ink = on[n] === 2 ? TIN.star : CREAM, x = p[0], y = p[1];
       if (!lit(n)) { g.strokeStyle = rgba(CREAM, 0.42); g.lineWidth = 0.9; g.beginPath(); g.arc(x, y, Math.max(1.5, r * 0.7), 0, Math.PI * 2); g.stroke(); return; }
       if (on[n] === 2) r = Math.max(r * 1.1, 2.3 * k);
       var q = g.createRadialGradient(x, y, 0, x, y, r * 4); q.addColorStop(0, rgba(ink, on[n] === 2 ? 0.85 : 0.5)); q.addColorStop(0.35, rgba(ink, on[n] === 2 ? 0.3 : 0.14)); q.addColorStop(1, rgba(ink, 0));
       g.fillStyle = q; g.beginPath(); g.arc(x, y, r * 4, 0, Math.PI * 2); g.fill();
       if (S[n][2] < 2.4) { g.strokeStyle = rgba(ink, 0.7); g.lineWidth = 0.8; g.beginPath(); g.moveTo(x - r * 2.7, y); g.lineTo(x + r * 2.7, y); g.moveTo(x, y - r * 2.7); g.lineTo(x, y + r * 2.7); g.stroke(); }
-      g.fillStyle = on[n] === 2 ? '#FFD25A' : '#FFFFFF'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = on[n] === 2 ? '#FF7E57' : '#FFFFFF'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     });
     if (names) {
-      g.font = '500 13px Jost, Futura, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = rgba(CREAM, 0.92);
+      g.font = '500 14px ' + FACE; g.textBaseline = 'middle'; g.fillStyle = rgba(CREAM, 0.92);
       // each name goes where it covers the fewest lines and stars
       g.textAlign = 'left'; var put = [];
       c.nm.forEach(function (n) {
@@ -4686,7 +4744,7 @@
     var mine = skyMine(), box = $('sky-list'), turn = ++skyTurn, todo = [];
     box.textContent = '';
     $('sky-none').hidden = !!mine.length; $('sky-lede').hidden = !mine.length; $('sky-count').hidden = !mine.length;
-    $('sky-lede').textContent = mine.length >= SKY.length ? 'You have all 88. From now on every day brings one of them back, so stars that aren’t gold yet get another chance.' : 'Every day you play lights a real constellation. A first try turns its stars gold.';
+    $('sky-lede').textContent = mine.length >= SKY.length ? 'You have all 88. From now on every day brings one of them back, so stars that aren’t red yet get another chance.' : 'Every day you play lights a real constellation. A first try turns its stars red.';
     $('sky-count').textContent = mine.length + ' of ' + SKY.length;
     mine.forEach(function (m, i) {
       var b = skyMk('button', 'con' + (i ? '' : ' big')), c = skyMk('canvas'), w = skyMk('span', 'con-w');
@@ -4717,14 +4775,14 @@
     var draw = function () { var w = cv.clientWidth, h = cv.clientHeight; if (w && h) skyDraw(skyCanvas(cv, w, h), c, on, { x: 30, y: 22, w: w - 60, h: h - 50 }, h < 220 ? 1 : 1.25, null, true); };
     $('con-title').textContent = skyName(c);
     var what = inTongue(c.en ? 'The ' + c.en + '.' : '', c.de === c.la ? '' : 'Lateinisch ' + c.la + '.');
-    if (c.id === 'UMa') what += inTongue(' Its seven brightest stars are the Big Dipper.', ' Seine sieben hellsten Sterne sind der Große Wagen.');
+    if (c.id === 'UMa') what += inTongue(' Its seven brightest stars are the Big Dipper.', ' Seine sieben hellsten Sterne sind der Grosse Wagen.');
     $('con-what').textContent = (what + ' ' + skyWhen(c)).trim();
-    $('con-stars').textContent = (gold === n ? inTongue('All ' + n + ' stars are gold.', 'Alle ' + n + ' Sterne sind golden.') : inTongue(gold + ' of ' + n + (gold === 1 ? ' stars is gold.' : ' stars are gold.'), gold + ' von ' + n + (gold === 1 ? ' Sternen ist golden.' : ' Sternen sind golden.')))
+    $('con-stars').textContent = (gold === n ? inTongue('All ' + n + ' stars are red.', 'Alle ' + n + ' Sterne sind rot.') : inTongue(gold + ' of ' + n + (gold === 1 ? ' stars is red.' : ' stars are red.'), gold + ' von ' + n + (gold === 1 ? ' Sternen ist rot.' : ' Sternen sind rot.')))
       + (lit < n ? inTongue(' ' + (n - lit) + ' still dark.', ' ' + (n - lit) + (n - lit === 1 ? ' ist' : ' sind') + ' noch dunkel.') : '');
     var t = flightTally(k); $('con-day').textContent = dayLabel(keyDate(day)); $('con-tally').textContent = t;
     fitLog = function () { fitPic($('con-view'), cv, 1.05); draw(); };
     fitLog();
-    if (document.fonts && document.fonts.load) document.fonts.load('500 13px Jost').then(function () { if (skyNow === day && !$('con-view').hidden) draw(); }, function () { /* the fallback face will do */ });
+    if (document.fonts && document.fonts.load) document.fonts.load('500 13px Barlow').then(function () { if (skyNow === day && !$('con-view').hidden) draw(); }, function () { /* the fallback face will do */ });
   }
   $('con-back').addEventListener('click', function () { logTab('sky'); var id = flights[skyNow] && flights[skyNow].c, b = id && document.querySelector('#sky-list [data-con="' + id + '"]'); if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); } });
   $('con-fly').addEventListener('click', function () {
@@ -4765,6 +4823,60 @@
     g.drawImage(nightNow(B), 0, 0, w, h);
     if (S) skyDraw(g, S.c, S.on, B, NIGHT_K, null, true);
   }
+  // ---------- Send to a friend ----------
+  // The old share button said "Share result" and he wondered what the point was. So this one says what it does, and the picture
+  // has to make sense to somebody who has never seen the game: the flight, what it is called, how it went and where to play.
+  var PLAY_URL = 'https://moonerang.seandunne.ch/', SEND_W = 540, SEND_H = 675;
+  function playAt() { return PLAY_URL.replace(/^https:\/\/|\/$/g, ''); }
+  function sendLine() { var r = game.rec; return r.done === 'won' ? inTongue('All 8 levels in ' + probesText(usedSoFar()), '8 Level in ' + usedSoFar() + (usedSoFar() === 1 ? ' Versuch' : ' Versuchen')) : inTongue('As far as level ' + (r.stage + 1) + ' of 8', 'Bis Level ' + (r.stage + 1) + ' von 8'); }
+  // The flight as a picture, drawn at twice its size (1080 by 1350).
+  function sendDraw() {
+    var c = document.createElement('canvas'), g = c.getContext('2d'), w = SEND_W, h = SEND_H;
+    c.width = w * 2; c.height = h * 2;
+    var F = { pic: flownKept.pic, w: w, h: h, d: 2, ed: game.ed, sn: 3, t0: 0, rang: {}, still: true, mute: true, end: true };
+    flownSet(F, { x: 44, y: 52, w: w - 88, h: 410 }, 2, 9); flownPaint(g, F, 0);
+    g.setTransform(2, 0, 0, 2, 0, 0); g.globalAlpha = 1; g.setLineDash([]); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#FBF7EC';
+    if (ART.name) g.drawImage(ART.name, 34, 492, 378, 378 * ART.name.height / ART.name.width);
+    else { g.font = '700 62px ' + FACE_BIG; g.fillText('Moonerang', 42, 556); }
+    g.font = '500 24px ' + FACE; g.fillText(sendLine(), 44, 592);
+    g.font = '600 20px ' + FACE; g.fillText(inTongue('Play it free at ', 'Gratis spielen: ') + playAt(), 44, 640);
+    return c;
+  }
+  // No name of the player in it, neither in the words nor in the picture.
+  function sendText() {
+    var r = game.rec, n = usedSoFar();
+    if (r.done !== 'won') return inTongue('I got to level ' + (r.stage + 1) + ' of 8 in Moonerang today. Can you get further?', 'Ich bin heute in Moonerang bis Level ' + (r.stage + 1) + ' von 8 gekommen. Kommst du weiter?') + ' ' + PLAY_URL;
+    return inTongue('I flew all 8 levels of Moonerang in ' + probesText(n) + ' today. ' + (n > 8 ? 'Can you do it in fewer?' : 'Can you do that too?'), 'Ich habe heute alle 8 Level von Moonerang in ' + n + ' Versuchen geschafft. ' + (n > 8 ? 'Schaffst du es mit weniger?' : 'Schaffst du das auch?')) + ' ' + PLAY_URL;
+  }
+  // The picture is made while the page is being read, so the phone's own menu opens at once. Made again when the rocket looks different.
+  var sendKept = { id: '', file: null }, sendBusy = false;
+  function sendMake(then) {
+    var id = [flownId(), JSON.stringify(store.look), inTongue('en', 'de')].join(), ok = flownKept && flownKept.id === flownId() && flownKept.pic;
+    if (sendKept.id === id) { if (then) then(sendKept.file); return; }
+    if (!ok) { if (then) then(null); return; }
+    try {
+      sendDraw().toBlob(function (b) {
+        var f = null; try { f = b && new File([b], 'moonerang.jpg', { type: 'image/jpeg' }); } catch (e) { f = null; }
+        sendKept = { id: id, file: f }; if (then) then(f);
+      }, 'image/jpeg', 0.9);
+    } catch (e) { if (then) then(null); }
+  }
+  function sendCopy(text) {
+    var no = function () { toast(playAt(), 6000); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { no(); return; }
+    navigator.clipboard.writeText(text).then(function () { toast('Copied. Now paste it into a chat.', 3600); }, no);
+  }
+  $('btn-send').addEventListener('click', function () {
+    if (sendBusy) return;
+    buzz(8); sendBusy = true;
+    var text = sendText(), free = function () { sendBusy = false; };
+    sendMake(function (file) {
+      var what = { text: text };
+      if (!navigator.share) { free(); sendCopy(text); return; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file], text: text })) what.files = [file];
+      navigator.share(what).then(free, function (err) { free(); if (!err || err.name !== 'AbortError') sendCopy(text); });      // closed without sending: nothing happens
+    });
+  });
   $('result-sky').addEventListener('click', function () { var k = flights[game.key]; if (!k || !k.c) return; buzz(8); showStats(true); logTab('sky'); showSky(k.c, game.key); });
   window.addEventListener('resize', function () { if (!$('sheet-result').hidden) skyResult(); });
   setTimeout(flightsFill, 6000);
@@ -4902,7 +5014,7 @@
       N.land[i] = S.on[i] && !S.mine[i] ? 0 : 1e9;              // lit on an earlier day: there from the start
       for (var q = skyLevels(i, N.P.length), j = q[0]; j <= q[1] && j < F.legs.length; j++) {
         var l = F.legs[j], k = nth[j] = (nth[j] || 0) + 1, hit = l.hits.length ? l.hits[(k - 1) % l.hits.length] : l.n - 1, at = 200 + j * 170 + (k - 1) * 70;
-        N.sparks.push({ x: l.p[hit * 2], y: l.p[hit * 2 + 1], to: p, lev: j, at: at, ink: l.first ? '#FFD66E' : '#F5F0E1' });
+        N.sparks.push({ x: l.p[hit * 2], y: l.p[hit * 2 + 1], to: p, lev: j, at: at, ink: l.first ? TIN.star : '#F5F0E1' });
         N.land[i] = Math.min(N.land[i], at + RISE_MS);
       }
     });
@@ -4957,12 +5069,15 @@
       g.strokeStyle = rgba(e.fg, 0.46 * u); g.lineWidth = 1.2;
       for (j = 0; j < l.miss.length; j++) flownLine(g, l.miss[j].p, 0, l.miss[j].p.length / 2 - 1, l.miss[j].w);
     }
+    // The line: one strip of tin through the whole day, red where a level took one try. All of a layer first, so no flight lies in the shadow of the next.
+    for (var pass = 0; pass < 4; pass++) for (i = 0; i <= leg; i++) {
+      l = F.legs[i]; var upTo = i < leg ? l.n - 1 : H.j; if (upTo <= 0) continue;
+      var tip = i === leg && !(upTo + 1 < l.n && l.w.indexOf(upTo + 1) >= 0) ? H : null;      // the line ends at the rocket, not at the last saved step
+      tinPass(g, flownLine.bind(null, g, l.p, 0, upTo, l.w, tip), l.first ? 3 : 4, l.first ? onTin() : lineTin(), pass);
+    }
     for (i = 0; i < n; i++) {
-      l = F.legs[i]; var to = i < leg ? l.n - 1 : (i === leg ? H.j : -1), dots = to + 1 < l.n && l.w.indexOf(to + 1) >= 0, ink = l.first ? '#FFD66E' : e.fg;
+      l = F.legs[i]; var to = i < leg ? l.n - 1 : (i === leg ? H.j : -1), ink = e.fg;
       if (to > 0) {
-        var tip = i === leg && !dots ? H : null;      // the line ends at the rocket, not at the last saved step
-        g.strokeStyle = rgba(ink, 0.2); g.lineWidth = 8; flownLine(g, l.p, 0, to, l.w, tip);
-        g.strokeStyle = ink; g.lineWidth = 2.6; flownLine(g, l.p, 0, to, l.w, tip);
         for (j = 0; j < l.w.length; j++) if (l.w[j] <= to + 1 && l.w[j] > 0 && (i <= leg)) {
           var on2 = l.w[j] <= to, gx = on2 ? l.p[l.w[j] * 2] : H.x, gy = on2 ? l.p[l.w[j] * 2 + 1] : H.y;      // the dots grow under the rocket
           g.save(); g.setLineDash([0.1, 6]); g.lineWidth = 2; g.strokeStyle = rgba(ink, 0.75); g.beginPath();
@@ -4972,7 +5087,7 @@
       }
       for (j = 0; j < l.hits.length; j++) {
         var hx = l.p[l.hits[j] * 2], hy = l.p[l.hits[j] * 2 + 1], on = to >= l.hits[j], key = i + ':' + j;
-        g.strokeStyle = rgba('#FFD66E', on ? 1 : 0.34); g.lineWidth = on ? 2.2 : 1.4; g.beginPath(); g.arc(hx, hy, 5.5, 0, Math.PI * 2); g.stroke();
+        tinRing(g, hx, hy, 5.2, 2.6, on);
         if (on && !F.still && !F.mute) {
           if (!F.rang[key]) { F.rang[key] = now; sound('beacon', l.hits.length > 3 ? j + 1 : j + 1 + 3 - l.hits.length); }
           u = (now - F.rang[key]) / 560; if (u < 1) ringFx(g, e, hx, hy, 5.5, 18, u, lookNow('ring'));
@@ -5071,7 +5186,7 @@
     function build() {
       var e = game.ed, s, gr, worlds, sky = null;
       anim = []; root.textContent = '';
-      root.appendChild(el('h1', '', 'Flyby library'));
+      root.appendChild(el('h1', '', 'Moonerang library'));
       root.appendChild(el('p', 'note lede', 'Everything the game is made of, on one page, drawn by the game\u2019s own code. Tap a colour set to see all of it in that set.'));
       var back = el('a', 'text', 'Back to the game'); back.href = location.pathname; root.appendChild(back);
 
@@ -5082,16 +5197,16 @@
         'Calm and wide. A lot of empty sky and few things on screen.',
         'Real physics, said in plain words. Short sentences, no lore, no jargon.',
         'Space missions and launch pads. Not passports, tickets or control panels.',
-        'One typeface and one kind of button.',
+        'One family of letters and one kind of button.',
         'The view moves to what you are looking at. A change is shown on the rocket itself, never in a small demo beside it.'
       ]);
 
-      s = section('Colour sets', 'Six sets, one per level in turn. Each has a sky colour, a cream, a warm accent, a gold and a dark ink.');
+      s = section('Colour sets', 'Six sets, one per level in turn. Each has a sky colour, a cream, a warm accent, a light and a dark ink.');
       gr = grid(s, 'sets');
       EDITIONS.forEach(function (ed) {
         var b = el('button', 'lib-set' + (ed === e ? ' on' : '')); b.type = 'button';
         b.appendChild(el('strong', '', ed.name));
-        [['bg', 'Sky'], ['fg', 'Cream'], ['a', 'Accent'], ['b', 'Gold'], ['ink', 'Ink']].forEach(function (k) {
+        [['bg', 'Sky'], ['fg', 'Cream'], ['a', 'Accent'], ['b', 'Light'], ['ink', 'Ink']].forEach(function (k) {
           var chip = el('i'); chip.style.background = ed[k[0]]; chip.title = k[1] + ' ' + ed[k[0]]; b.appendChild(chip);
         });
         b.appendChild(el('span', '', [ed.bg, ed.fg, ed.a, ed.b, ed.ink].join('  ')));
@@ -5099,9 +5214,9 @@
         gr.appendChild(b);
       });
 
-      s = section('Lettering', 'Jost only, medium to semibold.');
-      [['600 34px', 'Flyby'], ['600 26px', '8 new levels today'], ['600 20px', 'Fly through every ring'], ['500 16px', 'Planets pull on the rocket and bend its path. The closer it passes, the sharper the turn.'], ['500 14px', 'Small text: Day 2 \u00B7 Thu 31 Dec']].forEach(function (t) {
-        var p = el('p', 'lib-type', t[1]); p.style.font = t[0] + '/1.25 var(--text)'; s.appendChild(p);
+      s = section('Lettering', 'Seven and nothing else. The narrow one is for names and everything you press, the wide one is for everything you read. The name of the game is a picture.');
+      [['page', 'The title of a page'], ['head', 'One step further in, and the main key'], ['part', 'A part of a page, and a key'], ['name', 'A row, a tab, a small key'], ['lead', 'The first sentence of a page says what it is for.'], ['body', 'Planets pull on the rocket and bend its path. The closer it passes, the sharper the turn.'], ['note', 'Captions, dates and what a row adds: Day 2 \u00B7 Thu 31 Dec']].forEach(function (t) {
+        var p = el('p', 'lib-type', t[1]); p.style.font = 'var(--f-' + t[0] + ')'; s.appendChild(p);
       });
 
       s = section('Buttons', 'Every button is the same tin plate. The main one on a page and the picked tab are the plate in dark ink.');
@@ -5131,7 +5246,7 @@
       RINGS.forEach(function (r) {
         fig(gr, 150, 104, 'Ring effect: ' + r.name, 'What a ring does when you fly through it. (ringFx)', function (g, e2, now) {
           var t = (now % 1700) / 1700;
-          g.strokeStyle = e2.b; g.lineWidth = 3; g.beginPath(); g.arc(75, 52, 12, 0, Math.PI * 2); g.stroke();
+          tinRing(g, 75, 52, 12, 5, true);
           if (t < 0.75) ringFx(g, e2, 75, 52, 12, 30, t / 0.75, r.id);
         });
       });

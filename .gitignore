@@ -1,4 +1,6 @@
 tools/*.svg
 .DS_Store
+.site/
+.wrangler/
 .impeccable/
 supabase/.temp/

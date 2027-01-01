@@ -1,30 +1,29 @@
-/* Flyby. The world is a tin-toy rocket set: flat printed inks, chunky friendly
+/* Moonerang. The world is a tin-toy rocket set: painted tin, narrow sturdy
    lettering, keys you can press. Each chart is printed in one of six two-ink
    editions; app.js sets the five colour roles below from the edition. */
 
-@font-face {
-  font-family: "Jost";
-  src: url("fonts/jost-latin-wght-normal.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Tilt Warp";
-  src: url("fonts/tilt-warp-latin-400-normal.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("fonts/barlow-latin-500-normal.woff2") format("woff2"); font-weight: 100 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
 
 :root {
-  --bg: #2340C4;    /* the ground ink: the whole chart */
+  --bg: #17699C;    /* the ground ink: the whole chart */
   --fg: #F5F0E1;    /* paper: type, trails, the keys */
   --a: #FF5B38;     /* first spot colour */
-  --b: #FFC83A;     /* second spot colour: beacons */
-  --ink: #0B1445;   /* type on paper */
-  --display: "Tilt Warp", "Jost", "Futura", sans-serif;   /* the lettering on the box: names, numbers, keys */
-  --text: "Jost", "Futura", "Century Gothic", system-ui, sans-serif;
+  --b: #FFC9B0;     /* light and flames */
+  --tin: #D2401F; --rim: #F5EAD2;   /* red tin with a cream edge: a ring you flew through, and every mark that says "here" */
+  --ink: #06283E;   /* type on paper */
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;   /* titles, numbers, keys */
+  --text: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  /* Lettering: these seven and nothing else. Narrow is for names and everything you press, wide is for everything you read.
+     A weight of 600 in the wide one only marks a word inside a sentence. */
+  --f-page: 700 38px/1.04 var(--display);    /* the title of a page, the big number */
+  --f-head: 700 28px/1.08 var(--display);    /* the title one step further in, the main key */
+  --f-part: 700 22px/1.15 var(--display);    /* a part of a page, a key */
+  --f-name: 700 19px/1.2 var(--display);     /* a row, a tab, a small key */
+  --f-lead: 500 18px/1.38 var(--text);       /* the first sentence of a page */
+  --f-body: 500 16px/1.42 var(--text);       /* sentences */
+  --f-note: 500 14px/1.32 var(--text);       /* captions, dates, what a row adds */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --col: 460px;
   --pad: 20px;
@@ -36,16 +35,27 @@
 
 * { box-sizing: border-box; }
 
+/* The same seven on a small phone, one step smaller. */
+@media (max-width: 359px), (max-height: 620px) and (orientation: portrait) {
+  :root {
+    --f-page: 700 30px/1.04 var(--display);
+    --f-head: 700 25px/1.08 var(--display);
+    --f-part: 700 20px/1.15 var(--display);
+    --f-name: 700 17px/1.2 var(--display);
+    --f-lead: 500 16px/1.36 var(--text);
+    --f-body: 500 15px/1.38 var(--text);
+    --f-note: 500 13px/1.3 var(--text);
+  }
+}
+
 html, body {
+  font: var(--f-body);
   height: 100%;
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--text);
-  font-size: 16px;
-  line-height: 1.45;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
@@ -77,7 +87,7 @@ button {
   touch-action: manipulation;
 }
 button:focus-visible {
-  outline: 3px solid var(--b);
+  outline: 3px solid var(--fg);
   outline-offset: 3px;
 }
 .sheet button:focus-visible { outline-color: var(--bg); }
@@ -89,7 +99,15 @@ button:focus-visible {
   height: 100%;
   display: block;
   touch-action: none;
-  cursor: crosshair;
+  /* On a computer the pointer over the sky is a small tin ring, red while you drag. Buttons keep the normal hand. */
+  cursor: url(art/pointer.png) 15 15, grab;
+  cursor: -webkit-image-set(url(art/pointer.png) 1x, url(art/pointer-2x.png) 2x) 15 15, grab;
+  cursor: image-set(url(art/pointer.png) 1x, url(art/pointer-2x.png) 2x) 15 15, grab;
+}
+#field:active {
+  cursor: url(art/pointer-on.png) 15 15, grabbing;
+  cursor: -webkit-image-set(url(art/pointer-on.png) 1x, url(art/pointer-on-2x.png) 2x) 15 15, grabbing;
+  cursor: image-set(url(art/pointer-on.png) 1x, url(art/pointer-on-2x.png) 2x) 15 15, grabbing;
 }
 
 /* ---------- Top: where you are in the run, and the tools ---------- */
@@ -129,10 +147,8 @@ button:focus-visible {
 .run li.now { background: var(--b); border-color: var(--b); }
 .run li.lost { background: var(--ink); border-color: var(--ink); color: var(--fg); }
 .mast p {
+  font: var(--f-name);
   margin-top: 9px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -181,14 +197,12 @@ button:focus-visible {
   margin-bottom: 8px;
 }
 #msg {
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.3;
+  font: var(--f-body);
   max-width: 36ch;
   text-wrap: pretty;
 }
 
-/* The throttle: a small flame at one end, a big one at the other. The gold mark is a hint. */
+/* The throttle: a small flame at one end, a big one at the other. The red mark is a hint. */
 .power {
   pointer-events: auto;
   display: flex;
@@ -245,14 +259,16 @@ button:focus-visible {
   width: 4px;
   height: 32px;
   border-radius: 2px;
-  background: var(--b);
+  background: var(--tin);
+  box-shadow: 0 0 0 1.5px var(--rim);
 }
 .track .mark[hidden] { display: none; }
-.track:focus-visible { outline: 3px solid var(--b); outline-offset: 0; }
+.track:focus-visible { outline: 3px solid var(--fg); outline-offset: 0; }
 
 /* Probes left, and the key that fires one. */
 .console { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .count {
+  font: var(--f-page); line-height: 1;
   pointer-events: auto;
   position: relative;
   display: flex;
@@ -264,9 +280,6 @@ button:focus-visible {
   transition: background-color 160ms var(--ease), transform 160ms var(--ease);
   height: 52px;
   margin-bottom: 5px;
-  font-family: var(--display);
-  font-size: 34px;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .count canvas { width: 40px; height: 40px; }
@@ -280,16 +293,17 @@ button:focus-visible {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: var(--b);
-  box-shadow: 0 0 0 2.5px var(--bg);
+  background: var(--tin);
+  box-shadow: 0 0 0 2px var(--rim);
 }
 @media (hover: hover) {
   .count:hover { background-color: color-mix(in srgb, var(--fg) 14%, transparent); }
 }
-.count small { font-family: var(--text); font-size: 15px; font-weight: 500; margin-left: 2px; align-self: flex-end; padding-bottom: 12px; }
+.count small { font: var(--f-body); line-height: 1; margin-left: 2px; align-self: flex-end; padding-bottom: 12px; }
 
 /* A key with a side to it: it goes down when you press it, and stays down while the probe flies. */
 .launch {
+  font: var(--f-head); line-height: 1;
   pointer-events: auto;
   flex: none;
   min-width: 168px;
@@ -299,9 +313,6 @@ button:focus-visible {
   border-radius: 14px;
   background: var(--fg);
   color: var(--ink);
-  font-family: var(--display);
-  font-size: 23px;
-  line-height: 1;
   box-shadow: 0 5px 0 color-mix(in srgb, var(--ink) 62%, var(--bg));
   transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 180ms var(--ease), opacity 400ms var(--ease);
 }
@@ -362,7 +373,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   background: var(--a);
 }
 .sheet[hidden], .scrim[hidden] { display: none; }
-.maker { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; font-family: var(--display); font-size: 14px; color: var(--ink); }
+.maker { font: var(--f-note); display: flex; align-items: center; gap: 8px; margin: 22px 0 0;color: var(--ink); }
 .maker svg { flex: none; width: 20px; height: 20px; stroke: var(--a); stroke-width: 2; stroke-linecap: round; fill: none; }
 
 .sheet:focus { outline: none; }
@@ -384,26 +395,20 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   background: var(--fg);
 }
 .sheet h2 {
-  font-family: var(--display);
-  font-size: 33px;
-  font-weight: 400;
-  line-height: 1.08;
+  font: var(--f-page);
   max-width: 14ch;
   text-wrap: balance;
   padding-right: 28px;
 }
 .sheet .sub {
+  font: var(--f-body);
   margin-top: 10px;
-  font-size: 15px;
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .sheet h3 {
+  font: var(--f-part);
   margin-top: 28px;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.25;
 }
 .sheet h3 + .note { margin-top: 6px; }
 
@@ -416,59 +421,52 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 }
 .figures:empty { display: none; }
 .figures dt {
-  font-size: 14px;
-  font-weight: 500;
+  font: var(--f-note);
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .figures dd {
-  font-family: var(--display);
-  font-size: 34px;
-  line-height: 1.05;
+  font: var(--f-page);
   font-variant-numeric: tabular-nums;
 }
 
 .note {
+  font: var(--f-body);
   margin-top: 16px;
   max-width: 44ch;
-  font-size: 16px;
   color: color-mix(in srgb, var(--ink) 82%, var(--fg));
 }
 .note[hidden] { display: none; }
-.note.lede { margin-top: 14px; font-size: 18px; font-weight: 500; color: var(--ink); }
+.note.lede { font: var(--f-lead); margin-top: 14px;color: var(--ink); }
 
 /* ---------- The board ---------- */
 
 .join { margin-top: 26px; }
 .join[hidden], .join form[hidden] { display: none; }
 .join .rank {
-  font-family: var(--display);
-  font-size: 23px;
-  line-height: 1.2;
+  font: var(--f-head);
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
 }
 .join .rank:empty { display: none; }
 .join .rank + form, .join .rank + form + .text { margin-top: 14px; }
 .join .lab {
+  font: var(--f-note);
   display: block;
-  font-size: 14px;
-  font-weight: 500;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .join .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 8px; align-items: center; }
-.join .nm { min-width: 0; font-size: 20px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.join .nm { font: var(--f-part); min-width: 0;color: var(--ink); white-space: nowrap; }
 @media (max-width: 359px) { .join .row { grid-template-columns: minmax(0, 1fr); } }
 .join .btn { padding: 0 24px; }
 .join .btn:disabled { opacity: 0.55; }
 .join .fine {
+  font: var(--f-note);
   margin-top: 12px;
-  font-size: 14px;
   color: color-mix(in srgb, var(--ink) 78%, var(--fg));
 }
 .text {
+  font: var(--f-body); font-weight: 600;
   min-height: 44px;
-  font-size: 15px;
-  font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
@@ -484,10 +482,9 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   border-radius: 14px;
 }
 .seg button {
+  font: var(--f-name);
   height: 42px;
   border-radius: 9px;
-  font-size: 16px;
-  font-weight: 600;
   transition: background-color 180ms var(--ease), color 180ms var(--ease);
 }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--fg); }
@@ -495,6 +492,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .board { margin-top: 12px; }
 .board:empty { display: none; }
 .board li {
+  font: var(--f-name);
   display: grid;
   grid-template-columns: 2.4em minmax(0, 1fr) auto;
   align-items: baseline;
@@ -502,15 +500,12 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   padding: 11px 12px;
   margin: 0 -12px;
   border-radius: 12px;
-  font-size: 17px;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .board li + li { box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
 .board .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board .rk { font-family: var(--display); color: color-mix(in srgb, var(--ink) 78%, var(--fg)); }
-.board .sc { font-family: var(--display); font-size: 19px; }
-.board li.you { background: color-mix(in srgb, var(--b) 55%, var(--fg)); font-weight: 700; box-shadow: none; }
+.board .rk { color: color-mix(in srgb, var(--ink) 78%, var(--fg)); }
+.board li.you { background: color-mix(in srgb, var(--b) 55%, var(--fg));box-shadow: none; }
 .board li.you .rk { color: var(--ink); }
 .board li.you + li { box-shadow: none; }
 .board li.apart { margin-top: 14px; }
@@ -519,13 +514,12 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .actions[hidden] { display: none; }
 /* The same keys as the console, in the sheet's inks. */
 .btn {
+  font: var(--f-part);
   height: 52px;
   margin-bottom: 4px;
   border-radius: 14px;
   background: var(--fg);
   box-shadow: inset 0 0 0 2px var(--ink), 0 4px 0 var(--ink);
-  font-size: 17px;
-  font-weight: 700;
   transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), background-color 180ms var(--ease);
 }
 .btn[hidden] { display: none; }
@@ -541,9 +535,8 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   .btn.primary:hover { background: color-mix(in srgb, var(--bg) 88%, var(--ink)); }
 }
 .next {
+  font: var(--f-body);
   margin-top: 18px;
-  font-size: 15px;
-  font-weight: 500;
   text-align: center;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--ink) 82%, var(--fg));
@@ -557,8 +550,8 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .support { margin-top: 26px; }
 .support a.btn { display: grid; place-items: center; text-decoration: none; }
 .tile canvas { width: 100%; height: auto; aspect-ratio: 88 / 68; border-radius: 12px; margin-bottom: 6px; }
-.tile strong { font-size: 15px; font-weight: 700; line-height: 1.2; }
-.tile span { font-size: 14px; line-height: 1.25; color: color-mix(in srgb, var(--ink) 82%, var(--fg)); }
+.tile strong { font: var(--f-name);  }
+.tile span { font: var(--f-note); color: color-mix(in srgb, var(--ink) 82%, var(--fg)); }
 .tile.on canvas { outline: 3px solid var(--ink); outline-offset: 2px; }
 .tile.locked { cursor: default; }
 .tile.locked canvas { opacity: 0.4; }
@@ -571,22 +564,21 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .turn { display: none; }
 @media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .turn {
-    position: fixed;
+  font: var(--f-head);
+  position: fixed;
     inset: 0;
     z-index: 30;
     display: grid;
     place-content: center;
     text-align: center;
     background: var(--bg);
-    font-family: var(--display);
-    font-size: 26px;
-    line-height: 1.25;
-  }
+}
 }
 
 /* ---------- Toast ---------- */
 
 .toast {
+  font: var(--f-body);
   position: fixed;
   z-index: 9;
   left: 50%;
@@ -595,8 +587,6 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   border-radius: 12px;
   background: var(--ink);
   color: var(--fg);
-  font-size: 15px;
-  font-weight: 600;
   white-space: nowrap;
   opacity: 0;
   transform: translate(-50%, -8px);
@@ -605,37 +595,22 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* ---------- Opening: the box, what comes out of it, and where it is going ---------- */
 
-.title-card {
-  position: fixed;
-  inset: 0;
-  z-index: 8;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 18px;
-  overflow: hidden;
-  background: var(--bg);
-  animation: card-out 500ms linear 8700ms forwards;
-}
-.title-card .stage { width: min(80vw, 340px); height: auto; overflow: visible; animation: stage-out 700ms cubic-bezier(0.5, 0, 0.9, 0.4) 1750ms forwards; }
-.title-card .paper { fill: var(--fg); }
-.title-card .dark { fill: var(--ink); }
-.title-card .spot { fill: var(--a); }
-.title-card .gold { fill: var(--b); }
-.title-card .word { font-family: var(--display); font-size: 46px; fill: var(--ink); }
-.title-card .small { font-family: var(--text); font-size: 10.5px; font-weight: 600; fill: var(--fg); }
-.title-card .seal { font-family: var(--display); font-size: 17px; fill: var(--fg); }
-.title-card .seal.wee { font-size: 7px; }
-.title-card .day { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; animation: fade-out 300ms linear 1750ms forwards; }
-.title-card .lid { transform-box: fill-box; transform-origin: 50% 50%; animation: lid 700ms cubic-bezier(0.2, 0.8, 0.3, 1) 480ms forwards; }
-.title-card .ship { animation: ship 1050ms cubic-bezier(0.6, 0, 0.9, 0.5) 820ms forwards; }
-.title-card .burn { transform-box: fill-box; transform-origin: 50% 0%; animation: burn 90ms ease-in-out infinite alternate; }
-/* The engine lights as the rocket leaves, not while it sits in the box. */
-.title-card .ship .burn { opacity: 0; animation: burn 90ms ease-in-out infinite alternate, fade-in 80ms linear 800ms forwards; }
-.title-card .trail { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.1 11; fill: none; opacity: 0; animation: trail 500ms linear 1150ms forwards; }
-.title-card .box { animation: kick 380ms var(--ease) 820ms; transform-box: fill-box; transform-origin: 50% 100%; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 @keyframes lid { 60% { opacity: 1; } to { transform: translate(-96px, -210px) rotate(-64deg); opacity: 0; } }
 @keyframes ship { 0% { transform: translateY(0); } 22% { transform: translateY(-34px); } 92% { opacity: 1; } 100% { transform: translateY(-640px); opacity: 0; } }
 @keyframes burn { to { transform: scaleY(1.28); } }
@@ -646,8 +621,6 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes fade-in { to { opacity: 1; } }
 
-/* The flight: the box falls away, the sky streams past, and far ahead something answers. */
-.voyage { position: absolute; inset: 0; opacity: 0; animation: fade-in 500ms linear 1900ms forwards; }
 .streaks i {
   position: absolute;
   top: -12%;
@@ -658,55 +631,41 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
   animation: streak 1.2s linear infinite;
 }
 @keyframes streak { to { transform: translateY(130vh); } }
-.voyage .cruiser { position: absolute; left: 50%; top: 30%; width: min(220px, 29vh); transform-origin: 50% 50%; translate: -50% 0; overflow: visible; animation: cruise 2.3s ease-in-out infinite alternate; }
-@keyframes cruise { from { transform: translate(-9px, 4px) rotate(-2.5deg); } to { transform: translate(9px, -12px) rotate(2.5deg); } }
-.voyage .rock { position: absolute; top: -12%; width: 34px; fill: color-mix(in srgb, var(--fg) 34%, var(--bg)); overflow: visible; animation: tumble 2.6s linear forwards; }
-.voyage .rock.r1 { left: 74%; animation-delay: 3300ms; }
-.voyage .rock.r2 { left: 16%; width: 22px; animation-delay: 5900ms; animation-duration: 2.1s; }
-.voyage .rock.r3 { left: 62%; width: 18px; animation-delay: 6600ms; animation-duration: 1.9s; }
-@keyframes tumble { to { transform: translateY(135vh) rotate(260deg); } }
-.voyage .world { position: absolute; left: -9%; top: -30%; width: 46%; max-width: 230px; overflow: visible; animation: drift 4.4s linear 2300ms forwards; }
-.voyage .world .shade { fill: none; stroke: color-mix(in srgb, var(--b) 62%, var(--ink)); stroke-width: 7; stroke-linecap: round; }
-.voyage .world .ring { fill: none; stroke: var(--fg); stroke-width: 5; }
-@keyframes drift { to { transform: translateY(170vh) rotate(14deg); } }
-.voyage .blip { position: absolute; left: 50%; top: 15%; width: 0; height: 0; opacity: 0; animation: fade-in 500ms linear 5200ms forwards; }
-.voyage .blip svg { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; overflow: visible; fill: var(--b); stroke: var(--b); }
-.voyage .blip i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--b); animation: ping 1.5s ease-out infinite; }
-.voyage .blip i + i { animation-delay: 0.75s; }
-@keyframes ping { to { transform: scale(6.5); opacity: 0; } }
-.voyage .blip span { position: absolute; left: 28px; top: -11px; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--b); }
-.voyage .line {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--safe-b) + 15%);
-  width: min(84vw, 380px);
-  transform: translateX(-50%);
-  text-align: center;
-  font-family: var(--display);
-  font-size: 23px;
-  line-height: 1.2;
-  text-wrap: balance;
-  opacity: 0;
-}
-.voyage .line.one { animation: say 2900ms linear 2300ms forwards; }
-.voyage .line.two { animation: say 3300ms linear 5300ms forwards; }
-@keyframes say { 0% { opacity: 0; } 12%, 88% { opacity: 1; } 100% { opacity: 0; } }
-.voyage .skip { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 22px); text-align: center; font-size: 14px; font-weight: 500; opacity: 0.8; }
 
-/* Anyone who has flown before gets the short version: the open box, and straight in. */
-.title-card.quick { animation-delay: 650ms; animation-duration: 300ms; }
-.title-card.quick .voyage { display: none; }
-.title-card.quick .stage, .title-card.quick .day, .title-card.quick .lid, .title-card.quick .ship, .title-card.quick .box, .title-card.quick .trail { animation: none; }
-.title-card.quick .lid { opacity: 0; }
-.title-card.quick .ship { transform: translateY(-34px); }
+@keyframes cruise { from { transform: translate(-9px, 4px) rotate(-2.5deg); } to { transform: translate(9px, -12px) rotate(2.5deg); } }
+
+
+
+
+@keyframes tumble { to { transform: translateY(135vh) rotate(260deg); } }
+
+
+
+@keyframes drift { to { transform: translateY(170vh) rotate(14deg); } }
+
+
+
+
+@keyframes ping { to { transform: scale(6.5); opacity: 0; } }
+
+
+
+
+@keyframes say { 0% { opacity: 0; } 12%, 88% { opacity: 1; } 100% { opacity: 0; } }
+
+
+
+
+
+
 
 /* ---------- The flight manual: four small films instead of paragraphs ---------- */
 
 .demos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin: 18px 0 4px; }
 .demo { margin: 0; }
 .demo svg { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--bg); }
-.demo figcaption { margin-top: 8px; font-size: 14px; line-height: 1.35; color: var(--ink); }
-.demo figcaption strong { display: block; margin-bottom: 1px; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.2; }
+.demo figcaption { font: var(--f-note); margin-top: 8px;color: var(--ink); }
+.demo figcaption strong { font: var(--f-name); display: block; margin-bottom: 1px; }
 .demo .l { fill: none; stroke: var(--fg); stroke-linecap: round; }
 .demo .g { fill: none; stroke: var(--b); stroke-linecap: round; }
 .demo .ff { fill: var(--fg); }
@@ -761,7 +720,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 @keyframes d4-knob { 0%, 58% { transform: translate(58px, 76px); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); } 76%, 100% { transform: translate(104px, 76px); } }
 @keyframes d4-fill { 0%, 58% { stroke-dashoffset: 0.71; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); } 76%, 100% { stroke-dashoffset: 0.27; } }
 
-.rules { display: grid; gap: 7px; margin: 20px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.4; }
+.rules { font: var(--f-body); display: grid; gap: 7px; margin: 20px 0 0; padding: 0; list-style: none; }
 .rules li { position: relative; padding-left: 18px; }
 .rules li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 8px; height: 8px; border-radius: 2px; background: var(--a); }
 
@@ -770,7 +729,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .plate { margin: 18px 0 6px; }
 .plate[hidden] { display: none; }
 .plate .slow { fill: none; stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0.1 6; }
-.note.cap { margin-top: 10px; font-size: 14px; }
+.note.cap { font: var(--f-note); margin-top: 10px; }
 .note.why { margin-top: 8px; font-weight: 600; color: var(--ink); }
 .note.why[hidden] { display: none; }
 .plate svg { display: block; width: 100%; height: auto; border-radius: 14px; background: var(--bg); }
@@ -801,7 +760,7 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .plate .hf { fill: none; stroke: var(--fg); stroke-width: 5; stroke-linecap: round; }
 .plate .ct { fill: color-mix(in srgb, var(--fg) 50%, var(--bg)); }
 .plate .ga { fill: none; stroke: color-mix(in srgb, var(--fg) 55%, var(--bg)); stroke-width: 7; stroke-linecap: round; }
-.title-card .orbits { fill: none; stroke: color-mix(in srgb, var(--fg) 13%, var(--bg)); stroke-width: 1.5; }
+
 
 /* ---------- First run: one thing at a time ---------- */
 
@@ -833,15 +792,15 @@ body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite
   .track .knob { top: 4px; height: 26px; }
   .track .mark { top: 2px; height: 30px; }
   .launch, .count { height: 44px; }
-  .count { font-size: 28px; }
+  .count { font: var(--f-head); line-height: 1;  }
   .bottom { padding-bottom: calc(var(--safe-b) + 10px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sheet, .scrim, .toast, .launch, .btn, .icon, .count, .run li, .power { transition-duration: 1ms; }
   body[data-coach] .track .knob, body[data-coach] .launch { animation: none; }
-  .title-card { animation-delay: 900ms; animation-duration: 1ms; }
-  .title-card .voyage { display: none; }
+
+
   .demo .loop, .demo .loop * { animation: none; }
   .plate .done { animation: none; }
   .d1 .pull { stroke-dashoffset: 0; }
@@ -852,7 +811,7 @@ body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite
   .d3 .missed { opacity: 0.55; }
   .d4 .knob { transform: translate(104px, 76px); }
   .d4 .fill { stroke-dashoffset: 0.27; }
-  .title-card .stage, .title-card .day, .title-card .lid, .title-card .ship, .title-card .box, .title-card .burn, .title-card .trail { animation: none; }
-  .title-card .lid { opacity: 0; }
-  .title-card .ship { transform: translateY(-34px); }
+
+
+
 }

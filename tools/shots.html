@@ -6,8 +6,8 @@
 <!-- A hidden Chrome window is never narrower than about 500 px, so the game runs in a 360 by 640 frame scaled up 1.5 times. -->
 <style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } iframe { border: 0; width: 360px; height: 640px; display: block; transform: scale(1.5); transform-origin: 0 0; }</style>
 <iframe id="f"></iframe>
-<link rel="stylesheet" href="/style.css"><style>#name { position: absolute; left: 70px; top: 128px; font-family: Jost, sans-serif; color: #FBF3DF; text-shadow: 0 2px 14px rgba(0,30,26,.45); } #name[hidden] { display: none; } #name b { display: block; font-weight: 700; font-size: 124px; line-height: 1; letter-spacing: -.02em; } #name span { display: block; margin-top: 10px; font-weight: 500; font-size: 31px; }</style>
-<div id="name" hidden><b>Flyby</b><span>A daily gravity puzzle</span></div>
+<link rel="stylesheet" href="/style.css"><style>#name { position: absolute; left: 70px; top: 128px; font-family: "Barlow Condensed", sans-serif; color: #FBF3DF; text-shadow: 0 2px 14px rgba(0,30,26,.45); } #name[hidden] { display: none; } #name b { display: block; font-weight: 700; font-size: 124px; line-height: 1; letter-spacing: -.02em; } #name span { display: block; margin-top: 10px; font-weight: 500; font-size: 31px; }</style>
+<div id="name" hidden><b>Moonerang</b><span>A daily gravity puzzle</span></div>
 <!-- A hidden Chrome takes its picture when the page has finished loading. This image comes from a small server in shots.sh that
      answers only after about half a minute, so the page stays "loading" while the game runs in real time. -->
 <script>document.write('<img src="http://localhost:' + (new URLSearchParams(location.search).get('port') || 8799) + '/slow" alt="" width="1" height="1" style="position:absolute;left:-9px">');</script>
