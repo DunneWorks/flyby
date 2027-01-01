@@ -483,7 +483,9 @@
   // The first step shows the gesture: a fingertip drags sideways under the rocket, and the rocket turns with it.
   function drawCoach(g, e, now) {
     var pad = game.level.pad, t = now ? (now % 2600) / 2600 : 0.5, alpha = Math.min(1, t / 0.12, (1 - t) / 0.12);
-    var x = pad.x + Math.sin(t * Math.PI * 2) * 46, y = pad.y + 62;
+    var x = pad.x + Math.sin(t * Math.PI * 2) * 46, low = pad.y + 62;
+    if (view.side) low = Math.min(low, C.H + view.ox / view.s - 18);      // lying on its side it must not leave the screen on the left
+    var y = low;
     g.strokeStyle = rgba(e.fg, 0.4 * alpha); g.lineWidth = 1.4; g.setLineDash([2, 5]);
     g.beginPath(); g.moveTo(pad.x - 46, y); g.lineTo(pad.x + 46, y); g.stroke();
     g.setLineDash([]);
@@ -571,6 +573,10 @@
 
   // ---------- Layout ----------
 
+  // A screen that is clearly wider than tall gets the wide game: the same levels lying on their side, and pages in two halves.
+  // The same two lines stand as media queries under "A wide screen" in look.css. slim: a phone held sideways, or a very small window.
+  function wide() { return window.innerWidth > window.innerHeight; }
+  function slim() { return wide() && (window.innerHeight <= 480 || window.innerWidth < 700); }
   function layout() {
     var cw = window.innerWidth, ch = window.innerHeight;
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -578,15 +584,27 @@
     var top = document.querySelector('.top').getBoundingClientRect().bottom + 6;
     var bottom = document.querySelector('.bottom').getBoundingClientRect().top - 6;
     if (bottom - top < 120) { top = 0; bottom = ch; }
-    var s = Math.min(cw / W, (bottom - top) / C.H);
+    view.side = wide(); view.slim = slim();
+    var left = 0, right = cw, pb = null;
+    if (view.slim) {      // sideways phone: the words and keys stand beside the level, so it gets the whole height
+      pb = getComputedStyle(document.querySelector('.bottom'));
+      left = parseFloat(pb.paddingLeft) + 46; right = cw - parseFloat(pb.paddingRight) - 138; top = parseFloat(pb.paddingTop); bottom = ch - parseFloat(pb.paddingBottom) - 24;
+    } else if (view.side) { left = 12; right = cw - 12; }
+    var long = view.side ? C.H : W, high = view.side ? W : C.H, s = Math.min((right - left) / long, (bottom - top) / high);
     view.s = s; view.dpr = dpr; view.w = cw; view.h = ch;
-    view.ox = (cw - W * s) / 2;
-    view.oy = top + ((bottom - top) - C.H * s) / 2;
+    view.ox = left + (right - left - long * s) / 2;
+    view.oy = top + (bottom - top - high * s) / 2;
+    elTrack.setAttribute('aria-orientation', view.slim ? 'vertical' : 'horizontal');
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
     paintBackdrop();
     requestFrame();
   }
+
+  // On a wide screen the same level lies on its side: the rocket starts at the left and flies right. Only the picture turns, the flight is the same.
+  function seenAt(v, x, y) { return v.side ? [v.ox + (C.H - y) * v.s, v.oy + x * v.s] : [v.ox + x * v.s, v.oy + y * v.s]; }
+  function inWorld(g, v, d, sx, sy) { if (v.side) g.setTransform(0, d * v.s, -d * v.s, 0, d * (v.ox + C.H * v.s) + sx, d * v.oy + sy); else g.setTransform(d * v.s, 0, 0, d * v.s, d * v.ox + sx, d * v.oy + sy); }
+  function onSide(g) { var m = g.getTransform(); return Math.abs(m.a) < 1e-6 && m.b > 0; }
 
   // ---------- Drawing ----------
 
@@ -828,13 +846,12 @@
     var worlds = [], wi, wb;
     for (wi = 0; wi < level.bodies.length; wi++) {
       wb = level.bodies[wi];
-      if (!wb.hole && !wb.pulsar) worlds.push({ x: v.ox + wb.x * v.s, y: v.oy + wb.y * v.s, r: wb.r * v.s, kind: wb.kind, tint: wb.tint, giant: wb.giant, tx: wb.tx, ty: wb.ty, tk: wb.tk });
+      if (!wb.hole && !wb.pulsar) { var sa = seenAt(v, wb.x, wb.y); worlds.push({ x: sa[0], y: sa[1], r: wb.r * v.s, kind: wb.kind, tint: wb.tint, giant: wb.giant, tx: v.side ? -wb.ty : wb.tx, ty: v.side ? wb.tx : wb.ty, tk: wb.tk }); }
     }
     var real = !!(SPACE && SPACE.ok && worlds.length <= SPACE.max && SPACE.paint(g, v.w, v.h, g.canvas.width / v.w, worlds, C.hashString('sky' + level.seed), rgb01(e.bg).map(function (x) { return x * 0.74; })));
     if (real) skyWash(g, e, level.seed);
     if (v === view) game.sky = real;
-    g.translate(v.ox, v.oy);
-    g.scale(v.s, v.s);
+    if (v.side) g.transform(0, v.s, -v.s, 0, v.ox + C.H * v.s, v.oy); else { g.translate(v.ox, v.oy); g.scale(v.s, v.s); }
     // Without the graphics chip: a few far stars, small and still.
     var srnd = C.mulberry32(C.hashString('stars' + level.seed));
     for (var sn = 0; sn < (real ? 0 : 46); sn++) {
@@ -899,6 +916,7 @@
     g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     var x0 = -view.ox / view.s - 4, y0 = -view.oy / view.s - 4;
     var x1 = (view.w - view.ox) / view.s + 4, y1 = (view.h - view.oy) / view.s + 4;
+    if (view.side) { x0 = -view.oy / view.s - 4; x1 = (view.h - view.oy) / view.s + 4; y0 = C.H - (view.w - view.ox) / view.s - 4; y1 = C.H + view.ox / view.s + 4; }
     drawBackdrop(g, view, game.level, game.ed, x0, y0, x1, y1);
   }
 
@@ -924,8 +942,8 @@
   // A painted strip of tin along a path. draw() sets the path and strokes it. Four layers from the bottom up: the shadow on
   // the sky, the thickness below, the face, a line of light along the top. No blur: it runs on every frame, also on old phones.
   function tinPass(g, draw, w, o, pass) {
-    var W = w * (o.edge ? 1.5 : 1), h = Math.max(0.5, w * 0.36);
-    function lay(col, lw, dx, dy) { g.strokeStyle = col; g.lineWidth = lw; g.translate(dx, dy); draw(); g.translate(-dx, -dy); }
+    var W = w * (o.edge ? 1.5 : 1), h = Math.max(0.5, w * 0.36), sd = onSide(g);
+    function lay(col, lw, dx, dy) { g.strokeStyle = col; g.lineWidth = lw; if (sd) { g.translate(dy, -dx); draw(); g.translate(-dy, dx); } else { g.translate(dx, dy); draw(); g.translate(-dx, -dy); } }
     if (pass === 0) { lay('rgba(0,6,24,0.10)', W * 1.55, w * 0.34, w * 0.72); lay('rgba(0,6,24,0.16)', W * 1.22, w * 0.3, w * 0.64); lay('rgba(0,6,24,0.2)', W * 0.92, w * 0.26, w * 0.56); }
     else if (pass === 1) { lay(o.side, W, 0, h); lay(o.side, W, 0, h * 0.5); }
     else if (pass === 2) { if (o.edge) lay(o.edge, W, 0, 0); lay(o.c, w, 0, 0); }
@@ -947,13 +965,13 @@
   function tinTrail(g, sim, to, w, o) { tin(g, function () { tracePath(g, sim.path, 0, to, 2, sim.warps); g.stroke(); }, w, o); }
   // Worlds cast a shadow on the sky, down and to the right like the strip. Painted once, into the picture behind.
   function castShadows(g, bodies) {
-    var k = g.getTransform().a, far = 4000;
+    var m0 = g.getTransform(), k = Math.sqrt(m0.a * m0.a + m0.b * m0.b), far = 4000, sd = onSide(g);
     bodies.forEach(function (b) {
       if (b.hole || b.pulsar) return;
       var r = b.r, u = r * 0.24 + 1.2;
       g.save(); g.beginPath(); g.rect(b.x - r * 9, b.y - r * 9, r * 18, r * 18); g.arc(b.x, b.y, r, 0, Math.PI * 2, true); g.clip('evenodd');
       g.shadowColor = 'rgba(0,6,24,0.6)'; g.shadowBlur = u * 1.3 * k; g.shadowOffsetX = far + u * 0.95 * k; g.shadowOffsetY = u * 1.6 * k;
-      g.fillStyle = '#000'; g.beginPath(); g.arc(b.x - far / k, b.y, r * 0.99, 0, Math.PI * 2); g.fill(); g.restore();
+      g.fillStyle = '#000'; g.beginPath(); g.arc(sd ? b.x : b.x - far / k, sd ? b.y + far / k : b.y, r * 0.99, 0, Math.PI * 2); g.fill(); g.restore();
     });
   }
 
@@ -2282,16 +2300,16 @@
       var at = exitFx(g, e, { x: rx, y: ry, ux: ux, uy: uy }, lv * 0.5, stageFx.id); px = at.x; py = at.y;
     }
     // the trail it is flying with
-    var id = lookNow('trail'), tx = px - ux * K * z * 7.4, ty = py - uy * K * z * 7.4;
+    var id = lookNow('trail'), tx = px - ux * K * z * 7.4, ty = py - uy * K * z * 7.4, far = Math.max(w * 0.62, Math.min(tx, w) + 20);      // it comes in from outside the picture
     if (!leaving) {
       g.save(); g.lineCap = 'round'; g.strokeStyle = e.fg; g.lineWidth = 3.2;
       trailStyle(g, e, id); g.lineDashOffset = tt * 46;
-      var way = function () { g.beginPath(); g.moveTo(tx - w * 0.62, ty + h * 0.3); g.quadraticCurveTo(tx - K * z * 7, ty + h * 0.2 * z, tx, ty); g.stroke(); };
+      var way = function () { g.beginPath(); g.moveTo(tx - far, ty + h * 0.3); g.quadraticCurveTo(tx - K * z * 7, ty + h * 0.2 * z, tx, ty); g.stroke(); };
       if (id === 'line') tin(g, way, 9, lineTin()); else way();
       if (id === 'ribbon') { g.strokeStyle = e.fg; g.lineWidth = 1.8; g.stroke(); }
       g.setLineDash([]);
       if (id === 'comet') {
-        var q0x = tx - w * 0.62, q0y = ty + h * 0.3, q1x = tx - K * z * 7, q1y = ty + h * 0.2 * z, qs = [], qt;
+        var q0x = tx - far, q0y = ty + h * 0.3, q1x = tx - K * z * 7, q1y = ty + h * 0.2 * z, qs = [], qt;
         for (qt = 0.2; qt <= 1.001; qt += 0.04) qs.push([q0x * (1 - qt) * (1 - qt) + 2 * q1x * qt * (1 - qt) + tx * qt * qt, q0y * (1 - qt) * (1 - qt) + 2 * q1y * qt * (1 - qt) + ty * qt * qt]);
         cometTail(g, e, qs, 15);
       }
@@ -2572,8 +2590,7 @@
         ik = 1 - Math.pow(1 - it, 4);
         if (iris.fresh) { ctx.fillStyle = game.ed.bg; ctx.fillRect(0, 0, canvas.width, canvas.height); }
         else ctx.drawImage(prevChart, 0, 0, canvas.width, canvas.height);
-        icx = (view.ox + game.level.pad.x * view.s) * d;
-        icy = (view.oy + game.level.pad.y * view.s) * d;
+        var ic = seenAt(view, game.level.pad.x, game.level.pad.y); icx = ic[0] * d; icy = ic[1] * d;
         var rx = Math.max(icx, canvas.width - icx), ry = Math.max(icy, canvas.height - icy);
         ir = Math.sqrt(rx * rx + ry * ry) * ik;
         ctx.save();
@@ -2581,7 +2598,7 @@
       }
     }
     ctx.drawImage(backdrop, sx, sy);
-    ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
+    inWorld(ctx, view, d, sx, sy);
     drawBodies(ctx, game.level, game.ed, reduceMotion ? 0 : now, d * view.s);
     // Everything the player marks on the sky is drawn like wax pencil on a photograph:
     // it goes to its own layer, which is then broken up by a waxy grain. The rocket is
@@ -2590,7 +2607,7 @@
     var wg = waxC.getContext('2d');
     wg.setTransform(1, 0, 0, 1, 0, 0);
     wg.clearRect(0, 0, waxC.width, waxC.height);
-    wg.setTransform(d * view.s, 0, 0, d * view.s, d * view.ox + sx, d * view.oy + sy);
+    inWorld(wg, view, d, sx, sy);
     heldProbes = []; heldTin = []; waxG = wg;
     drawPlay(wg, game.ed, { aim: game.state === 'aim', flight: game.flight, sling: drag && drag.sling ? drag : null, now: reduceMotion ? 0 : now, k: Math.min(1.5, 1 / Math.min(1, view.s)) });
     var held = heldProbes, strips = heldTin; heldProbes = heldTin = null; waxG = null;
@@ -2848,7 +2865,7 @@
   var powerDrag = -1;
   function powerFromEvent(ev) {
     var r = elTrack.getBoundingClientRect();
-    setPower((ev.clientX - r.left - 11) / (r.width - 22));
+    setPower(r.height > r.width ? (r.bottom - ev.clientY - 11) / (r.height - 22) : (ev.clientX - r.left - 11) / (r.width - 22));
   }
   elTrack.addEventListener('pointerdown', function (ev) {
     if (game.state !== 'aim') return;
@@ -2904,6 +2921,7 @@
       id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp,
       tx: game.aim.vx * AIM_K, ty: game.aim.vy * AIM_K
     };
+    document.body.setAttribute('data-steer', '');
   });
 
   canvas.addEventListener('pointermove', function (ev) {
@@ -2914,8 +2932,8 @@
     // Slow drags are fine adjustments, quick ones are sweeps.
     var speed = Math.sqrt(dx * dx + dy * dy) / dt;
     var gain = 0.3 + Math.min(1.25, speed * 1.1);
-    drag.tx += dx / view.s * gain;
-    drag.ty += dy / view.s * gain;
+    drag.tx += (view.side ? dy : dx) / view.s * gain;
+    drag.ty += (view.side ? -dx : dy) / view.s * gain;
     drag.x = ev.clientX; drag.y = ev.clientY; drag.t = ev.timeStamp;
     // The chart only turns the arrow; its length belongs to the power bar.
     var len = Math.sqrt(drag.tx * drag.tx + drag.ty * drag.ty);
@@ -2929,6 +2947,7 @@
     if (drag && ev.pointerId === drag.id) {
       var was = drag;
       drag = null;
+      document.body.removeAttribute('data-steer');
       if (was.sling && game.state === 'aim') {
         if (was.armed && ev.type === 'pointerup') {
           launch();
@@ -3000,14 +3019,16 @@
     var big = ev.shiftKey ? 8 : 1;
     var vx = game.aim.vx, vy = game.aim.vy;
     var sp = Math.sqrt(vx * vx + vy * vy);
-    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+    // Two arrows turn the nose, the other two set the burn. On a wide screen the rocket points right, so up and down turn it there.
+    var dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[ev.key], turn = view.side ? { u: -1, d: 1 }[dir] : { l: -1, r: 1 }[dir], push = view.side ? { l: -1, r: 1 }[dir] : { d: -1, u: 1 }[dir];
+    if (turn) {
       if (game.state !== 'aim') return;
-      var an = (ev.key === 'ArrowLeft' ? -1 : 1) * 0.25 * big * Math.PI / 180;
+      var an = turn * 0.25 * big * Math.PI / 180;
       setAim(vx * Math.cos(an) - vy * Math.sin(an), vx * Math.sin(an) + vy * Math.cos(an));
       ev.preventDefault();
-    } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+    } else if (push) {
       if (game.state !== 'aim') return;
-      var ns = sp + (ev.key === 'ArrowUp' ? 0.5 : -0.5) * big;
+      var ns = sp + push * 0.5 * big;
       setAim(vx / sp * ns, vy / sp * ns);
       ev.preventDefault();
     } else if ((ev.key === ' ' || ev.key === 'Enter') && document.activeElement === document.body) {
@@ -3253,10 +3274,25 @@
     langFlush();
     var sh = $('sheet-stats'), low = parseFloat(getComputedStyle(sh).paddingBottom) || 0;
     sh.scrollTop = 0; pic.style.height = '100px';
+    if (wide()) {      // the picture fills the left half, the words stand beside it
+      var fig = pic.parentNode, cap = fig.tagName === 'FIGURE' ? fig.getBoundingClientRect().bottom - pic.getBoundingClientRect().bottom : 0;
+      var free = sh.clientHeight - (pic.getBoundingClientRect().top - sh.getBoundingClientRect().top) - low - cap;
+      pic.style.height = Math.round(Math.max(110, Math.min(pic.clientWidth * tall, free))) + 'px'; return;
+    }
     var rest = view.getBoundingClientRect().bottom - sh.getBoundingClientRect().top + low - 100;
     pic.style.height = Math.round(Math.max(120, Math.min(pic.clientWidth * tall, sh.clientHeight - rest))) + 'px';
   }
-  window.addEventListener('resize', function () { if (fitLog && openSheet === $('sheet-stats')) fitLog(); });
+  // Turned from upright to sideways or back: the films are staged for the shape they started in, and My sky draws its stars for the columns it has.
+  var wasWide = wide();
+  window.addEventListener('resize', function () {
+    if (fitLog && openSheet === $('sheet-stats')) fitLog();
+    if (wide() === wasWide) return;
+    wasWide = wide();
+    if (film) endOpening();
+    if (endFilm) { endFilm.w = window.innerWidth; endFilm.h = window.innerHeight; var c = $('ending-film'); c.width = Math.round(endFilm.w * endFilm.d); c.height = Math.round(endFilm.h * endFilm.d); endFilm.sky = filmSky(5, endFilm.w, endFilm.h, endFilm.d, []); }
+    skyUrl = ''; if (openSheet === $('sheet-stats')) paintAlbum();
+    if (openSheet === $('sheet-stats') && $('sheet-stats').classList.contains('night')) { skyNight(true); if (!$('sky-view').hidden) paintSky(); }
+  });
   function logTab(which) {
     var bs = $('log-tabs').querySelectorAll('button'), i;
     for (i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-tab') === which ? 'true' : 'false');
@@ -3492,16 +3528,18 @@
         : 'Fewest tries first. Players who ran out of tries come after.');
   }
   // The album: one page with twelve hollows. A place you have reached has its tin badge in its hollow.
+  // On a wide screen the page lies on its side: two rows of six instead of four rows of three.
   var ALBUM_X = [28.07, 53.86, 80.4], ALBUM_Y = [22.14, 42.98, 63.81, 84.65], albumPick = -1;
+  var ALBUM_XW = [15.17, 29.94, 44.72, 59.5, 74.28, 89.06], ALBUM_YW = [37.56, 73.29];
   function paintAlbum() {
-    var t = store.trip, w = tripNow(), page = $('album-page'), i;
+    var t = store.trip, w = tripNow(), page = $('album-page'), i, side = wide(), xs = side ? ALBUM_XW : ALBUM_X, ys = side ? ALBUM_YW : ALBUM_Y;
     $('album-next').textContent = tripLine();
     $('album-bar').style.width = (w.next ? Math.round(w.have / w.need * 100) : 100) + '%';
     page.textContent = '';
     for (i = 0; i < PLACES.length; i++) {
       var b = document.createElement('button'), got = i < t.got.length, next = i === w.n;
       b.type = 'button'; b.className = 'slot' + (got ? ' got' : '') + (next ? ' next' : '');
-      b.style.left = ALBUM_X[i % 3] + '%'; b.style.top = ALBUM_Y[Math.floor(i / 3)] + '%';
+      b.style.left = xs[i % xs.length] + '%'; b.style.top = ys[Math.floor(i / xs.length)] + '%';
       b.setAttribute('data-place', i);
       b.innerHTML = (got ? placeBadge(i, t.got[i]) : '<span class="pb none"></span>') + '<strong></strong><small></small>';
       b.querySelector('strong').textContent = PLACES[i].name;
@@ -3521,7 +3559,7 @@
     held.forEach(function (sp, n) {
       var b = document.createElement('button'), id = 100 + SPECIALS.indexOf(sp);
       b.type = 'button'; b.className = 'slot sp' + (albumPick === id ? ' on' : '');
-      b.style.left = (89 - n * 12) + '%'; b.style.top = '4.6%';
+      b.style.left = (side ? 94 - n * 7 : 89 - n * 12) + '%'; b.style.top = side ? '8%' : '4.6%';
       b.setAttribute('data-place', id); b.setAttribute('aria-label', sp.name);
       b.innerHTML = '<span class="pb gold" style="background:url(' + sp.art + ') center / 100% 100% no-repeat"><i></i></span>';
       page.appendChild(b);
@@ -3559,7 +3597,7 @@
     var b = prizeAt(i), had = i < t.got.length; $('place-prize').hidden = !b;
     if (b) $('place-prize').textContent = (b.kind !== 'body' ? (had ? inTongue('It gave you: ', 'Dort gab es: ') : inTongue('Waiting there: ', 'Dort wartet: ')) + say(partShort(b))
       : (had ? inTongue('It gave you a rocket: ', 'Dort gab es eine Rakete: ') : inTongue('A rocket waits there: ', 'Dort wartet eine Rakete: ')) + say(b.name)) + '.';
-    fitLog = function () { fitPic($('place-view'), img, 1); };
+    fitLog = function () { fitPic($('place-view'), img, wide() ? 0.75 : 1); };
     fitLog();
   }
   // A place just reached. It used to be a message over the level, for a few seconds: nobody knew what it meant, and the made-up planet of
@@ -4074,7 +4112,7 @@
     c.width = homeSkyC.width = Math.round(w * d); c.height = homeSkyC.height = Math.round(h * d);
     var box = $('home-scene').getBoundingClientRect(), sg = homeSkyC.getContext('2d');
     // 46 px above and 48 px below the picture are kept free, so a label never sits on the rocket or the planet
-    var room = box.height - 94, S = Math.max(0.4, Math.min(1.3, box.width / 400, room / 322));
+    var room = box.height - 94, S = Math.max(0.4, Math.min(wide() ? 3 : w >= 700 ? 1.7 : 1.3, box.width / 400, room / 322));
     var cx = box.left + box.width * 0.385, cy = box.top + 46 + room * 0.5 - 50 * S;   // the station on the left, the rocket standing at its right, the planet below
     var planet = { x: cx - 62 * S, y: cy + 170 * S, r: 30 * S };
     var hw = homeWorld(); if (hw.kind === 1) planet.r *= 0.74;      // the line has to pass outside the ring
@@ -4546,7 +4584,9 @@
     g.fillStyle = 'rgba(6, 6, 30, ' + (0.42 * (1 - warm)).toFixed(3) + ')'; g.fillRect(0, 0, w, h);
     // where the call comes from, then where Voyager is
     // the card at the end fills the lower part of the screen, so the whole film is staged in the room above it
-    var ay = Math.max(h * 0.42, h - 330), vx = w * 0.62, vy = ay * 0.5;
+    var side = wide(), ay = side ? h * 0.86 : Math.max(h * 0.42, h - 330);
+    if (side) w = Math.max(w * 0.5, w - 500);      // from here on w is the room the film has
+    var vx = w * 0.62, vy = ay * 0.5;
     if (t < END_B) {
       // 1: alone. The rocket drifts with its engine off, as it does in every level.
       var f1 = span(t, 0, END_B), rx = -0.1 * w + f1 * 0.52 * w, ry = ay * (1 - 0.12 * f1), ux = 0.98, uy = -0.19;
@@ -4568,7 +4608,7 @@
     } else {
       // 3: Voyager grows out of the point of light, and the rocket comes up beside it
       if (!F.rang.c) { F.rang.c = 1; sound('beacon', 3); }
-      var f3 = easeInOut(span(t, END_B, END_B + 2600)), grow = 0.12 + 0.88 * f3, vk = Math.min(1.25, w / 330, ay / 300) * K * grow;
+      var f3 = easeInOut(span(t, END_B, END_B + 2600)), grow = 0.12 + 0.88 * f3, vk = (side ? Math.min(1.25 * K, w / 330, ay / 260) : Math.min(1.25, w / 330, ay / 300) * K) * grow;
       drawVoyager(g, e, vx, vy + Math.sin(tt * 0.7) * 4 * K, vk, tt);
       var f4 = 1 - Math.pow(1 - span(t, END_B + 400, END_B + 3600), 2.2);
       var qx = (0.42 - 0.13 * f4) * w, qy = ay * (0.88 - 0.03 * f4) + Math.sin(f4 * Math.PI) * 0.03 * ay + Math.sin(tt * 0.8 + 1) * 4 * K * f4;
@@ -4736,7 +4776,7 @@
   // While My sky is open the whole page is the night sky: one picture that stays still while the constellations move over it.
   function skyNight(on) {
     var s = $('sheet-stats'); s.classList.toggle('night', on); if (!on) return;
-    if (!skyUrl) { var w = Math.min(window.innerWidth, 560), h = window.innerHeight, c = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91); skyUrl = 'url(' + c.toDataURL('image/jpeg', 0.9) + ')'; if (!ART.clouds) setTimeout(function () { skyUrl = ''; }, 0); }
+    if (!skyUrl) { var w = Math.min(window.innerWidth, wide() ? 1180 : 660), h = window.innerHeight, c = nightSky(w, h, Math.min(window.devicePixelRatio || 1, 2), 91); skyUrl = 'url(' + c.toDataURL('image/jpeg', 0.9) + ')'; if (!ART.clouds) setTimeout(function () { skyUrl = ''; }, 0); }
     s.style.setProperty('--night', skyUrl || 'none');
   }
   function paintSky() {
@@ -4772,7 +4812,7 @@
     var on = skyStars(c), gold = on.filter(function (x) { return x === 2; }).length, lit = on.filter(Boolean).length, n = on.length;
     logOnly(); logDeep('con-view'); skyNight(true);
     var cv = $('con-pic');
-    var draw = function () { var w = cv.clientWidth, h = cv.clientHeight; if (w && h) skyDraw(skyCanvas(cv, w, h), c, on, { x: 30, y: 22, w: w - 60, h: h - 50 }, h < 220 ? 1 : 1.25, null, true); };
+    var draw = function () { var w = cv.clientWidth, h = cv.clientHeight; if (w && h) skyDraw(skyCanvas(cv, w, h), c, on, { x: 30, y: 22, w: w - 60, h: h - 50 }, h < 220 ? 1 : h > 420 && wide() ? 1.7 : 1.25, null, true); };
     $('con-title').textContent = skyName(c);
     var what = inTongue(c.en ? 'The ' + c.en + '.' : '', c.de === c.la ? '' : 'Lateinisch ' + c.la + '.');
     if (c.id === 'UMa') what += inTongue(' Its seven brightest stars are the Big Dipper.', ' Seine sieben hellsten Sterne sind der Grosse Wagen.');
@@ -4800,11 +4840,12 @@
   // B: the room for the constellation. Under it the sky is darker and its small stars are faint, so that none of them stands in a word.
   var nightKept = null;
   function nightNow(B) {
-    var w = window.innerWidth, h = window.innerHeight, d = Math.min(window.devicePixelRatio || 1, 2), low = Math.round(B.y + B.h + 32), key = [w, h, d, low, game.key, !!ART.clouds].join();
+    var w = window.innerWidth, h = window.innerHeight, d = Math.min(window.devicePixelRatio || 1, 2), low = Math.round(B.y + B.h + 32), key = [w, h, d, low, Math.round(B.x + B.w), game.key, !!ART.clouds].join();
     if (!nightKept || nightKept.key !== key) {
-      var c = nightSky(w, h, d, 91 + Math.abs(dayNumber(game.date)) % 8), g = c.getContext('2d'), dim = g.createLinearGradient(0, low - 190, 0, low + 20);
+      var c = nightSky(w, h, d, 91 + Math.abs(dayNumber(game.date)) % 8), g = c.getContext('2d'), side = wide(), edge = Math.round(B.x + B.w), dim = side ? g.createLinearGradient(edge - 90, 0, edge + 150, 0) : g.createLinearGradient(0, low - 190, 0, low + 20);
       dim.addColorStop(0, 'rgba(24,34,98,0)'); dim.addColorStop(0.5, 'rgba(24,34,98,0.14)'); dim.addColorStop(1, 'rgba(24,34,98,0.62)');
-      g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dim; g.fillRect(0, low - 190, w, h - low + 190);
+      g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dim;
+      if (side) g.fillRect(edge - 90, 0, w - edge + 90, h); else g.fillRect(0, low - 190, w, h - low + 190);      // the words stand under the stars, on a wide screen beside them
       nightKept = { key: key, pic: c };
     }
     return nightKept.pic;
@@ -4813,15 +4854,15 @@
   function nightRoom() {
     var s = $('sheet-result'), was = s.hidden, r, w;
     langFlush(); s.style.visibility = 'hidden'; s.hidden = false; r = $('result-sky').getBoundingClientRect(); s.hidden = was; s.style.visibility = '';
-    w = Math.min(r.width - 14, 500);
+    w = Math.min(r.width - 14, wide() ? 860 : window.innerWidth >= 700 ? 640 : 500);
     return { x: r.left + (r.width - w) / 2, y: r.top + 30, w: w, h: Math.max(40, r.height - 62) };
   }
-  var NIGHT_K = 1.25;
+  function nightK(B) { return wide() && B.h > 420 ? 1.9 : 1.25; }
   function skyResult() {
     var S = dayStars(), box = $('result-sky'), w = window.innerWidth, h = window.innerHeight, B = nightRoom(), g = skyCanvas($('result-night'), w, h);
     box.disabled = !S; if (S) box.setAttribute('aria-label', skyName(S.c)); else box.removeAttribute('aria-label');
     g.drawImage(nightNow(B), 0, 0, w, h);
-    if (S) skyDraw(g, S.c, S.on, B, NIGHT_K, null, true);
+    if (S) skyDraw(g, S.c, S.on, B, nightK(B), null, true);
   }
   // ---------- Send to a friend ----------
   // The old share button said "Share result" and he wondered what the point was. So this one says what it does, and the picture
@@ -4888,7 +4929,8 @@
   var elFlown = $('flown'), flown = null, flownKept = null, flownWait = null;
   function flownCleared() { var r = game.rec; return r && r.done ? r.used.length : 0; }
   function flownId() { return game.key + ':' + flownCleared(); }
-  function flownRatio() { var w = window.innerWidth; return Math.max(0.55, Math.min(1.6, Math.min(w - 52, 620) / Math.max(180, window.innerHeight - 300))); }
+  function flownWidth() { var w = window.innerWidth; return wide() ? Math.min(w - 96, 1500) : Math.min(w - 52, w >= 700 ? 820 : 620); }
+  function flownRatio() { return Math.max(0.55, Math.min(wide() ? 2.4 : 1.6, flownWidth() / Math.max(180, window.innerHeight - (wide() ? 210 : 300)))); }
   // Every launch of the first n levels is on record. A save from before launches were kept has none.
   function flownLog(rec, n) { for (var i = 0; i < n; i++) if (!rec.log || !rec.log[i] || !rec.log[i].length || rec.log[i].length !== rec.used[i]) return false; return n > 0; }
   // The tries of a day, level by level; on a lost day the level it was lost at comes last.
@@ -4896,7 +4938,7 @@
   // the room for the picture, between the words at the top and the words at the bottom
   function flownRoom() {
     var w = window.innerWidth, h = window.innerHeight, top = $('flown-head').getBoundingClientRect().bottom + 30, low = flown && !flown.old ? h - 78 : $('flown-foot').getBoundingClientRect().top - 22;
-    var bw = Math.min(w - 52, 620);
+    var bw = flownWidth();
     return { x: (w - bw) / 2, y: top, w: bw, h: Math.max(120, low - top) };
   }
   // Asked for the moment a day is over, and when a finished day is opened again, so it is ready before anyone waits for it.
@@ -4972,7 +5014,7 @@
     }
     var mean = sum / Math.max(1, many) || 1, cost = [0];
     for (i = 1; i < X.length; i++) { cost[i] = jump[i] ? dist[i] : dist[i] / Math.max(0.8, Math.min(1.35, Math.pow(dist[i] / mean || 1, 0.3))); T[i] = T[i - 1] + cost[i]; }
-    var all = T[T.length - 1] || 1, ms = Math.max(1800, Math.min(13000, all / Math.min(F.w, 620) * 2500));
+    var all = T[T.length - 1] || 1, ms = Math.max(1800, Math.min(13000, all / (wide() ? Math.min(F.w, 1500) * 0.72 : Math.min(F.w, 620)) * 2500));
     for (i = 0; i < T.length; i++) T[i] = T[i] / all * ms;
     F.T = ms; F.tr = { x: X, y: Y, leg: LG, j: IX, t: T, i: 0 };
     F.from = F.legs.map(function (q, n) { return T[LG.indexOf(n)]; });
@@ -5009,7 +5051,7 @@
     c.width = Math.round(F.w * F.d); c.height = Math.round(F.h * F.d); flownPaint(c.getContext('2d'), F, now, true);
     fillResult(); N.B = nightRoom(); N.sky = nightNow(N.B);
     var S = N.S = dayStars(); if (!S) return;
-    N.P = skyPlace(S.c, N.B, NIGHT_K);
+    N.P = skyPlace(S.c, N.B, nightK(N.B));
     N.P.forEach(function (p, i) {
       N.land[i] = S.on[i] && !S.mine[i] ? 0 : 1e9;              // lit on an earlier day: there from the start
       for (var q = skyLevels(i, N.P.length), j = q[0]; j <= q[1] && j < F.legs.length; j++) {
@@ -5026,7 +5068,7 @@
     g.setTransform(F.d, 0, 0, F.d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); g.lineCap = 'round';
     g.drawImage(N.day, 0, 0, w, h);
     g.globalAlpha = dark; g.drawImage(N.sky, 0, 0, w, h);
-    if (S) skyDraw(g, S.c, S.on, N.B, NIGHT_K, N.land.map(function (t) { return u >= t; }));
+    if (S) skyDraw(g, S.c, S.on, N.B, nightK(N.B), N.land.map(function (t) { return u >= t; }));
     g.globalAlpha = 1;
     // the rocket flies on, with the finish effect the player chose
     if (off < 1) { var H = flownAt(F, F.T), at = exitFx(g, e, { x: H.x, y: H.y, ux: F.ux, uy: F.uy }, off, lookNow('exit')); drawProbe(g, e, at.x, at.y, F.ux, F.uy, 9, false, now, null, 2.1); }

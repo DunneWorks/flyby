@@ -560,21 +560,6 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 .more[hidden] { display: none; }
 .note.new { font-weight: 600; color: var(--ink); }
 
-/* A sideways phone leaves no room for the chart. */
-.turn { display: none; }
-@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
-  .turn {
-  font: var(--f-head);
-  position: fixed;
-    inset: 0;
-    z-index: 30;
-    display: grid;
-    place-content: center;
-    text-align: center;
-    background: var(--bg);
-}
-}
-
 /* ---------- Toast ---------- */
 
 .toast {
@@ -764,13 +749,9 @@ body[data-state="cleared"] .launch, body[data-state="over"] .launch { flex: 1; }
 
 /* ---------- First run: one thing at a time ---------- */
 
-body[data-coach="aim"] .power,
-body[data-coach="aim"] .launch,
-body[data-coach="power"] .launch { opacity: 0.4; }
+/* Nothing that works is ever faded: the lesson used to grey out Launch and the slider, and people took them for switched off. */
 body[data-coach="power"] .track .knob { animation: nudge 1.5s var(--ease) infinite; }
-body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite; }
 @keyframes nudge { 40% { transform: translateX(7px); } 70% { transform: translateX(-3px); } }
-@keyframes breathe { 50% { transform: translateY(2px); box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 62%, var(--bg)); } }
 
 @media (max-width: 379px) {
   .launch { min-width: 150px; }
@@ -798,7 +779,7 @@ body[data-coach="launch"] .launch { animation: breathe 1.8s ease-in-out infinite
 
 @media (prefers-reduced-motion: reduce) {
   .sheet, .scrim, .toast, .launch, .btn, .icon, .count, .run li, .power { transition-duration: 1ms; }
-  body[data-coach] .track .knob, body[data-coach] .launch { animation: none; }
+  body[data-coach] .track .knob, .console .launch:not(:disabled) { animation: none; }
 
 
   .demo .loop, .demo .loop * { animation: none; }

@@ -75,8 +75,6 @@ body[data-state="over"] .console { justify-content: flex-end; }
 .home-big { font: var(--f-page); line-height: 1; margin: 0;text-wrap: balance; text-shadow: 0 1px 14px rgba(0, 0, 20, 0.5); }
 .home-dim { font: var(--f-body); line-height: 1.3; margin: 6px 0 0;color: var(--dim); }
 .home .launch { display: block; width: 100%; height: 58px; margin: 16px 0 0; }
-/* The first-run lesson dims the Launch key in play. The key on the home screen is never dimmed. */
-body[data-coach] .home .launch { opacity: 1; animation: none; }
 /* The week's prize, as a bar across the top. */
 .home-prize { all: unset; font: var(--f-body); line-height: 1.25; box-sizing: border-box; position: relative; flex: none; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: calc(var(--safe-t) + 7px) calc(var(--safe-r) + 16px) 7px calc(var(--safe-l) + 10px); background: var(--ink); color: var(--fg);transition: opacity 0.35s; }
 .home-prize[hidden] { display: none; }
@@ -98,12 +96,6 @@ body[data-coach] .home .launch { opacity: 1; animation: none; }
 .home.going .pin, .home.going .home-in, .home.going .home-prize { opacity: 0; pointer-events: none; }
 /* While the rocket leaves the station the labels go, and the Play key stays so a second press can skip the rest. */
 .home.leaving .pin, .home.leaving .home-prize { opacity: 0; pointer-events: none; }
-@media (orientation: landscape) and (max-height: 560px) {
-  .home-in { max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 28px; }
-  .home-top { grid-column: 1; } .home-scene { grid-column: 1; grid-row: 2; } .home-body { grid-column: 2; grid-row: 1 / 3; align-self: center; }
-  .home-big { font: var(--f-head); line-height: 1;  } .home-top h2 img { max-width: 340px; } .home .launch { height: 50px; margin-top: 10px; } 
-}
-
 /* ---------- Logbook: one story card for each tour you finish ---------- */
 .cards { display: grid; gap: 22px; margin-top: 10px; }
 .card h4 { font: var(--f-name); margin: 12px 0 4px; }
@@ -115,12 +107,21 @@ body[data-coach] .home .launch { opacity: 1; animation: none; }
 .launch { height: var(--kh); }
 .launch:active { box-shadow: none; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))); }
 .launch:disabled { background: none; box-shadow: none; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))) brightness(0.72); }
+/* The key floats whenever it can be pressed, its shadow stays on the ground below. It holds still while the rocket flies and while you steer. */
+.console .launch:not(:disabled) { animation: ready 1.7s ease-in-out infinite; }
+.console .launch:not(:disabled):active { animation: none; }
+body[data-steer] .console .launch { animation-play-state: paused; }
+body:has(#home:not([hidden])) .console .launch { animation: none; }      /* hidden behind the home screen: no work for the phone */
+@keyframes ready {      /* only up and down: growing shows the seams of the stretched plate */
+  0%, 100% { filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))) brightness(1.04); }
+  50% { transform: translateY(-6px); filter: drop-shadow(0 10px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))) brightness(1.1); }
+}
+@media (prefers-reduced-motion: reduce) { .console .launch:not(:disabled) { animation: none; } }
 @media (hover: hover) { .launch:not(:disabled):hover { background: none; filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--ink) 72%, var(--bg))) brightness(1.04); } }
 .home .launch { --kh: 58px; }
 .pin { --kh: 40px; height: 40px; min-height: 40px; padding: 0 15px 0 22px; box-shadow: none; filter: drop-shadow(0 3px 0 var(--ink)); }
 .pin:active { box-shadow: none; filter: drop-shadow(0 1px 0 var(--ink)); }
 @media (max-height: 560px) { .launch { --kh: 44px; } .home .launch { --kh: 50px; } }
-@media (orientation: landscape) and (max-height: 560px) { .home .launch { --kh: 50px; } }
 /* How to play: the four small films */
 .demo canvas { display: block; width: 100%; aspect-ratio: 160 / 104; border-radius: 12px; background: var(--bg); }
 
@@ -302,6 +303,7 @@ html[lang="de"] .tile strong, html[lang="de"] .sheet h2 { -webkit-hyphens: auto;
 .ending-prize small { font: var(--f-note); opacity: 0.85; }
 .ending-next { font: var(--f-note); margin: 12px 0 0;opacity: 0.85; }
 .ending-card .launch { display: block; width: 100%; margin-top: 14px; }
+.ending-card .launch:focus-visible { outline: 2px solid var(--ink); }
 @media (max-height: 600px) { .ending-card { padding: 14px 16px 12px; } .ending-line { margin-top: 6px; } .ending-prize { margin-top: 10px; } .ending-next { margin-top: 8px; } .ending-card .launch { margin-top: 10px; } }
 /* Voyager's line under the album: where the trip ends, and the film again once it has been seen. */
 .trip.paper.far .trip-pic { display: block; width: 52px; height: 40px; }
@@ -437,3 +439,234 @@ body.stand #help-privacy-p { display: none; }
 @media (max-height: 600px) { .flown-head { top: calc(var(--safe-t, 0px) + 20px); } .flown-head p { margin-top: 5px; } .flown-foot .text { margin-top: 6px; } }
 @media (prefers-reduced-motion: reduce) { .flown-head, .flown-foot { transition: none; } }
 
+/* ---------- A wide screen ----------
+   Tablets held sideways, computers, and phones held sideways. The level lies on its side (see wide() and layout() in app.js, the two
+   conditions are the same), and every page has two halves: the picture on the left, the words and keys on the right. */
+@media (min-aspect-ratio: 1001/1000) {
+  :root {
+    --f-page: 700 48px/1.02 var(--display);
+    --f-lead: 500 20px/1.38 var(--text);
+    --f-body: 500 17px/1.42 var(--text);
+    --gap: 48px;
+  }
+
+  /* a level: the words on the left, the slider in the middle, the keys on the right. Each keeps its place when the others go. */
+  .top { width: 100%; padding: calc(var(--safe-t) + 20px) calc(var(--safe-r) + 26px) 0 calc(var(--safe-l) + 36px); }
+  .bottom { width: 100%; display: grid; grid-template-columns: minmax(150px, 1fr) minmax(200px, 440px) minmax(max-content, 1fr); align-items: center; column-gap: 32px; padding: 0 calc(var(--safe-r) + 36px) calc(var(--safe-b) + 22px) calc(var(--safe-l) + 36px); }
+  .status { grid-column: 1; grid-row: 1; margin: 0; min-height: 0; }
+  .power { grid-column: 2; grid-row: 1; margin: 0; }
+  .console { grid-column: 3; grid-row: 1; align-items: center; justify-content: flex-end; gap: 26px; }
+  .console .count { margin-bottom: 0; }
+
+  /* home: the name and the day's words on the left, the station on the right */
+  .home-in, .home-prize:not([hidden]) + .home-in { max-width: 1320px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 28px; padding: 20px calc(var(--safe-r) + 48px) 36px calc(var(--safe-l) + 48px); }
+  .home-top { grid-column: 1; grid-row: 2; }
+  .home-body { grid-column: 1; grid-row: 3; margin-top: 26px; }
+  .home-scene { grid-column: 2; grid-row: 1 / 5; }
+  .home-top h2 img { max-width: none; }
+  .home-top p { margin-right: 0; }
+  .home-dim { text-wrap: pretty; }
+  .home-keys { position: fixed; top: calc(var(--safe-t) + 18px); right: calc(var(--safe-r) + 26px); }
+  .home-prize:not([hidden]) + .home-in .home-keys { top: calc(var(--safe-t) + 62px); }
+  .home-prize { padding-left: calc(var(--safe-l) + 38px); }
+
+  /* every page is a wide sheet */
+  .sheet { width: min(100% - 48px, 1120px); padding: 46px 48px 36px; }
+  .sheet h2 { max-width: none; }
+  .sheet .close { margin-bottom: -44px; }      /* it takes no row of its own: the first line of a page stands beside it */
+  .note { max-width: 60ch; }
+  .actions { justify-content: start; grid-template-columns: minmax(0, 340px); }
+
+  /* My rocket: the flight across the whole page, the choices under it in rows of six */
+  #sheet-hangar:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); column-gap: 36px; padding-bottom: 0; }
+  #sheet-hangar > h2 { grid-column: 1; grid-row: 1; }
+  #sheet-hangar .tabs { grid-column: 2; grid-row: 1; margin: 2px 52px 0 0; align-self: center; max-width: 560px; }
+  #sheet-hangar .stage { grid-column: 1 / -1; grid-row: 2; margin-top: 18px; }
+  #sheet-hangar .stage canvas { height: clamp(150px, 34vh, 330px); }
+  #sheet-hangar .from { grid-column: 1 / -1; grid-row: 3; margin-top: 12px; }
+  #sheet-hangar .hpanes { grid-column: 1 / -1; grid-row: 4; margin-top: 4px; }
+  #sheet-hangar .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 16px; }
+  .tile.wide { grid-column: span 3; } .tile.wide canvas { aspect-ratio: 340 / 118; }
+
+  /* the Logbook: its title and its tabs in one line */
+  #sheet-stats h2 { float: left; margin-right: 36px; padding-right: 0; }
+  #log-tabs { max-width: 480px; margin: 4px 48px 0 0; }
+  #sheet-stats > div:not(.tabs) { clear: both; }
+  /* My trip: the words in one line of two halves, and the badge page on its side under them */
+  #trip-view:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--gap); padding-top: 18px; align-items: center; }
+  #trip-view > .lede { margin: 0; grid-row: 1 / 3; }
+  #trip-view > #album-next { margin: 0; align-self: end; } #trip-view > .trip-bar { margin: 8px 0 0; align-self: start; }
+  #trip-view > #album-fact, #trip-view > #album-lap { grid-column: 1 / -1; } #trip-view > #album-fact:empty { display: none; }
+  #trip-view > .far { margin: 14px 0 0; } #trip-view > .cap { margin: 14px 0 0; }
+  #trip-view > .album { grid-column: 1 / -1; max-width: none; aspect-ratio: 1421 / 627; margin: 20px 0 4px; border-radius: 14px; background-image: url(art/album-wide.webp); }
+  .slot { width: 14%; margin-top: -4.72cqw; }
+  .slot .pb { width: 67.4%; --pb: 9.43cqw; }
+  .slot strong { font: var(--f-name); font-size: max(13px, 1.75cqw); line-height: 1.05; margin-top: 0.75cqw; }
+  .slot small { font: 500 max(11px, 1.3cqw)/1.05 var(--text); }
+  .slot.sp { width: 6%; margin-top: -3cqw; } .slot.sp .pb { --pb: 6cqw; }
+  .con.big { grid-column: span 2; grid-row: span 2; }
+  .con.big canvas { height: 360px; }
+  .con canvas { height: 150px; }
+  .sky-list { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 30px 28px; margin-top: 14px; }
+  .con:not(.big):nth-child(odd) { margin: 0; }
+  .con:not(.big):nth-child(even) { margin-top: 26px; margin-bottom: -26px; }
+  #stats-list, #sky-view { padding-top: 14px; }
+  #sky-view .lede, #stats-list > .lede { margin-top: 0; }
+  .chapters { grid-template-columns: 1fr 1fr; gap: 44px var(--gap); margin-top: 16px; }
+
+  /* one thing opened: a constellation, a place, a fact, a card */
+  #con-view:not([hidden]), #place-view:not([hidden]), #fact-view:not([hidden]), #card-view:not([hidden]) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); grid-template-rows: auto minmax(0, 1fr); column-gap: var(--gap); align-items: center; }
+  #place-view:not([hidden]) { min-height: calc(100% - 4px); } #fact-view:not([hidden]) { min-height: calc(100% - 60px); }      /* the picture stands in the middle of the page, not at its top */
+  #con-view > .text, #place-view > .text, #fact-view > .text, #card-view > .text { grid-column: 1 / -1; justify-self: start; margin: -8px 0 10px; }
+  #fact-view > .text, #card-view > .text { margin: 8px 0 12px; }
+  #card-view { align-items: start; }
+  #card-view:not([hidden]) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .card-pic { margin: 0; max-width: 440px; }
+  .beside > :first-child { margin-top: 0; }
+  #sheet-stats .beside > h3:first-child { margin-top: 0; }
+  .place-pic { margin-top: 0; }
+
+  /* a place just reached */
+  #sheet-arrive:not([hidden]) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr auto auto auto auto auto 1fr; column-gap: var(--gap); }
+  #sheet-arrive > * { grid-column: 2; }
+  #sheet-arrive > h2 { grid-row: 2; padding-right: 0; } #sheet-arrive > .sub { grid-row: 3; } #sheet-arrive > .arrive-got { grid-row: 4; } #sheet-arrive > #arrive-next { grid-row: 5; } #sheet-arrive > .actions { grid-row: 6; }
+  #sheet-arrive > .chfig { grid-column: 1; grid-row: 1 / -1; }
+  #sheet-arrive .place-pic { height: min(58vh, 480px); }
+  #sheet-arrive > .close, #sheet-board > .close { grid-row: 1 / -1; justify-self: end; align-self: start; float: none; }
+
+  /* the ranking: you on the left, the list on the right */
+  #sheet-board:not([hidden]) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: var(--gap); align-items: start; }
+  #sheet-board > * { grid-column: 1; }
+  #sheet-board > .text { justify-self: start; }
+  #sheet-board > .seg { grid-column: 2; grid-row: 1; margin: 2px 56px 0 0; }
+  #sheet-board > .board { grid-column: 2; grid-row: 2 / -1; margin-top: 16px; }
+  #sheet-board > .close { grid-column: 2; }
+
+  /* how to play: the four small films in a row, the words in two columns */
+  .demos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 24px 0 10px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: start; }
+  .two h3 { margin-top: 18px; }
+  #sheet-help .actions { padding-bottom: calc(var(--safe-b) + 28px); }
+  #sheet-stand { width: min(100% - 48px, 820px); }
+
+  /* the end of a day: the stars on the left, the words on the right */
+  #sheet-result:not([hidden]) { width: 100%; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: 40px; padding: calc(var(--safe-t) + 28px) calc(var(--safe-r) + 56px) calc(var(--safe-b) + 28px) calc(var(--safe-l) + 40px); }
+  .result-sky { grid-column: 1; grid-row: 1 / 5; height: 100%; max-width: none; }
+  .result-words { grid-column: 2; grid-row: 2; max-width: 480px; }
+  .res-keys { grid-column: 2; grid-row: 3; max-width: 480px; margin-top: 20px; }
+
+  /* the films */
+  .flown-head { max-width: none; left: calc(var(--safe-l) + 48px); right: calc(var(--safe-r) + 48px); }
+  .flown-foot { display: flex; align-items: center; justify-content: center; gap: 24px; max-width: 560px; }
+  .flown-foot .launch { flex: 1 1 auto; width: auto; min-width: 0; }
+  .flown-foot .text { margin-top: 0; flex: none; }
+  .ending-card { left: auto; right: calc(var(--safe-r) + 48px); bottom: 50%; transform: translateY(50%); width: 420px; padding: 26px 26px 24px; animation-name: ending-in; }
+  .opening-say { bottom: 16%; }
+}
+@keyframes ending-in { from { opacity: 0; transform: translate(18px, 50%); } }
+
+/* A small browser window that is still wide: the keys stand closer together. */
+@media (min-aspect-ratio: 1001/1000) and (max-width: 940px) and (min-height: 481px) {
+  .bottom { grid-template-columns: minmax(100px, 1fr) minmax(130px, 440px) max-content; column-gap: 16px; padding-left: calc(var(--safe-l) + 20px); padding-right: calc(var(--safe-r) + 20px); }
+  .console { gap: 12px; } .console .launch { min-width: 148px; padding: 0 18px; }
+  .home-in, .home-prize:not([hidden]) + .home-in { padding-left: calc(var(--safe-l) + 28px); padding-right: calc(var(--safe-r) + 28px); }
+  .sheet { padding-left: 32px; padding-right: 32px; } :root { --gap: 30px; --f-page: 700 40px/1.02 var(--display); }
+}
+
+/* A tablet held upright: the same page as on a phone, in a wider column with larger lettering. */
+@media (max-aspect-ratio: 1/1) and (min-width: 700px) {
+  :root { --col: 620px; --f-page: 700 46px/1.02 var(--display); --f-lead: 500 20px/1.38 var(--text); --f-body: 500 18px/1.42 var(--text); --f-note: 500 15px/1.32 var(--text); }
+  .home-in { max-width: 640px; } .home-top h2 img { max-width: 560px; }
+  .sheet { padding-left: 36px; padding-right: 36px; }
+  .stage canvas { height: 260px; }
+  #sheet-arrive .place-pic { height: min(46vh, 460px); }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .album { max-width: 520px; }
+  .result-sky { max-width: 700px; } .result-words, .res-keys { max-width: 560px; }
+  .con.big canvas { height: 400px; }
+  .flown-head { max-width: 700px; } .ending-card { width: 480px; }
+}
+
+/* A phone held sideways: the level gets the whole height, and the words and keys stand beside it in the corners. The slider stands upright next to
+   the Launch key, so one thumb turns the rocket and the other one has the rest. */
+@media (min-aspect-ratio: 1001/1000) and (max-height: 480px), (min-aspect-ratio: 1001/1000) and (max-width: 699px) {
+  :root {
+    --f-page: 700 30px/1.04 var(--display);
+    --f-head: 700 25px/1.08 var(--display);
+    --f-part: 700 20px/1.15 var(--display);
+    --f-name: 700 17px/1.2 var(--display);
+    --f-lead: 500 16px/1.36 var(--text);
+    --f-body: 500 15px/1.38 var(--text);
+    --f-note: 500 13px/1.3 var(--text);
+    --gap: 26px;
+  }
+  .top { padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 6px) 0 calc(var(--safe-l) + 16px); }
+  .bottom { top: 0; display: block; padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 16px); }
+  /* the message in one line under the level, between the tries and the key */
+  .status { position: absolute; left: calc(var(--safe-l) + 138px); right: calc(var(--safe-r) + 160px); bottom: calc(var(--safe-b) + 9px); justify-content: center; }
+  #msg { max-width: none; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 24, 0.6); }
+  .mast p { display: block; }
+  .console .count { position: absolute; left: calc(var(--safe-l) + 14px); bottom: calc(var(--safe-b) + 8px); height: 40px; gap: 5px; margin: 0; padding: 0; }
+  .console .count canvas { width: 30px; height: 30px; }
+  .console .count small { margin: 0; }
+  .count.fresh::after { left: 21px; top: 2px; }
+  body[data-state="cleared"] .count, body[data-state="over"] .count { display: none; }
+  .console .launch { position: absolute; right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px); min-width: 126px; max-width: 168px; margin: 0; padding: 0 16px; font: var(--f-part); line-height: 1; }
+  .power { position: absolute; right: calc(var(--safe-r) + 53px); top: calc(var(--safe-t) + 54px); bottom: calc(var(--safe-b) + 72px); width: 44px; height: auto; flex-direction: column-reverse; gap: 4px; }
+  .track { width: 44px; height: auto; cursor: ns-resize; }
+  .track::before { left: 19px; right: auto; top: 11px; bottom: 11px; width: 6px; height: auto; }
+  .track .fill { left: 19px; top: auto; bottom: 11px; width: 6px; height: calc((100% - 22px) * var(--p)); }
+  .track .knob { left: 7px; top: auto; bottom: calc((100% - 22px) * var(--p)); width: 30px; height: 22px; }
+  .track .knob::before { inset: 3px 0; }
+  .track .mark { left: 6px; top: auto; bottom: calc(9px + (100% - 22px) * var(--m)); width: 32px; height: 4px; }
+  body[data-coach="power"] .track .knob { animation-name: nudge-up; }
+
+  .home-in, .home-prize:not([hidden]) + .home-in { grid-template-columns: 1fr 1fr; column-gap: 20px; padding: 10px calc(var(--safe-r) + 20px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 20px); }
+  .home-body { margin-top: 8px; } .home-top h2 img { max-width: 300px; } .home-top p { margin-bottom: 5px; }
+  .home-big { font: var(--f-head); line-height: 1; } .home-dim { margin-top: 3px; } .home .trip { margin-top: 8px; } .home .launch { margin-top: 10px; --kh: 46px; }
+  .home-keys { right: calc(var(--safe-r) + 8px); top: calc(var(--safe-t) + 4px); }
+  .home-prize:not([hidden]) + .home-in .home-keys { top: calc(var(--safe-t) + 42px); }
+  .home-prize { padding-left: calc(var(--safe-l) + 16px); }
+
+  .sheet { width: calc(100% - var(--safe-l) - var(--safe-r) - 20px); max-height: calc(100% - var(--safe-t) - 10px); padding: 30px 24px 18px; }
+  #sheet-hangar:not([hidden]), #sheet-stats { height: calc(100% - var(--safe-t) - 10px); }
+  /* too low for a picture across the page: the rocket stays on the left, the choices on the right */
+  #sheet-hangar .stage { grid-column: 1; margin-top: 10px; min-height: 0; } #sheet-hangar .stage canvas { height: 100%; } #sheet-hangar .from { grid-column: 1; }
+  #sheet-hangar .hpanes { grid-column: 2; grid-row: 2 / 4; margin-top: 12px; padding-bottom: 12px; }
+  #sheet-hangar .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; } .tile.wide { grid-column: 1 / -1; } .tile.wide canvas { aspect-ratio: 336 / 132; }
+  #sheet-hangar .tabs { margin-right: 36px; max-width: none; } .tabs button { --kh: 36px; }
+  #trip-view > .album { order: -1; margin: 0 0 14px; } #trip-view:not([hidden]) { padding-top: 10px; } #trip-view > .lede { grid-row: auto; grid-column: 1 / -1; margin-bottom: 8px; } #trip-view > .trip-bar { align-self: center; margin: 0; }
+  #sheet-hangar:not([hidden]) { grid-template-columns: minmax(0, 41fr) minmax(0, 59fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: var(--gap); padding-bottom: calc(var(--safe-b) + 24px); } .stage p { left: 9px; right: 9px; }
+  .actions { margin-top: 14px; } .note { margin-top: 10px; } #con-view .note, #place-view .note { margin-top: 5px; }
+  #con-view > .text, #place-view > .text { margin: -10px 0 4px; } .btn { --kh: 46px; }
+  .sky-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 18px; } .con canvas { height: 110px; } .con.big canvas { height: 250px; }
+  #sheet-arrive .place-pic { height: 52vh; }
+  .demos { gap: 14px; }
+  #fact-view:not([hidden]) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto; min-height: 0; } #place-view:not([hidden]) { grid-template-rows: auto auto; min-height: 0; }
+  #fact-view > .text, #card-view > .text { margin: -10px 0 4px; } .place-pic { object-fit: contain; }
+  #card-view:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  #sheet-stats:has(#fact-view:not([hidden])) > h2, #sheet-stats:has(#card-view:not([hidden])) > h2 { display: none; }
+  .sheet .close { margin-top: -6px; margin-bottom: -38px; top: -8px; } #sheet-hangar .close { margin: 0; top: 18px; }
+  #sheet-help .actions { position: static; }
+  #sheet-result:not([hidden]) { column-gap: 20px; padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 24px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 16px); }
+  .res-keys { margin-top: 8px; }
+  .ending-card { width: min(46%, 340px); right: calc(var(--safe-r) + 20px); padding: 16px 16px 14px; }
+  .flown-head { left: calc(var(--safe-l) + 20px); top: calc(var(--safe-t) + 14px); } .flown-foot { bottom: calc(var(--safe-b) + 10px); }
+  .opening-say { bottom: 13%; }
+}
+/* The lowest screens: a small phone held sideways with the browser's bars above and below. The Play key must always be there. */
+@media (min-aspect-ratio: 1001/1000) and (max-height: 370px) {
+  .home-dim { display: none; } .home-top h2 img { max-width: 240px; } .home-top p { margin-bottom: 2px; } .home-body { margin-top: 4px; }
+  .home .trip { padding-top: 4px; padding-bottom: 4px; } .home .trip-pic { width: 36px; --pb: 36px; } .home .launch { --kh: 44px; margin-top: 8px; }
+  .home-prize { padding-top: calc(var(--safe-t) + 3px); padding-bottom: 3px; } .home-prize canvas { width: 36px; height: 25px; }
+}
+/* A large computer screen: everything one size up. */
+@media (min-aspect-ratio: 1001/1000) and (min-width: 1680px) and (min-height: 860px) {
+  :root { --f-page: 700 58px/1.02 var(--display); --f-head: 700 32px/1.08 var(--display); --f-part: 700 25px/1.15 var(--display); --f-name: 700 21px/1.2 var(--display); --f-lead: 500 22px/1.38 var(--text); --f-body: 500 19px/1.42 var(--text); --f-note: 500 16px/1.32 var(--text); }
+  .home-in, .home-prize:not([hidden]) + .home-in { max-width: 1640px; }
+  .sheet { width: min(100% - 48px, 1320px); }
+  .launch { --kh: 60px; } .home .launch { --kh: 68px; height: 68px; }
+  .bottom { grid-template-columns: minmax(150px, 1fr) minmax(200px, 560px) minmax(max-content, 1fr); }
+  .result-words, .res-keys { max-width: 580px; } .ending-card { width: 500px; }
+}
+@keyframes nudge-up { 40% { transform: translateY(-7px); } 70% { transform: translateY(3px); } }

@@ -69,8 +69,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=ef83a97e">
-<link rel="stylesheet" href="look.css?v=ef83a97e">
+<link rel="stylesheet" href="style.css?v=7c24114e">
+<link rel="stylesheet" href="look.css?v=7c24114e">
 <style>
 /* The loading picture: the rocket flying round the Moon, on the same blue the phone shows while it opens the app. It stays until the home screen is complete. */
 html { background: #17699C; }
@@ -254,37 +254,45 @@ html { background: #17699C; }
   <div id="con-view" hidden>
     <button type="button" class="text" id="con-back">My sky</button>
     <canvas class="con-pic" id="con-pic" aria-hidden="true"></canvas>
+    <div class="beside">
     <h3 id="con-title" data-keep></h3>
     <p class="note" id="con-what" data-keep></p>
     <p class="note" id="con-stars" data-keep></p>
     <p class="note con-from"><strong id="con-day"></strong> <span id="con-tally" data-keep></span></p>
     <div class="actions"><button type="button" class="btn" id="con-fly">Fly this day again</button></div>
+    </div>
   </div>
   <div id="place-view" hidden>
     <button type="button" class="text" id="place-back">My trip</button>
     <figure class="chfig"><img class="place-pic" id="place-pic" alt="" width="960" height="720"><figcaption class="chcap"><span id="place-cap"></span><span class="chby" id="place-by" data-keep></span></figcaption></figure>
+    <div class="beside">
     <h3 id="place-title"></h3>
     <p class="note" id="place-fact"></p>
     <p class="note new" id="place-state"></p>
     <p class="note" id="place-prize" data-keep></p>
+    </div>
   </div>
   <div id="fact-view" hidden>
     <button type="button" class="text" id="fact-back">All space facts</button>
     <div class="fact-pic" id="fact-pic"></div>
+    <div class="beside">
     <h3 id="fact-title"></h3>
     <p class="note" id="fact-text"></p>
     <a class="text more" id="fact-more" target="_blank" rel="noopener">More on Wikipedia</a>
     <p class="note new" id="fact-got"></p>
     <div class="actions"><button type="button" class="btn primary" id="fact-use"></button></div>
+    </div>
   </div>
   <div id="card-view" hidden>
     <button type="button" class="text" id="card-back">All space facts</button>
     <canvas class="card-pic" id="card-pic" width="1080" height="1350" role="img"></canvas>
+    <div class="beside">
     <p class="note" id="card-note">Your card for finishing this chapter. Save it, share it or print it.</p>
     <div class="actions"><button type="button" class="btn primary" id="card-save">Save the card</button></div>
     <h3>Go deeper</h3>
     <p class="note">Finishing this chapter opens these free lessons from NASA and ESA. The NASA pages are in English.</p>
     <ul class="deeper" id="card-links"></ul>
+    </div>
   </div>
   <div id="stats-list">
   <p class="note lede">Every space fact gives your rocket a new part. Finish a chapter of six and you get a paint, a card to keep and free lessons from NASA to go deeper.</p>
@@ -415,6 +423,8 @@ html { background: #17699C; }
       <figcaption><strong>Three misses, one hint</strong>A mark on the slider shows a burn that works.</figcaption>
     </figure>
   </div>
+  <div class="two">
+  <div>
   <ul class="rules">
     <li>The boosters only fire at launch. After that the rocket has no engine. Planets pull on it and bend its path. The closer it passes, the sharper the turn. Real spacecraft steer this way.</li>
     <li>You get 32 tries a day for all 8 levels.</li>
@@ -423,8 +433,10 @@ html { background: #17699C; }
     <li>Tap the small rocket at the bottom to change how yours looks.</li>
   </ul>
   <p class="note" id="help-board" hidden>When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.</p>
-  <p class="note" id="help-keys">Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.</p>
+  <p class="note" id="help-keys">Keyboard: the arrow keys turn the rocket and set the burn. Shift makes bigger steps, Space launches.</p>
   <p class="note" id="help-ios" hidden>To keep Moonerang on your home screen: tap Share, then Add to Home Screen.</p>
+  </div>
+  <div>
   <h3 id="help-why">Why this game exists</h3>
   <p class="note">The first schooling I ever had was NASA schooling in Indonesia, when I was six. And then, as a kid, I sat in a planetarium, looked up at the sky and was amazed about our world.</p>
   <p class="note">Today I work in the dental industry, which is far from space. But one night it dawned on me how little we still know about our own body, our brain and even our seas. So I let an AI come up with an app I might like, and then I started to poke at it, and it became this game.</p>
@@ -435,22 +447,22 @@ html { background: #17699C; }
   <p class="maker"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-9V9M-9 0H9M-4.2-4.2l8.4 8.4M-4.2 4.2l8.4-8.4"/></svg>Moonerang rocket set. Hours of quiet fun. Made by DunneWorks.</p>
   <p class="note cap" id="help-privacy-p"><a class="text more" id="help-privacy" href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   <p class="note"><button type="button" class="text" id="btn-opening">Watch the opening</button></p>
+  </div>
+  </div>
   <div class="actions">
     <button type="button" class="btn primary" data-close>Got it</button>
   </div>
 </section>
 
-<div class="turn"><p>This game flies upright.<br>Turn your phone.</p></div>
-
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="core.js?v=ef83a97e"></script>
-<script src="stories.js?v=ef83a97e"></script>
-<script src="de.js?v=ef83a97e"></script>
-<script src="space.js?v=ef83a97e"></script>
-<script src="flown.js?v=ef83a97e"></script>
-<script src="stars.js?v=ef83a97e"></script>
-<script src="app.js?v=ef83a97e"></script>
+<script src="core.js?v=7c24114e"></script>
+<script src="stories.js?v=7c24114e"></script>
+<script src="de.js?v=7c24114e"></script>
+<script src="space.js?v=7c24114e"></script>
+<script src="flown.js?v=7c24114e"></script>
+<script src="stars.js?v=7c24114e"></script>
+<script src="app.js?v=7c24114e"></script>
 <script>
 /* If the game did not start, say so and offer a way out, instead of a page that does nothing.
  * A save is only touched when this version's own app.js ran and broke on it: then it is kept under another name for a fresh start. */

@@ -59,7 +59,7 @@
     'Solar wind. It blows you along the streaks.': 'Sonnenwind. Er bläst dich den Streifen entlang.',
     'Gas giant. You crash in its rings.': 'Gasriese. In seinen Ringen stürzt du ab.',
     'Last level.': 'Letztes Level.',
-    'Drag until the dotted line goes through the ring.': 'Zieh mit dem Finger, bis die gepunktete Linie durch den Ring geht.',
+    'Drag until the dotted line goes through the ring.': 'Zieh, bis die gepunktete Linie durch den Ring geht.',
     'Privacy': 'Datenschutz',
     'Slide to set how hard the boosters burn.': 'Schiebe, um den Schub der Booster einzustellen.',
     'Press Launch.': 'Drücke Start.',
@@ -193,7 +193,7 @@
     'From level 4 you meet black holes, pulsars, warp gates, dust, solar wind and gas giants.': 'Ab Level 4 triffst du auf Schwarze Löcher, Pulsare, Warp-Tore, Staub, Sonnenwind und Gasriesen.',
     'Tap the small rocket at the bottom to change how yours looks.': 'Tippe unten auf die kleine Rakete, um ihr Aussehen zu ändern.',
     'When you finish, you can put your result in the ranking. The game gives you a random name. Only that name, your tries and a random number that stands for this phone are sent.': 'Wenn du fertig bist, kannst du dein Ergebnis in die Rangliste stellen. Das Spiel gibt dir einen zufälligen Namen. Gesendet werden nur dieser Name, deine Versuche und eine Zufallszahl, die für dieses Handy steht.',
-    'Keyboard: left and right aim, up and down set power, Shift for bigger steps, Space launches.': 'Tastatur: links und rechts zielen, hoch und runter für den Schub, Umschalt für grössere Schritte, Leertaste startet.',
+    'Keyboard: the arrow keys turn the rocket and set the burn. Shift makes bigger steps, Space launches.': 'Tastatur: Die Pfeiltasten drehen die Rakete und stellen den Schub ein. Umschalt macht grössere Schritte, die Leertaste startet.',
     'To keep Moonerang on your home screen: tap Share, then Add to Home Screen.': 'So bleibt Moonerang auf deinem Home-Bildschirm: Tippe auf Teilen, dann auf «Zum Home-Bildschirm».',
     'Moonerang rocket set. Hours of quiet fun. Made by DunneWorks.': 'Moonerang, das Raketen-Set. Stunden stiller Freude. Von DunneWorks.',
     'Watch the opening': 'Vorspann ansehen', 'Got it': 'Alles klar',
@@ -239,8 +239,7 @@
     'Uranus lies on its side, tipped over by 98 degrees. One trip round the Sun takes it 84 years.': 'Uranus liegt auf der Seite, um 98 Grad gekippt. Für eine Runde um die Sonne braucht er 84 Jahre.',
     'Neptune has the fastest winds in the solar system, about 2,000 kilometres an hour.': 'Neptun hat die schnellsten Winde im Sonnensystem, etwa 2000 Kilometer pro Stunde.',
     'Pluto has a pale heart about 1,600 kilometres across. Its western half is a plain of nitrogen ice. New Horizons photographed it in July 2015.': 'Pluto hat ein helles Herz, etwa 1600 Kilometer breit. Seine westliche Hälfte ist eine Ebene aus Stickstoff-Eis. New Horizons fotografierte es im Juli 2015.',
-    'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.': 'Etwa 18 Milliarden Kilometer draussen weicht der Wind der Sonne dem Gas zwischen den Sternen. Voyager 1 überquerte diese Grenze im August 2012.',
-    'This game flies upright.': 'Dieses Spiel fliegt hochkant.', 'Turn your phone.': 'Dreh dein Handy.'
+    'About 18 billion kilometres out, the wind from the Sun gives way to the gas between the stars. Voyager 1 crossed that line in August 2012.': 'Etwa 18 Milliarden Kilometer draussen weicht der Wind der Sonne dem Gas zwischen den Sternen. Voyager 1 überquerte diese Grenze im August 2012.'
   };
 
   // Names of rocket parts.
