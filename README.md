@@ -1,14 +1,24 @@
 # Flyby
 
-A daily gravity puzzle for phones. Launch a probe and bend its flight through every beacon in a single flight.
+A daily gravity puzzle. Play it here: https://dunneworks.github.io/flyby/
 
-- **Eight systems a day**, the same for everyone, each harder than the last. They reset at midnight, local time.
-- **One pool of 32 probes** has to last the whole run. A launch costs one. Clear all eight and your score is the probes you used; run out and the run ends there.
-- Two controls: drag the chart to turn the arrow, slide the power bar to set how hard you launch.
-- From system 4 the day's seed adds stranger things, in a different order every day: **black holes** (a pull far stronger than they look), **pulsars** (they push), **warp gates** (fly into one and the other throws the probe out the way its arrow points), **dust clouds** (they slow a probe) and **solar winds** (they blow it along their streaks).
-- Every miss stays drawn on the chart and makes the dotted forecast longer. After three misses at one system, a gold mark on the power bar shows a power that works, so nobody is left searching two things at once.
+You turn a tin toy rocket, choose how hard the boosters burn and press Launch. After that the rocket has no engine, so the planets do the steering: they pull on it and bend its path. The goal is to fly through every ring. Real spacecraft steer this way.
 
-It is an installable web app: open the link on a phone and choose "Add to Home screen". It then runs fullscreen and offline. Nothing is sent anywhere; progress is saved on the device only.
+- **Eight new levels a day**, the same for everyone, each harder than the last. New ones come at midnight, local time.
+- **32 tries a day** for all eight. Finish them and your result is the tries you used; run out and the day ends there.
+- Two controls: drag to turn the rocket, slide to set how hard the boosters burn.
+- From level 4 the day adds stranger things, in a different order every day: **black holes**, **pulsars**, **warp gates**, **dust clouds**, **solar wind** and **gas giants**.
+- Every miss stays drawn and makes the dotted line longer. After three misses at one level, a mark on the slider shows a power that works, so nobody is left searching two things at once.
+- **36 real space facts** to find, in six chapters with photos from NASA, and a trip that leads from the Moon out to where Voyager 1 flies.
+- In English and German.
+
+It is an installable web app: open the link on a phone and choose "Add to Home screen". After the first visit it also opens without a connection. There is no account and there are no ads. Progress is saved on the device. Only if you join the ranking are the name you choose and your tries sent; [the privacy page](https://dunneworks.github.io/flyby/privacy.html) says exactly what and for how long.
+
+For a shared screen, at a museum stand for example, add `?stand` to the address: a visit is then three levels, every visitor starts fresh, and it ends with a QR code to carry on at home.
+
+Questions, or a ranking entry you want removed: open an issue in this repository.
+
+A note for reading the code: it is older than the game's words. In the code a level is a system, a ring is a beacon and a try is a probe.
 
 ## How it works
 
@@ -58,3 +68,7 @@ redraws the app icons.
 ## Credits
 
 Typeface: Jost by Owen Earl, under the SIL Open Font License (see `fonts/OFL.txt`).
+
+Second typeface: Tilt Warp, under the SIL Open Font License (see `fonts/OFL-TiltWarp.txt`).
+
+Photos in the Logbook: NASA/JPL, NASA/JPL/Space Science Institute, NASA/GSFC/SDO, NASA/JPL-Caltech and the EHT Collaboration (CC BY 4.0). Using them does not mean that NASA or anyone else named here stands behind this game.
